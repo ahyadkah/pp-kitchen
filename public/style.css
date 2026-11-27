@@ -54,7 +54,7 @@ svg.i.s{width:18px;height:18px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
 .mark{width:40px;height:40px;border-radius:12px;background:#2e7d32;color:#fff;display:flex;align-items:baseline;justify-content:center;font-weight:800;font-size:26px;line-height:1;padding-top:4px;flex:none}
 .mark i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#b5e36b;margin-left:2px}
-.wm{font-weight:800;font-size:26px;letter-spacing:-.035em;color:var(--wm);line-height:1}
+.wm{font-weight:800;font-size:30px;letter-spacing:-.04em;color:var(--wm);line-height:1;padding:0 4px 3px}
 .wm b{color:var(--wm-dot)}
 .nav{flex:1;display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:30px;background:var(--surface);min-width:0}
 .nav a{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 15px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px;white-space:nowrap}
@@ -89,7 +89,7 @@ svg.i.s{width:18px;height:18px}
   .top{padding:12px 14px 6px;gap:10px}
   .nav,.top .add,.me{display:none}
   .mark{width:34px;height:34px;font-size:22px;border-radius:11px}.mark i{width:6px;height:6px}
-  .wm{font-size:24px}
+  .wm{font-size:27px}
   .subbar{padding:4px 14px 0}
   .datebar{flex:1}
   .datebar .d{flex:1;justify-content:center;padding:0 10px;font-size:15px}

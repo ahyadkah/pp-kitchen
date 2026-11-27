@@ -283,7 +283,7 @@ function paint(root) {
 function buildShell() {
   $('#app').innerHTML = `<div class="shell">
     <header class="top">
-      <a class="brand" href="#today" aria-label="На главную"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm"></span></a>
+      <a class="brand" href="#today" aria-label="Ritmo — на главную"><span class="wm"></span></a>
       <nav class="nav" aria-label="Разделы"></nav>
       <button class="btn pri add" data-act="quick">${ic('plus', 's')}<span class="lbl">Добавить</span></button>
       <button class="me" data-act="more"></button>
