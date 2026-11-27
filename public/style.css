@@ -417,3 +417,18 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .dlv-row .seg .btn{white-space:normal;text-align:center;padding-left:8px;padding-right:8px}
 .dlv-row .seg .btn .hint{white-space:normal}
 .seg.week .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}
+
+/* iPhone: приложение с экрана «Домой» растягивается под строку состояния (часы, батарея).
+   Шапка, листы и вход опускаются ниже неё; под часами — полоса, чтобы белые цифры были видны и в светлой теме. */
+:root{--sb:#163a1a}
+@media (prefers-color-scheme:dark){:root{--sb:#0e1310}}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--sb);z-index:100;pointer-events:none}
+.top{padding-top:calc(16px + env(safe-area-inset-top,0px));padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
+.auth{padding:max(20px,env(safe-area-inset-top,0px)) 20px max(20px,env(safe-area-inset-bottom,0px))}
+@media (max-width:900px){
+  .top{padding-top:calc(12px + env(safe-area-inset-top,0px));padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+  .content{padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+}
+@media (max-width:640px){.sheet{max-height:min(92vh,calc(100vh - env(safe-area-inset-top,0px) - 12px))}}
+@media print{body::before{display:none}}
+@media (max-width:900px){.top{background:color-mix(in srgb,var(--bg) 97%,transparent)}}
