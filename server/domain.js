@@ -1,0 +1,578 @@
+'use strict';
+// Бизнес-правила ПП-кухни: клиенты, подписки, заказы, деньги, кухня, доставка, Ocean, настройки, команда.
+const db = require('./db');
+const time = require('./time');
+const { err, uuid, V } = require('./util');
+const auth = require('./auth');
+const MENU = require('./menu.json');
+
+const PLANS = ['lite', 'bal', 'sport'];
+const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
+const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
+const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
+const POOL_ITEMS = ['snack', 'lunch', 'kids'];
+const DEF_CFG = {
+  brand: 'ПП Наманган',
+  prices: { lite: 75000, bal: 89000, sport: 109000, trial: 69000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
+  disc: { 6: 3, 12: 5, 24: 8 },
+  menuStart: '2027-01-18',
+  workdays: [1, 2, 3, 4, 5, 6],
+  delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
+  courierRate: 8000, poolPct: 10, variant: 'A', taxLow: 1, taxHigh: 4, taxThr: 1000000000, vatThr: 4944000000,
+  ingPrices: {},
+};
+
+// ---------- общие помощники ----------
+function owner(me) { if (me.role !== 'owner') throw err.forbidden('Доступно только владельцу'); }
+function roles(me, list) { if (me.role !== 'owner' && !list.includes(me.role)) throw err.forbidden(); }
+function bump() {
+  db.run("INSERT INTO meta(key, value) VALUES ('rev', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
+}
+const rev = () => parseInt(db.getMeta('rev') || '0', 10);
+const b = (v) => (v ? 1 : 0);
+const now = () => time.nowIso();
+function cfg() {
+  const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
+  const d = r ? JSON.parse(r.value) : {};
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, ingPrices: { ...(d.ingPrices || {}) } };
+}
+function menu() {
+  const c = cfg();
+  return { days: MENU.days, prices: { ...MENU.prices, ...c.ingPrices } };
+}
+function client(id) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Клиент не найден');
+  const c = db.get('SELECT * FROM clients WHERE id = ? AND deleted_at IS NULL', id);
+  if (!c) throw err.notFound('Клиент не найден');
+  return c;
+}
+function sub(id) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Подписка не найдена');
+  const s = db.get('SELECT * FROM subs WHERE id = ? AND deleted_at IS NULL', id);
+  if (!s) throw err.notFound('Подписка не найдена');
+  return s;
+}
+function order(id) {
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Заказ не найден');
+  const o = db.get('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', id);
+  if (!o) throw err.notFound('Заказ не найден');
+  return o;
+}
+const str = (body, key, label, max, min = 0) => V.str(body, key, { label, max, min, required: min > 0 });
+
+/** Оплата привязанной записи: одна действующая оплата на сумму; старые при изменении отменяются. */
+function syncPayment(me, kind, refId, shouldPay, amount, method, who, date, reason) {
+  const act = db.all('SELECT * FROM payments WHERE kind = ? AND ref_id = ? AND cancelled_at IS NULL', kind, refId);
+  const sum = act.reduce((s, p) => s + p.amount, 0);
+  if (shouldPay && amount > 0 && act.length === 1 && sum === amount && act[0].method === method) return;
+  for (const p of act) db.run('UPDATE payments SET cancelled_at = ?, cancel_reason = ? WHERE id = ?', now(), reason || 'изменение записи', p.id);
+  if (shouldPay && amount > 0) {
+    db.run('INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+      uuid(), date || time.today(), amount, method, kind, refId, who || '', me.id, now());
+  }
+}
+
+// ---------- состояние для экрана ----------
+function state(me) {
+  const T = time.today();
+  const isO = me.role === 'owner';
+  const from = time.addDays(T, -90);
+  const to = time.addDays(T, 60);
+  const pz = new Map();
+  for (const p of db.all('SELECT sub_id, date FROM sub_pauses ORDER BY date')) { if (!pz.has(p.sub_id)) pz.set(p.sub_id, []); pz.get(p.sub_id).push(p.date); }
+  const subRows = isO ? db.all('SELECT * FROM subs WHERE deleted_at IS NULL') : db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND start >= ?', time.addDays(T, -70));
+  const subs = subRows.map((s) => {
+    const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, pauses: pz.get(s.id) || [] };
+    if (isO) Object.assign(o, { price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo });
+    else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
+    return o;
+  });
+  const needed = new Set(subs.map((s) => s.client_id));
+  const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
+    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
+    const o = { id: c.id, name: c.name, excl: c.excl, district: c.district };
+    if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark });
+    return o;
+  });
+  const orderRows = isO ? db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date >= ?', time.addDays(T, -800))
+    : db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date BETWEEN ? AND ?', time.addDays(T, -7), time.addDays(T, 21));
+  const orders = orderRows.map((o) => {
+    const r = { id: o.id, date: o.date, who: o.who, channel: o.channel, lunch: o.lunch, snack: o.snack, iftar: o.iftar, deliver: !!o.deliver };
+    if (isO) Object.assign(r, { total: o.total, addr: o.addr, phone: o.phone, paid: !!o.paid, pay_method: o.pay_method, note: o.note, demo: !!o.demo });
+    else if (me.role === 'courier') Object.assign(r, { addr: o.addr, phone: o.phone, note: o.note, collect: o.paid ? 0 : o.total });
+    return r;
+  });
+  const out = {
+    me: { id: me.id, name: me.name, role: me.role, phone: me.phone, must_change_password: !!me.must_change_password },
+    today: T, now: now(), rev: rev(), cfg: cfg(), menu: menu(), clients, subs, orders,
+    pool: db.all('SELECT date, item, brought, sold, written_off, demo FROM pool_days WHERE date >= ?', time.addDays(T, -800)),
+  };
+  if (isO || me.role === 'courier') out.deliveries = db.all('SELECT date, kind, ref_id, status, note, cash, cash_accepted, updated_at FROM deliveries WHERE date BETWEEN ? AND ?', from, to);
+  if (isO || me.role === 'cook') out.marks = db.all('SELECT date, type, key FROM kitchen_marks WHERE date BETWEEN ? AND ?', from, to);
+  if (isO) {
+    out.notes = db.all('SELECT id, client_id, date, text FROM client_notes ORDER BY created_at');
+    out.payments = db.all('SELECT id, date, amount, method, kind, ref_id, who, cancelled_at, cancel_reason, demo FROM payments WHERE date >= ?', time.addDays(T, -800));
+    out.expenses = db.all('SELECT id, date, cat, amount, note, cancelled_at, cancel_reason, demo FROM expenses WHERE date >= ?', time.addDays(T, -800));
+  }
+  return out;
+}
+
+// ---------- клиенты ----------
+function clientFields(body) {
+  return {
+    name: str(body, 'name', 'Имя', 120, 1), phone: str(body, 'phone', 'Телефон', 40), district: str(body, 'district', 'Район', 80),
+    addr: str(body, 'addr', 'Адрес', 200), mark: str(body, 'mark', 'Ориентир', 200), src: str(body, 'src', 'Источник', 60),
+    promo: str(body, 'promo', 'Промокод', 40), excl: str(body, 'excl', 'Исключения', 200), note: str(body, 'note', 'Заметка', 1000),
+  };
+}
+function createClient(me, body) {
+  owner(me);
+  const f = clientFields(body);
+  return db.tx(() => {
+    const id = uuid(); const t = now();
+    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, src, promo, excl, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, f.name, f.phone, f.district, f.addr, f.mark, f.src, f.promo, f.excl, f.note, t, t);
+    bump(); auth.audit(me.id, 'client_create', 'client', id, 'ok');
+    return { id };
+  });
+}
+function updateClient(me, id, body) {
+  owner(me); client(id);
+  const f = clientFields(body);
+  return db.tx(() => {
+    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, src=?, promo=?, excl=?, note=?, updated_at=? WHERE id=?',
+      f.name, f.phone, f.district, f.addr, f.mark, f.src, f.promo, f.excl, f.note, now(), id);
+    bump(); return { id };
+  });
+}
+function deleteClient(me, id) {
+  owner(me); client(id);
+  return db.tx(() => {
+    const t = now();
+    db.run('UPDATE clients SET deleted_at = ? WHERE id = ?', t, id);
+    db.run('UPDATE subs SET deleted_at = ? WHERE client_id = ? AND deleted_at IS NULL', t, id);
+    bump(); auth.audit(me.id, 'client_delete', 'client', id, 'ok');
+    return { ok: true };
+  });
+}
+function addNote(me, id, body) {
+  owner(me); client(id);
+  const text = str(body, 'text', 'Заметка', 500, 1);
+  return db.tx(() => {
+    db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
+    bump(); return { ok: true };
+  });
+}
+
+// ---------- подписки ----------
+function subFields(body) {
+  return {
+    plan: V.oneOf(body, 'plan', PLANS, { label: 'Рацион' }),
+    days: V.int(body, 'days', { min: 1, max: 60, label: 'Дней питания' }),
+    start: V.date(body, 'start', { label: 'Первый день' }),
+    price: V.int(body, 'price', { min: 0, max: 100000000, label: 'Цена' }),
+    note: str(body, 'note', 'Заметка', 500),
+    trial: V.bool(body, 'trial', false),
+  };
+}
+function createSub(me, body) {
+  owner(me);
+  const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
+  const f = subFields(body);
+  const pay = V.oneOf(body, 'pay', ['now', 'courier', 'later'], { label: 'Оплата', def: 'later' });
+  const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' });
+  return db.tx(() => {
+    const id = uuid(); const t = now();
+    const paid = pay === 'now' && f.price > 0;
+    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, t, t);
+    if (paid) syncPayment(me, 'sub', id, true, f.price, method, c.name);
+    bump(); auth.audit(me.id, 'sub_create', 'sub', id, 'ok', { plan: f.plan, days: f.days, price: f.price, pay });
+    return { id };
+  });
+}
+function updateSub(me, id, body) {
+  owner(me);
+  const s = sub(id);
+  const f = subFields(body);
+  return db.tx(() => {
+    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, collect=?, updated_at=? WHERE id=?',
+      f.plan, f.days, f.start, b(f.trial), f.price, f.note, s.collect > 0 && !s.paid ? f.price : s.collect, now(), id);
+    if (s.paid) syncPayment(me, 'sub', id, true, f.price, s.pay_method || 'наличные', client(s.client_id).name, null, 'цена подписки изменена');
+    bump(); return { id };
+  });
+}
+function pauseSub(me, id, body) {
+  owner(me); sub(id);
+  const date = V.date(body, 'date', { label: 'Дата' });
+  const on = V.bool(body, 'on', true);
+  return db.tx(() => {
+    if (on) db.run('INSERT OR IGNORE INTO sub_pauses(sub_id, date) VALUES (?, ?)', id, date);
+    else db.run('DELETE FROM sub_pauses WHERE sub_id = ? AND date = ?', id, date);
+    db.run('UPDATE subs SET updated_at = ? WHERE id = ?', now(), id);
+    bump(); return { ok: true };
+  });
+}
+function stopSub(me, id, body) {
+  owner(me); sub(id);
+  const date = V.date(body, 'date', { label: 'Дата', required: false });
+  return db.tx(() => { db.run('UPDATE subs SET stop_at = ?, updated_at = ? WHERE id = ?', date, now(), id); bump(); return { ok: true }; });
+}
+function paySub(me, id, body) {
+  owner(me);
+  const s = sub(id);
+  const paid = V.bool(body, 'paid', true);
+  const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: s.pay_method || 'наличные' });
+  return db.tx(() => {
+    syncPayment(me, 'sub', id, paid, s.price, method, client(s.client_id).name, null, 'оплата снята');
+    db.run('UPDATE subs SET paid = ?, pay_method = ?, collect = 0, updated_at = ? WHERE id = ?', b(paid && s.price > 0), method, now(), id);
+    bump(); auth.audit(me.id, paid ? 'sub_paid' : 'sub_unpaid', 'sub', id, 'ok', { amount: s.price, method });
+    return { ok: true };
+  });
+}
+function deleteSub(me, id) {
+  owner(me); sub(id);
+  return db.tx(() => {
+    db.run('UPDATE subs SET deleted_at = ? WHERE id = ?', now(), id);
+    syncPayment(me, 'sub', id, false, 0, '', '', null, 'подписка удалена');
+    bump(); auth.audit(me.id, 'sub_delete', 'sub', id, 'ok');
+    return { ok: true };
+  });
+}
+
+// ---------- разовые заказы ----------
+function orderFields(body) {
+  const c = cfg();
+  const f = {
+    date: V.date(body, 'date', { label: 'Дата' }), who: str(body, 'who', 'Кто заказал', 120, 1),
+    channel: V.oneOf(body, 'channel', CHANNELS, { label: 'Канал' }),
+    lunch: V.int(body, 'lunch', { min: 0, max: 2000, label: 'Ланч-боксы', def: 0 }), snack: V.int(body, 'snack', { min: 0, max: 2000, label: 'Перекусы', def: 0 }),
+    iftar: V.int(body, 'iftar', { min: 0, max: 2000, label: 'Ифтар', def: 0 }),
+    total: V.int(body, 'total', { min: 0, max: 1000000000, label: 'Сумма', required: false }),
+    deliver: V.bool(body, 'deliver', false), addr: str(body, 'addr', 'Адрес', 200), phone: str(body, 'phone', 'Телефон', 40), note: str(body, 'note', 'Заметка', 500),
+    paid: V.bool(body, 'paid', false), method: V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' }),
+  };
+  if (f.lunch + f.snack + f.iftar === 0) throw err.validation('Укажите хотя бы одну позицию', { lunch: 'required' });
+  if (f.total === null) f.total = f.lunch * c.prices.lunch + f.snack * c.prices.snack + f.iftar * c.prices.iftar;
+  return f;
+}
+function saveOrder(me, id, body) {
+  owner(me);
+  const f = orderFields(body);
+  if (id) order(id);
+  return db.tx(() => {
+    const oid = id || uuid(); const t = now();
+    if (id) db.run('UPDATE orders SET date=?, who=?, channel=?, lunch=?, snack=?, iftar=?, total=?, deliver=?, addr=?, phone=?, paid=?, pay_method=?, note=?, updated_at=? WHERE id=?',
+      f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, f.phone, b(f.paid), f.method, f.note, t, oid);
+    else db.run('INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      oid, f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, f.phone, b(f.paid), f.method, f.note, t, t);
+    syncPayment(me, 'order', oid, f.paid, f.total, f.method, f.who, null, 'заказ изменён');
+    bump(); return { id: oid };
+  });
+}
+function payOrder(me, id, body) {
+  owner(me);
+  const o = order(id);
+  const paid = V.bool(body, 'paid', true);
+  const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: o.pay_method || 'наличные' });
+  return db.tx(() => {
+    syncPayment(me, 'order', id, paid, o.total, method, o.who, null, 'оплата снята');
+    db.run('UPDATE orders SET paid = ?, pay_method = ?, updated_at = ? WHERE id = ?', b(paid), method, now(), id);
+    bump(); return { ok: true };
+  });
+}
+function deleteOrder(me, id) {
+  owner(me); order(id);
+  return db.tx(() => {
+    db.run('UPDATE orders SET deleted_at = ? WHERE id = ?', now(), id);
+    syncPayment(me, 'order', id, false, 0, '', '', null, 'заказ удалён');
+    bump(); return { ok: true };
+  });
+}
+
+// ---------- поступления и расходы ----------
+function createPayment(me, body) {
+  owner(me);
+  const rid = V.requestId(body);
+  const f = { date: V.date(body, 'date', { label: 'Дата' }), amount: V.int(body, 'amount', { min: 1, max: 1000000000, label: 'Сумма' }),
+    method: V.oneOf(body, 'method', METHODS, { label: 'Способ' }), who: str(body, 'who', 'От кого', 120, 1) };
+  return db.tx(() => {
+    const prev = db.get('SELECT id FROM payments WHERE request_id = ?', rid);
+    if (prev) return { id: prev.id, replayed: true };
+    const id = uuid();
+    db.run('INSERT INTO payments(id, request_id, date, amount, method, kind, who, staff_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, rid, f.date, f.amount, f.method, 'other', f.who, me.id, now());
+    bump(); auth.audit(me.id, 'payment_create', 'payment', id, 'ok', f);
+    return { id };
+  });
+}
+function cancelPayment(me, id, body) {
+  owner(me);
+  const reason = str(body, 'reason', 'Причина', 200, 1);
+  const p = db.get('SELECT * FROM payments WHERE id = ?', id);
+  if (!p || p.cancelled_at) throw err.notFound('Поступление не найдено');
+  return db.tx(() => {
+    db.run('UPDATE payments SET cancelled_at = ?, cancel_reason = ? WHERE id = ?', now(), reason, id);
+    if (p.ref_id && (p.kind === 'sub' || p.kind === 'order')) {
+      const left = db.get('SELECT count(*) AS n FROM payments WHERE kind = ? AND ref_id = ? AND cancelled_at IS NULL', p.kind, p.ref_id).n;
+      if (!left) db.run(`UPDATE ${p.kind === 'sub' ? 'subs' : 'orders'} SET paid = 0, updated_at = ? WHERE id = ?`, now(), p.ref_id);
+    }
+    bump(); auth.audit(me.id, 'payment_cancel', 'payment', id, 'ok', { reason, amount: p.amount });
+    return { ok: true };
+  });
+}
+function createExpense(me, body) {
+  owner(me);
+  const rid = V.requestId(body);
+  const f = { date: V.date(body, 'date', { label: 'Дата' }), cat: V.oneOf(body, 'cat', ECAT, { label: 'Статья' }),
+    amount: V.int(body, 'amount', { min: 1, max: 1000000000, label: 'Сумма' }), note: str(body, 'note', 'Заметка', 300) };
+  return db.tx(() => {
+    const prev = db.get('SELECT id FROM expenses WHERE request_id = ?', rid);
+    if (prev) return { id: prev.id, replayed: true };
+    const id = uuid();
+    db.run('INSERT INTO expenses(id, request_id, date, cat, amount, note, staff_id, created_at) VALUES (?,?,?,?,?,?,?,?)', id, rid, f.date, f.cat, f.amount, f.note, me.id, now());
+    bump(); auth.audit(me.id, 'expense_create', 'expense', id, 'ok', f);
+    return { id };
+  });
+}
+function cancelExpense(me, id, body) {
+  owner(me);
+  const reason = str(body, 'reason', 'Причина', 200, 1);
+  const e = db.get('SELECT * FROM expenses WHERE id = ?', id);
+  if (!e || e.cancelled_at) throw err.notFound('Расход не найден');
+  return db.tx(() => {
+    db.run('UPDATE expenses SET cancelled_at = ?, cancel_reason = ? WHERE id = ?', now(), reason, id);
+    bump(); auth.audit(me.id, 'expense_cancel', 'expense', id, 'ok', { reason, amount: e.amount });
+    return { ok: true };
+  });
+}
+
+// ---------- доставка, кухня, Ocean ----------
+function setDelivery(me, body) {
+  roles(me, ['courier']);
+  const date = V.date(body, 'date', { label: 'Дата' });
+  const kind = V.oneOf(body, 'kind', ['ev', 'am'], { label: 'Тип' });
+  const ref = V.id(body, 'ref_id', { label: 'Запись' });
+  if (kind === 'ev') sub(ref); else order(ref);
+  const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
+  return db.tx(() => {
+    const cur = db.get('SELECT * FROM deliveries WHERE date = ? AND kind = ? AND ref_id = ?', date, kind, ref) || { status: '', note: '', cash: 0, cash_accepted: 0 };
+    const status = has('status') ? V.oneOf(body, 'status', ['', 'ok', 'fail'], { label: 'Статус', def: '' }) : cur.status;
+    const note = has('note') ? str(body, 'note', 'Комментарий', 300) : cur.note;
+    let cash = cur.cash;
+    if (has('cash')) {
+      if (cur.cash_accepted) throw err.conflict('cash_accepted', 'Деньги уже приняты владельцем в кассу');
+      cash = V.int(body, 'cash', { min: 0, max: 100000000, label: 'Сумма' });
+    }
+    db.run(`INSERT INTO deliveries(date, kind, ref_id, status, note, cash, cash_accepted, staff_id, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(date, kind, ref_id) DO UPDATE SET status = excluded.status, note = excluded.note, cash = excluded.cash, staff_id = excluded.staff_id, updated_at = excluded.updated_at`,
+      date, kind, ref, status, note, cash, cur.cash_accepted, me.id, now());
+    bump(); return { ok: true };
+  });
+}
+function acceptCash(me, body) {
+  owner(me);
+  const date = V.date(body, 'date', { label: 'Дата' });
+  const ref = V.id(body, 'ref_id', { label: 'Подписка' });
+  const s = sub(ref);
+  return db.tx(() => {
+    const d = db.get("SELECT * FROM deliveries WHERE date = ? AND kind = 'ev' AND ref_id = ?", date, ref);
+    if (!d || d.cash <= 0) throw err.conflict('no_cash', 'Курьер не отмечал получение денег');
+    if (d.cash_accepted) return { ok: true, replayed: true };
+    syncPayment(me, 'sub', ref, true, d.cash, 'наличные', client(s.client_id).name, date, 'приём наличных');
+    db.run("UPDATE subs SET paid = 1, pay_method = 'наличные', collect = 0, updated_at = ? WHERE id = ?", now(), ref);
+    db.run("UPDATE deliveries SET cash_accepted = 1, updated_at = ? WHERE date = ? AND kind = 'ev' AND ref_id = ?", now(), date, ref);
+    bump(); auth.audit(me.id, 'cash_accept', 'sub', ref, 'ok', { amount: d.cash, date });
+    return { ok: true };
+  });
+}
+function setMark(me, body) {
+  roles(me, ['cook']);
+  const date = V.date(body, 'date', { label: 'Дата' });
+  const type = V.oneOf(body, 'type', ['done', 'bought'], { label: 'Тип' });
+  const key = str(body, 'key', 'Ключ', 160, 1);
+  const on = V.bool(body, 'on', true);
+  return db.tx(() => {
+    if (on) db.run('INSERT OR REPLACE INTO kitchen_marks(date, type, key, staff_id, updated_at) VALUES (?,?,?,?,?)', date, type, key, me.id, now());
+    else db.run('DELETE FROM kitchen_marks WHERE date = ? AND type = ? AND key = ?', date, type, key);
+    bump(); return { ok: true };
+  });
+}
+function setPool(me, body) {
+  roles(me, ['cook', 'courier']);
+  const date = V.date(body, 'date', { label: 'Дата' });
+  const item = V.oneOf(body, 'item', POOL_ITEMS, { label: 'Товар' });
+  return db.tx(() => {
+    const cur = db.get('SELECT * FROM pool_days WHERE date = ? AND item = ?', date, item) || { brought: 0, sold: 0, written_off: 0 };
+    const v = (k) => (Object.prototype.hasOwnProperty.call(body, k) ? V.int(body, k, { min: 0, max: 10000, label: 'Количество' }) : cur[k]);
+    const r = { brought: v('brought'), sold: v('sold'), written_off: v('written_off') };
+    if (r.sold + r.written_off > r.brought && r.brought > 0) throw err.validation('Продали и списали больше, чем привезли', { sold: 'max' });
+    db.run(`INSERT INTO pool_days(date, item, brought, sold, written_off, staff_id, updated_at) VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT(date, item) DO UPDATE SET brought = excluded.brought, sold = excluded.sold, written_off = excluded.written_off, staff_id = excluded.staff_id, updated_at = excluded.updated_at`,
+      date, item, r.brought, r.sold, r.written_off, me.id, now());
+    bump(); return { ok: true };
+  });
+}
+
+// ---------- настройки ----------
+function saveSettings(me, body) {
+  owner(me);
+  const num = (v, min, max, label) => { const n = Number(v); if (!Number.isFinite(n) || n < min || n > max) throw err.validation(`${label}: от ${min} до ${max}`); return n; };
+  const ints = (v) => (Array.isArray(v) ? v : []).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
+  const p = body.prices || {}; const d = body.disc || {};
+  const out = {
+    brand: str(body, 'brand', 'Название', 60, 1),
+    variant: V.oneOf(body, 'variant', ['A', 'B'], { label: 'Вариант' }),
+    menuStart: V.date(body, 'menuStart', { label: 'Начало цикла меню' }),
+    prices: Object.fromEntries(Object.keys(DEF_CFG.prices).map((k) => [k, Math.round(num(p[k], 0, 10000000, 'Цена'))])),
+    disc: Object.fromEntries(['6', '12', '24'].map((k) => [k, num(d[k], 0, 50, 'Скидка')])),
+    workdays: [...new Set(ints(body.workdays))].sort(),
+    delivery: (Array.isArray(body.delivery) ? body.delivery : []).map((r) => ({ eve: Number(r && r.eve), days: [...new Set(ints(r && r.days))].sort() }))
+      .filter((r) => Number.isInteger(r.eve) && r.eve >= 0 && r.eve <= 6 && r.days.length),
+    courierRate: Math.round(num(body.courierRate, 0, 1000000, 'Курьеру за адрес')),
+    poolPct: num(body.poolPct, 0, 50, 'Процент бассейну'),
+    taxLow: num(body.taxLow, 0, 30, 'Налог'), taxHigh: num(body.taxHigh, 0, 30, 'Налог'),
+    taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr,
+    ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
+  };
+  if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');
+  return db.tx(() => {
+    db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", JSON.stringify(out), now());
+    bump(); auth.audit(me.id, 'settings', 'settings', 'cfg', 'ok');
+    return { ok: true };
+  });
+}
+
+// ---------- команда ----------
+const pubStaff = (s) => ({ id: s.id, name: s.name, phone: s.phone, role: s.role, is_active: !!s.is_active, must_change_password: !!s.must_change_password, created_at: s.created_at });
+function listStaff(me) { owner(me); return db.all('SELECT * FROM staff ORDER BY role, name').map(pubStaff); }
+async function createStaff(me, body) {
+  owner(me);
+  const name = str(body, 'name', 'Имя', 120, 1);
+  const phone = auth.validatePhone(body);
+  const role = V.oneOf(body, 'role', ['cook', 'courier'], { label: 'Роль' });
+  const pw = auth.validatePassword(body.password);
+  const hash = await auth.hashPassword(pw);
+  return db.tx(() => {
+    if (db.get('SELECT id FROM staff WHERE phone_norm = ?', phone.norm)) throw err.conflict('phone_taken', 'Сотрудник с таким телефоном уже есть');
+    const id = uuid(); const t = now();
+    db.run('INSERT INTO staff(id, name, phone, phone_norm, role, is_active, password_hash, must_change_password, created_at, updated_at) VALUES (?,?,?,?,?,1,?,1,?,?)', id, name, phone.raw, phone.norm, role, hash, t, t);
+    auth.audit(me.id, 'staff_create', 'staff', id, 'ok', { role });
+    return { id };
+  });
+}
+function updateStaff(me, id, body) {
+  owner(me);
+  const s = db.get('SELECT * FROM staff WHERE id = ?', id);
+  if (!s) throw err.notFound('Сотрудник не найден');
+  const name = str(body, 'name', 'Имя', 120, 1);
+  const phone = auth.validatePhone(body);
+  const role = s.role === 'owner' ? 'owner' : V.oneOf(body, 'role', ['cook', 'courier'], { label: 'Роль' });
+  const active = s.id === me.id ? true : V.bool(body, 'is_active', !!s.is_active);
+  return db.tx(() => {
+    const dup = db.get('SELECT id FROM staff WHERE phone_norm = ? AND id <> ?', phone.norm, id);
+    if (dup) throw err.conflict('phone_taken', 'Сотрудник с таким телефоном уже есть');
+    db.run('UPDATE staff SET name=?, phone=?, phone_norm=?, role=?, is_active=?, updated_at=?, version = version + 1 WHERE id=?', name, phone.raw, phone.norm, role, b(active), now(), id);
+    if (!active || role !== s.role || phone.norm !== s.phone_norm) { if (id !== me.id) auth.revokeAllSessions(id); }
+    auth.audit(me.id, 'staff_update', 'staff', id, 'ok', { role, active });
+    return { ok: true };
+  });
+}
+async function resetPassword(me, id, body) {
+  owner(me);
+  const s = db.get('SELECT * FROM staff WHERE id = ?', id);
+  if (!s || s.id === me.id) throw err.notFound('Сотрудник не найден');
+  const hash = await auth.hashPassword(auth.validatePassword(body.password));
+  return db.tx(() => {
+    db.run('UPDATE staff SET password_hash = ?, must_change_password = 1, updated_at = ?, version = version + 1 WHERE id = ?', hash, now(), id);
+    auth.revokeAllSessions(id);
+    auth.audit(me.id, 'staff_reset_password', 'staff', id, 'ok');
+    return { ok: true };
+  });
+}
+
+// ---------- пример данных ----------
+function loadDemo(me) {
+  owner(me);
+  const T = time.today(); const d = (n) => time.addDays(T, n); const t = now(); const c = cfg();
+  const price = (plan, days, trial) => (trial ? c.prices.trial : Math.round(c.prices[plan] * days * (1 - (c.disc[days] || 0) / 100) / 100) * 100);
+  return db.tx(() => {
+    if (db.get('SELECT count(*) AS n FROM clients WHERE demo = 1').n) throw err.conflict('demo_exists', 'Пример уже загружен');
+    const cl = [
+      ['Нигора Каримова', '+998 90 111 22 33', 'Давлатобод', '5-й квартал, дом 14, кв. 8', 'Возле магазина «Гулистон»', 'Ocean', '', '', 'bal', 12, -6, 'now'],
+      ['Азиз Турсунов', '+998 91 222 33 44', 'Центр', 'ул. Навои, 27', 'Вход со двора', 'Тренер (промокод)', 'RUSTAM', '', 'sport', 24, -12, 'now'],
+      ['Малика Юсупова', '+998 93 333 44 55', 'Чорсу', 'ул. Уйчи, 40, кв. 3', 'Третий подъезд', 'Instagram', '', 'рыба', 'lite', 6, -4, 'now'],
+      ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', 1, 1, 'later'],
+      ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier'],
+    ];
+    for (const [name, phone, district, addr, mark, src, promo, excl, plan, days, off, pay] of cl) {
+      const id = uuid();
+      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, src, promo, excl, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, src, promo, excl, '', t, t);
+      const sid = uuid(); const trial = days === 1; const pr = price(plan, days, trial);
+      db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
+        sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', t, t);
+      if (pay === 'now') db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'Click','sub',?,?,?,1,?)", uuid(), off < 0 ? d(off) : T, pr, sid, name, me.id, t);
+    }
+    const o1 = uuid(); const o2 = uuid();
+    db.run("INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)",
+      o1, T, 'Офис «Навруз Софт»', 'office', 8, 0, 0, 8 * c.prices.lunch, 1, 'ул. Навои, 5, 2-й этаж', '+998 90 777 88 99', 0, 'перевод', '', t, t);
+    db.run("INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)",
+      o2, d(1), 'Ocean, предзаказ', 'ocean', 5, 4, 0, 5 * c.prices.lunch + 4 * c.prices.snack, 0, '', '', 1, 'QR', '', t, t);
+    db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'QR','order',?,?,?,1,?)", uuid(), T, 5 * c.prices.lunch + 4 * c.prices.snack, o2, 'Ocean, предзаказ', me.id, t);
+    for (const [item, br, so, off] of [['snack', 15, 12, 1], ['lunch', 6, 5, 0], ['kids', 6, 6, 0]]) {
+      db.run('INSERT OR REPLACE INTO pool_days(date, item, brought, sold, written_off, demo, staff_id, updated_at) VALUES (?,?,?,?,?,1,?,?)', d(-1), item, br, so, off, me.id, t);
+    }
+    db.run("INSERT INTO expenses(id, date, cat, amount, note, staff_id, demo, created_at) VALUES (?,?,'Продукты',2850000,'Чорсу и курица у оптовика',?,1,?)", uuid(), d(-3), me.id, t);
+    db.run("INSERT INTO expenses(id, date, cat, amount, note, staff_id, demo, created_at) VALUES (?,?,'Упаковка',900000,'1 000 контейнеров',?,1,?)", uuid(), d(-3), me.id, t);
+    bump(); auth.audit(me.id, 'demo_load', 'system', null, 'ok');
+    return { ok: true };
+  });
+}
+function clearDemo(me) {
+  owner(me);
+  return db.tx(() => {
+    const subs = db.all('SELECT id FROM subs WHERE demo = 1').map((r) => r.id);
+    const orders = db.all('SELECT id FROM orders WHERE demo = 1').map((r) => r.id);
+    for (const id of subs) { db.run('DELETE FROM sub_pauses WHERE sub_id = ?', id); db.run("DELETE FROM deliveries WHERE kind = 'ev' AND ref_id = ?", id); db.run("DELETE FROM payments WHERE kind = 'sub' AND ref_id = ?", id); }
+    for (const id of orders) { db.run("DELETE FROM deliveries WHERE kind = 'am' AND ref_id = ?", id); db.run("DELETE FROM payments WHERE kind = 'order' AND ref_id = ?", id); }
+    db.run('DELETE FROM subs WHERE demo = 1');
+    db.run('DELETE FROM orders WHERE demo = 1');
+    db.run('DELETE FROM client_notes WHERE client_id IN (SELECT id FROM clients WHERE demo = 1)');
+    db.run('DELETE FROM clients WHERE demo = 1');
+    db.run('DELETE FROM payments WHERE demo = 1');
+    db.run('DELETE FROM expenses WHERE demo = 1');
+    db.run('DELETE FROM pool_days WHERE demo = 1');
+    bump(); auth.audit(me.id, 'demo_clear', 'system', null, 'ok');
+    return { ok: true };
+  });
+}
+
+// ---------- выгрузки ----------
+function csvCell(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; // защита от формул в Excel
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function moneyCsv(me, q) {
+  owner(me);
+  const month = typeof q.month === 'string' && /^\d{4}-\d{2}$/.test(q.month) ? q.month : time.today().slice(0, 7);
+  const c = cfg();
+  const rows = [['Тип', 'Дата', 'Статья или плательщик', 'Способ', 'Сумма, сум']];
+  for (const p of db.all("SELECT * FROM payments WHERE cancelled_at IS NULL AND substr(date, 1, 7) = ? ORDER BY date", month)) rows.push(['Поступление', p.date, p.who || p.kind, p.method, p.amount]);
+  for (const p of db.all('SELECT date, sum(sold) AS n, item FROM pool_days WHERE substr(date, 1, 7) = ? GROUP BY date, item ORDER BY date', month)) {
+    if (p.n) rows.push(['Витрина Ocean', p.date, p.item, '', p.n * (c.prices[p.item] || 0)]);
+  }
+  for (const e of db.all('SELECT * FROM expenses WHERE cancelled_at IS NULL AND substr(date, 1, 7) = ? ORDER BY date', month)) rows.push(['Расход', e.date, e.cat + (e.note ? ': ' + e.note : ''), '', -e.amount]);
+  return { filename: `dengi-${month}.csv`, body: '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') };
+}
+function exportJson(me) {
+  owner(me);
+  const tables = ['clients', 'client_notes', 'subs', 'sub_pauses', 'orders', 'payments', 'expenses', 'deliveries', 'kitchen_marks', 'pool_days', 'settings'];
+  return { exported_at: now(), app: 'pp-kitchen', data: Object.fromEntries(tables.map((t) => [t, db.all(`SELECT * FROM ${t}`)])) };
+}
+
+module.exports = {
+  state, rev, cfg, createClient, updateClient, deleteClient, addNote, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
+  saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, acceptCash, setMark, setPool,
+  saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  METHODS, ECAT,
+};

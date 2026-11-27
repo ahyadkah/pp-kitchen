@@ -1,0 +1,15 @@
+{
+  "name": "pp-kitchen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ПП-кухня — учёт бизнеса правильного питания (Наманган): клиенты, подписки, кухня, доставка, деньги",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --experimental-sqlite --no-warnings=ExperimentalWarning server/index.js",
+    "test": "node --experimental-sqlite --no-warnings=ExperimentalWarning --test --test-concurrency=1 test/*.test.js"
+  },
+  "license": "UNLICENSED"
+}

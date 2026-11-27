@@ -1,0 +1,894 @@
+// ПП-кухня: интерфейс. Все данные приходят с сервера (/api/state); расчёты кухни, доставки и денег — здесь.
+'use strict';
+(() => {
+/* ================= утилиты ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NB = ' ';
+const pad = (n) => String(n).padStart(2, '0');
+const DAY = 86400000;
+const addD = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const wd = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const WDF = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const dd = (d) => +d.slice(8, 10);
+const mm = (d) => +d.slice(5, 7) - 1;
+const fd = (d) => `${dd(d)} ${MON[mm(d)]}, ${WD[wd(d)]}`;
+const fds = (d) => `${dd(d)} ${MONS[mm(d)]}`;
+const fdl = (d) => `${dd(d)} ${MON[mm(d)]}`;
+const nf = (n) => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, NB); };
+const money = (n) => `<span class="nw">${nf(n)}${NB}сум</span>`;
+const mln = (n) => `<span class="nw">${(n < 0 ? '−' : '') + (Math.abs(n) / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}${NB}млн</span>`;
+const amt = (n) => (Math.abs(n) < 1e6 ? money(n) : mln(n));
+const kamt = (n) => (Math.abs(n) >= 1e6 ? mln(n) : Math.abs(n) >= 1e4 ? `<span class="nw">${(n < 0 ? '−' : '') + Math.round(Math.abs(n) / 1000)}${NB}тыс</span>` : money(n));
+const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
+const num = (v) => +String(v ?? '').replace(/[^\d-]/g, '') || 0;
+const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+const telHref = (p) => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
+const tgHref = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return 'https://t.me/+' + d; };
+const mapHref = (a) => 'https://yandex.uz/maps/?text=' + encodeURIComponent('Наманган, ' + a);
+
+/* ================= иконки ================= */
+const P = {
+  today: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7"/><path d="M18 14.7c2 .7 3.2 2.5 3.6 5.3"/>',
+  orders: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 016 0v2"/>',
+  kitchen: '<path d="M4 10h16v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M2 10h20"/><path d="M9 6.5c0-1.2 1-1.6 1-2.8M14 6.5c0-1.2 1-1.6 1-2.8"/>',
+  delivery: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  pool: '<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+  money: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
+  more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>',
+  logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>',
+  download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+
+/* ================= сервер ================= */
+async function api(method, url, body) {
+  let r;
+  try {
+    r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-PP-CSRF': '1' }, body: body ? JSON.stringify(body) : undefined });
+  } catch (_) { throw Object.assign(new Error('Нет связи с сервером. Проверьте интернет'), { code: 'offline' }); }
+  let data = null;
+  try { data = await r.json(); } catch (_) { /* не JSON */ }
+  if (!r.ok) {
+    const e = new Error((data && data.error && data.error.message) || `Ошибка ${r.status}`);
+    e.code = data && data.error && data.error.code; e.status = r.status;
+    throw e;
+  }
+  return data;
+}
+
+/* ================= состояние ================= */
+const S = {
+  me: null, data: null, rev: -1, build: document.querySelector('meta[name=pp-build]')?.content || '',
+  date: null, view: 'today', clients: new Map(), subs: new Map(), orders: new Map(), dlv: new Map(), marks: new Set(), pool: new Map(),
+  pays: [], exps: [], notes: [], ui: { q: '', cf: 'all', kdays: 3, omode: 'near', month: null }, dirty: false, tif: false, newVersion: false, offline: false,
+};
+const C = () => S.data.cfg;
+const isOwner = () => S.me && S.me.role === 'owner';
+function index(d) {
+  S.data = d; S.rev = d.rev;
+  S.clients = new Map(d.clients.map((c) => [c.id, c]));
+  S.subs = new Map(d.subs.map((s) => [s.id, s]));
+  S.orders = new Map(d.orders.map((o) => [o.id, o]));
+  S.dlv = new Map((d.deliveries || []).map((x) => [`${x.date}|${x.kind}|${x.ref_id}`, x]));
+  S.marks = new Set((d.marks || []).map((x) => `${x.date}|${x.type}|${x.key}`));
+  S.pool = new Map();
+  for (const p of d.pool) { if (!S.pool.has(p.date)) S.pool.set(p.date, {}); S.pool.get(p.date)[p.item] = p; }
+  S.pays = (d.payments || []).filter((p) => !p.cancelled_at);
+  S.exps = (d.expenses || []).filter((e) => !e.cancelled_at);
+  S.notes = d.notes || [];
+  idxCache.clear(); daysCache.clear();
+  if (!S.date) S.date = d.today;
+  if (!S.ui.month) S.ui.month = d.today.slice(0, 7);
+}
+async function reload() {
+  const d = await api('GET', '/api/state');
+  index(d);
+  if (d.build && S.build && d.build !== S.build) S.newVersion = true;
+  render();
+}
+
+/* ================= календарь, кухня, доставка ================= */
+const PL = { lite: { n: 'Lite', k: 0.9 }, bal: { n: 'Баланс', k: 1 }, sport: { n: 'Спорт', k: 1.33 } };
+const CH = { office: 'Офис', ocean: 'Ocean, предзаказ', uzum: 'Uzum Tezkor', direct: 'Частный заказ', iftar: 'Ифтар' };
+const SRC = ['Ocean', 'Instagram', 'Telegram', 'Тренер (промокод)', 'Сарафанное радио', 'Офис', 'Uzum Tezkor', 'Другое'];
+const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
+const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
+const POOLITEMS = [['snack', 'Перекус'], ['lunch', 'Ланч-бокс'], ['kids', 'Детский перекус']];
+const TARGET = {
+  A: { rev: [13.0, 41.2, 72.3, 113.9, 152.6, 182.0, 197.3, 203.5, 216.4, 223.8, 229.7, 234.8], profit: [-5.9, -9.8, -1.3, 8.5, 19.4, 30.7, 36.1, 38.2, 30.9, 32.4, 34.1, 35.6] },
+  B: { rev: [10.6, 30.2, 50.3, 71.1, 89.8, 104.6, 115.4, 118.5, 122.4, 124.9, 126.3, 127.7], profit: [-4.0, -3.3, -1.6, 5.3, 11.5, 16.9, 20.6, 21.5, 22.5, 23.1, 23.4, 21.0] },
+};
+const HIRE = { A: [[10, 'повара-заготовщика'], [25, 'фасовщика-мойщика'], [35, 'курьера на оклад'], [55, 'второго повара']], B: [[12, 'помощника-фасовщика']] };
+const isWork = (d) => C().workdays.includes(wd(d));
+const idxCache = new Map();
+function menuIdx(D) {
+  const c = C(); const key = D + '|' + c.menuStart + '|' + c.workdays.join('');
+  if (idxCache.has(key)) return idxCache.get(key);
+  let n = 0;
+  if (D >= c.menuStart) { for (let x = c.menuStart; x < D; x = addD(x, 1)) if (isWork(x)) n++; } else { for (let x = D; x < c.menuStart; x = addD(x, 1)) if (isWork(x)) n--; }
+  const r = ((n % 14) + 14) % 14; idxCache.set(key, r); return r;
+}
+function eveDates(E) {
+  const r = (C().delivery || []).find((x) => x.eve === wd(E));
+  if (!r) return [];
+  return r.days.map((w) => { let d = addD(E, 1); for (let i = 0; i < 7 && wd(d) !== w; i++) d = addD(d, 1); return d; }).sort();
+}
+function deliveredOn(D) { for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (eveDates(E).includes(D)) return E; } return null; }
+function nextStart(from) { for (let i = 0; i < 14; i++) { const E = addD(from, i); const ds = eveDates(E); if (ds.length) return { E, D: ds[0] }; } return { E: from, D: addD(from, 1) }; }
+const daysCache = new Map();
+function eatDays(s) {
+  const key = [s.start, s.days, (s.pauses || []).join(','), s.stop_at || '', C().workdays.join('')].join('|');
+  if (daysCache.has(key)) return daysCache.get(key);
+  const out = []; let d = s.start, g = 0; const pz = new Set(s.pauses || []);
+  while (d && out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (isWork(d) && !pz.has(d)) out.push(d); d = addD(d, 1); }
+  daysCache.set(key, out); return out;
+}
+const live = () => [...S.subs.values()];
+function rationsOn(D) { const r = { lite: [], bal: [], sport: [] }; for (const s of live()) if (r[s.plan] && eatDays(s).includes(D)) r[s.plan].push(s); return r; }
+const rcount = (r) => r.lite.length + r.bal.length + r.sport.length;
+function subState(s, T) {
+  const ds = eatDays(s); if (!ds.length) return { k: 'none', t: 'нет дней', left: 0 };
+  const first = ds[0], last = ds[ds.length - 1], left = ds.filter((d) => d >= T).length;
+  if (s.stop_at && s.stop_at <= T) return { k: 'end', t: 'остановлена', left: 0, first, last };
+  if (last < T) return { k: 'end', t: 'завершена ' + fds(last), left: 0, first, last };
+  if (first > T) return { k: 'soon', t: `с ${fds(first)}, ${ds.length} ${plural(ds.length, 'день', 'дня', 'дней')}`, left, first, last };
+  return { k: 'on', t: `осталось ${left} ${plural(left, 'день', 'дня', 'дней')}, до ${fds(last)}`, left, first, last };
+}
+const clientSubs = (cid) => live().filter((s) => s.client_id === cid).sort((a, b) => b.start.localeCompare(a.start));
+function subPrice(plan, days, trial) { const c = C(); if (trial) return c.prices.trial; const d = +(c.disc[String(days)] || 0); return Math.round(c.prices[plan] * days * (1 - d / 100) / 100) * 100; }
+const mealOf = (idx, name) => S.data.menu.days[idx].find((m) => m[0] === name);
+function kitchenFor(P) {
+  const dates = eveDates(P), blocks = [];
+  for (const D of dates) {
+    const r = rationsOn(D), idx = menuIdx(D);
+    const meals = S.data.menu.days[idx].map(([meal, dish, ing]) => { const lite = meal === 'Полдник' ? 0 : r.lite.length; return { meal, dish, ing, lite, bal: r.bal.length, sport: r.sport.length, eq: lite * 0.9 + r.bal.length + r.sport.length * 1.33 }; });
+    const excl = [...r.lite, ...r.bal, ...r.sport].map((s) => { const c = S.clients.get(s.client_id) || {}; return c.excl ? { name: c.name, plan: PL[s.plan].n, excl: c.excl } : null; }).filter(Boolean);
+    blocks.push({ D, r, idx, meals, excl });
+  }
+  const ords = [...S.orders.values()].filter((o) => o.date === P);
+  const L = sum(ords, (o) => o.lunch), Sn = sum(ords, (o) => o.snack), I = sum(ords, (o) => o.iftar);
+  const ip = menuIdx(P), morning = [];
+  if (L + I) { const m = mealOf(ip, 'Обед'); morning.push({ key: 'am_lunch', meal: 'Ланч-бокс' + (I ? ' и ифтар' : ''), dish: m[1], ing: m[2], qty: L + I, eq: (L + I) * 1.3 }); }
+  if (Sn) { const m = mealOf(ip, 'Перекус'); morning.push({ key: 'am_snack', meal: 'Перекус', dish: m[1], ing: m[2], qty: Sn, eq: Sn }); }
+  return { dates, blocks, morning, ords };
+}
+function ingFor(P, n) {
+  const tot = {}; let day = P, done = 0, g = 0;
+  while (done < n && g++ < 21) {
+    if (isWork(day)) {
+      const k = kitchenFor(day);
+      for (const b of k.blocks) for (const m of b.meals) for (const [i, gr] of m.ing) tot[i] = (tot[i] || 0) + gr * m.eq;
+      for (const m of k.morning) for (const [i, gr] of m.ing) tot[i] = (tot[i] || 0) + gr * m.eq;
+      done++;
+    }
+    day = addD(day, 1);
+  }
+  const pr = S.data.menu.prices;
+  return Object.entries(tot).filter(([, g2]) => g2 > 0).map(([name, g2]) => ({ name, kg: g2 * 1.05 / 1000, price: pr[name] || 0 })).sort((a, b) => b.kg * b.price - a.kg * a.price);
+}
+const dishCost = (ing) => sum(ing, ([n, g]) => g / 1000 * (S.data.menu.prices[n] || 0));
+const skey = (v) => String(v).replace(/[^\p{L}\p{N}]+/gu, '_');
+function courierFor(P) {
+  const dates = eveDates(P), items = [];
+  for (const s of live()) { const ds = eatDays(s).filter((d) => dates.includes(d)); if (!ds.length) continue; items.push({ s, c: S.clients.get(s.client_id) || {}, ds }); }
+  items.sort((a, b) => (a.c.district || '').localeCompare(b.c.district || '', 'ru') || (a.c.addr || '').localeCompare(b.c.addr || '', 'ru'));
+  const am = [...S.orders.values()].filter((o) => o.date === P && o.deliver);
+  return { dates, items, am };
+}
+const dget = (date, kind, ref) => S.dlv.get(`${date}|${kind}|${ref}`) || {};
+const inRamadan = (T) => T >= '2027-02-08' && T <= '2027-03-09';
+
+/* ================= деньги ================= */
+const poolRev = (rec) => sum(POOLITEMS, ([k]) => ((rec || {})[k]?.sold || 0) * (C().prices[k] || 0));
+function monthMoney(M) {
+  const pays = S.pays.filter((p) => p.date.startsWith(M));
+  const exps = S.exps.filter((e) => e.date.startsWith(M));
+  const pools = [...S.pool.entries()].filter(([d]) => d.startsWith(M));
+  const payIn = sum(pays, (p) => p.amount), pr = sum(pools, ([, r]) => poolRev(r));
+  const oceanOrders = sum([...S.orders.values()].filter((o) => o.channel === 'ocean' && o.date.startsWith(M)), (o) => o.total);
+  const rev = payIn + pr, c = C(), comm = (pr + oceanOrders) * c.poolPct / 100;
+  const y = M.slice(0, 4); let before = 0;
+  for (let m = 1; m < +M.slice(5, 7); m++) { const MM = y + '-' + pad(m); before += sum(S.pays.filter((p) => p.date.startsWith(MM)), (p) => p.amount) + sum([...S.pool.entries()].filter(([d]) => d.startsWith(MM)), ([, r]) => poolRev(r)); }
+  const f = (x) => c.taxLow / 100 * Math.min(x, c.taxThr) + c.taxHigh / 100 * Math.max(0, x - c.taxThr);
+  const tax = f(before + rev) - f(before), ex = sum(exps, (e) => e.amount);
+  const byCat = {}; for (const e of exps) byCat[e.cat] = (byCat[e.cat] || 0) + e.amount;
+  return { pays, exps, pr, rev, comm, tax, ex, byCat, profit: rev - ex - comm - tax, ytd: before + rev };
+}
+function target(M) { const y = +M.slice(0, 4), m = +M.slice(5, 7); if (y !== 2027) return null; const t = TARGET[C().variant] || TARGET.A; return { rev: t.rev[m - 1] * 1e6, profit: t.profit[m - 1] * 1e6 }; }
+function debts() {
+  const T = S.date, out = [];
+  for (const s of live()) if (!s.paid && s.price > 0) { const st = subState(s, T); if (st.k !== 'end' || (st.last || '') >= addD(T, -30)) out.push({ kind: 'sub', id: s.id, who: (S.clients.get(s.client_id) || {}).name || '—', what: `${PL[s.plan].n}, ${s.days} дн.${s.collect ? ', курьеру наличными' : ''}`, amount: s.price, cid: s.client_id }); }
+  for (const o of S.orders.values()) if (!o.paid && o.total > 0 && o.date <= addD(T, 7)) out.push({ kind: 'order', id: o.id, who: o.who, what: 'заказ на ' + fds(o.date), amount: o.total });
+  return out;
+}
+
+/* ================= каркас ================= */
+const NAV = {
+  owner: [['today', 'Сегодня'], ['clients', 'Клиенты'], ['orders', 'Заказы'], ['kitchen', 'Кухня'], ['delivery', 'Доставка'], ['pool', 'Ocean'], ['money', 'Деньги'], ['settings', 'Настройки']],
+  cook: [['today', 'Сегодня'], ['kitchen', 'Кухня'], ['pool', 'Ocean']],
+  courier: [['today', 'Сегодня'], ['delivery', 'Доставка'], ['pool', 'Ocean']],
+};
+const BOTTOM = { owner: ['today', 'clients', 'kitchen', 'money'], cook: ['today', 'kitchen', 'pool'], courier: ['today', 'delivery', 'pool'] };
+const ROLE = { owner: 'владелец', cook: 'повар', courier: 'курьер' };
+const navFor = () => NAV[S.me.role] || NAV.cook;
+const DATED = ['today', 'kitchen', 'delivery', 'pool'];
+let lastKey = '';
+function render(force) {
+  const app = $('#app');
+  if (!S.data) return;
+  if (!$('.shell', app)) buildShell();
+  const nav = navFor();
+  if (!nav.some(([k]) => k === S.view)) S.view = nav[0][0];
+  const title = (nav.find(([k]) => k === S.view) || [])[1] || '';
+  $('.nav').innerHTML = nav.map(([k, n]) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${n}</span>${k === 'today' && alertCount() ? `<span class="badge">${alertCount()}</span>` : ''}</a>`).join('');
+  const bk = BOTTOM[S.me.role] || BOTTOM.cook;
+  $('.bottom').innerHTML = bk.map((k) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${(nav.find((x) => x[0] === k) || [])[1]}</span></a>`).join('')
+    + `<a href="#more" data-act="more"${bk.includes(S.view) ? '' : ' aria-current="page"'}>${ic('more')}<span>Ещё</span></a>`;
+  $('.who').innerHTML = `<b>${esc(S.me.name)}</b><span class="small">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</span><button data-act="password">${ic('key', 's')}Сменить пароль</button><button data-act="logout">${ic('logout', 's')}Выйти</button>`;
+  $('.logo span').textContent = C().brand;
+  $('.topbar .ttl').textContent = title;
+  $('.datebar').hidden = !DATED.includes(S.view);
+  $('.datebar .d span').textContent = fds(S.date) + ', ' + WD[wd(S.date)];
+  $('[data-act=dtoday]').classList.toggle('on', S.date === S.data.today);
+  $('.datebar .d input').value = S.date;
+  $('.fab').hidden = !isOwner();
+  const up = $('.update');
+  up.hidden = !(S.newVersion || S.offline);
+  up.className = 'update' + (S.offline ? ' offline' : '');
+  up.innerHTML = S.offline ? 'Нет связи с сервером — показаны последние загруженные данные.' : `Вышла новая версия программы.<span class="sp"></span><button class="btn sm pri" data-act="reloadpage">Обновить</button>`;
+  // не перерисовываем экран, пока человек печатает
+  const a = document.activeElement, view = $('.content');
+  const typing = a && view.contains(a) && (!a.dataset.act || S.tif) && ((a.tagName === 'INPUT' && !['checkbox', 'button', 'submit', 'search'].includes(a.type)) || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
+  const key = S.view + '|' + S.date;
+  if (!force && (typing || S.dirty) && key === lastKey) return;
+  const searchFocused = a && a.id === 'csearch', pos = searchFocused ? a.selectionStart : null;
+  lastKey = key; S.dirty = false;
+  view.innerHTML = (VIEWS[S.view] || VIEWS.today)();
+  paint(view);
+  if (searchFocused) { const el = $('#csearch'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ } } }
+}
+/** CSP запрещает инлайн-стили: ширины полос выставляем из data-атрибутов. */
+function paint(root) {
+  for (const el of root.querySelectorAll('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w)) + '%';
+  for (const el of root.querySelectorAll('[data-h]')) el.style.height = Math.max(0, Math.min(100, +el.dataset.h)) + '%';
+  for (const el of root.querySelectorAll('[data-n]')) el.style.setProperty('--n', el.dataset.n);
+  for (const c of root.querySelectorAll('.tbl.st td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; const t = c.closest('table'); c.dataset.l = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[i] && t.tHead.rows[0].cells[i].textContent) || ''; }
+}
+function buildShell() {
+  $('#app').innerHTML = `<div class="shell">
+    <aside class="side"><div class="logo"><div class="mark">ПП</div><span></span></div><nav class="nav" aria-label="Разделы"></nav><div class="who"></div></aside>
+    <div class="main">
+      <header class="topbar"><div class="ttl"></div>
+        <div class="datebar"><button class="iconbtn" data-act="dshift" data-n="-1" aria-label="Предыдущий день">${ic('left')}</button>
+          <label class="d">${ic('cal', 's')}<span></span><input type="date" id="wdate" aria-label="Рабочая дата"></label>
+          <button class="iconbtn" data-act="dshift" data-n="1" aria-label="Следующий день">${ic('right')}</button>
+          <button class="btn sm" data-act="dtoday">Сегодня</button></div></header>
+      <div class="update" hidden></div>
+      <main class="content"></main>
+    </div></div>
+    <nav class="bottom" aria-label="Разделы"></nav>
+    <button class="fab" data-act="quick" aria-label="Добавить">${ic('plus')}</button>
+    <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+}
+function alertCount() {
+  if (!isOwner()) return 0;
+  const T = S.date; let n = 0;
+  for (const s of live()) { const st = subState(s, T); if (!s.trial && st.k === 'on' && st.left <= 2 && !clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''))) n++; }
+  for (const [k, v] of S.dlv) if (v.kind === 'ev' && v.cash > 0 && !v.cash_accepted && k.startsWith(T)) n++;
+  return n;
+}
+let tt = 0;
+function toast(t) { const el = $('#toast'); if (!el) return; el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2800); }
+const card = (title, body, extra = '') => `<section class="card"><header><h2>${esc(title)}</h2>${extra}</header>${body}</section>`;
+
+/* ================= Сегодня ================= */
+function vToday() {
+  const T = S.date, own = isOwner();
+  let tomorrow = addD(T, 1); for (let i = 0; i < 7 && !isWork(tomorrow); i++) tomorrow = addD(tomorrow, 1);
+  const rT = rationsOn(tomorrow), ev = eveDates(T), dl = courierFor(T), k = kitchenFor(T);
+  const ords = [...S.orders.values()].filter((o) => o.date === T);
+  const L = sum(ords, (o) => o.lunch + o.iftar), Sn = sum(ords, (o) => o.snack);
+  const hello = S.me.name.split(' ')[0];
+  let h = `<div class="head"><div><h1>${T === S.data.today ? 'Здравствуйте, ' + esc(hello) : esc(WDF[wd(T)][0].toUpperCase() + WDF[wd(T)].slice(1)) + ', ' + esc(fdl(T))}</h1>
+    <div class="sub">${T === S.data.today ? esc(WDF[wd(T)]) + ', ' + esc(fdl(T)) + ' · ' : ''}${isWork(T) ? 'рабочий день' : 'выходной по графику'}${inRamadan(T) ? ' · Рамадан: наборы для ифтара, реклама на минимуме' : ''}</div></div></div>
+    <div class="kpis">
+      <a class="kpi main" href="#kitchen"><b>${rcount(rT)}</b><span>рационов на ${esc(fd(tomorrow))}: Lite ${rT.lite.length} · Баланс ${rT.bal.length} · Спорт ${rT.sport.length}</span></a>
+      ${S.me.role !== 'cook' ? `<a class="kpi" href="#delivery"><b>${dl.items.length}</b><span>${ev.length ? 'адресов вечером, питание на ' + esc(ev.map(fds).join(' и ')) : 'вечером доставки нет по графику'}</span></a>` : `<a class="kpi" href="#kitchen"><b>${k.blocks.reduce((s, b) => s + rcount(b.r), 0)}</b><span>${ev.length ? 'рационов готовим сегодня на ' + esc(ev.map(fds).join(' и ')) : 'сегодня рационы не готовим'}</span></a>`}
+      <a class="kpi" href="#${own ? 'orders' : 'kitchen'}"><b>${L}${NB}·${NB}${Sn}</b><span>ланч-боксов и перекусов в заказах на сегодня</span></a>`;
+  if (own) { const m = monthMoney(T.slice(0, 7)), tg = target(T.slice(0, 7)); h += `<a class="kpi" href="#money"><b>${kamt(m.rev)}</b><span>выручка за ${esc(MONN[mm(T)].toLowerCase())}${tg ? ' · план ' + mln(tg.rev) : ''}</span></a>`; }
+  h += '</div><div class="cols">';
+  if (own) {
+    const ending = [], trials = [];
+    for (const s of live()) {
+      const st = subState(s, T), cl = S.clients.get(s.client_id); if (!cl) continue;
+      const later = clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''));
+      if (later) continue;
+      if (s.trial) { if (st.last && st.last <= T && st.last >= addD(T, -2)) trials.push({ s, cl, st }); } else if (st.k === 'on' && st.left <= 3) ending.push({ s, cl, st });
+    }
+    h += card('Продлить подписку', ending.length ? `<ul class="list">${ending.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· ${PL[x.s.plan].n}, последний день ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="renew" data-id="${x.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm" data-act="renew" data-id="${x.s.id}">Продлить</button></li>`).join('')}</ul>` : '<p class="mute">Ни у кого подписка не заканчивается в ближайшие 3 дня.</p>');
+    if (trials.length) h += card('Пробный день прошёл — предложите подписку', `<ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul>`);
+    const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
+    if (cash.length) h += card('Курьер получил наличными', `<ul class="list">${cash.map((v) => { const s = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul>`);
+    const ds = debts();
+    h += card('Не оплачено', ds.length ? `<ul class="list">${ds.slice(0, 6).map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul><p class="note">Всего ${money(sum(ds, (d) => d.amount))}${ds.length > 6 ? ' · полный список в «Деньгах»' : ''}</p>` : '<p class="mute">Долгов нет.</p>');
+    h += card('Когда нанимать', hireHint());
+  }
+  if (S.me.role === 'courier') {
+    const cash = sum(dl.items, (x) => x.s.collect || 0);
+    h += card('Вечером', dl.items.length ? `<p>${dl.items.length} ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}${cash ? `, собрать наличными ${money(cash)}` : ''}.</p><a class="btn pri" href="#delivery">${ic('delivery', 's')}Открыть маршрут</a>` : '<p class="mute">Сегодня вечером доставки нет.</p>');
+  }
+  const excl = k.blocks.flatMap((b) => b.excl.map((x) => ({ ...x, D: b.D })));
+  if (S.me.role !== 'courier') h += card('Исключения в сегодняшней готовке', excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="mute">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><span class="pill warn">без: ${esc(x.excl)}</span></li>`).join('')}</ul>` : '<p class="mute">Сегодня никому не нужно убирать продукты из блюд.</p>');
+  return h + '</div>';
+}
+function hireHint() {
+  const v = C().variant, days = []; let d = S.date, g = 0;
+  while (days.length < 12 && g++ < 30) { if (isWork(d)) days.push(d); d = addD(d, -1); }
+  const avg = days.length ? sum(days, (x) => rcount(rationsOn(x))) / days.length : 0;
+  const steps = HIRE[v] || HIRE.A, next = steps.find(([n]) => avg < n), hired = steps.filter(([n]) => avg >= n).map((x) => x[1]);
+  return `<p>Средний уровень за 2 недели — <b>${avg.toFixed(1).replace('.', ',')}</b> рациона в день (вариант ${esc(v)}).</p>
+    ${hired.length ? `<p class="small mute">По правилам уже нужен ${esc(hired.join(', '))}.</p>` : ''}
+    ${next ? `<div class="meter"><span>до ${esc(next[1])}</span><div class="bar"><i data-w="${(avg / next[0] * 100).toFixed(0)}"></i></div><span class="num">${next[0]}</span></div>` : '<p class="small mute">Все шаги найма по плану пройдены.</p>'}
+    <p class="note">Нанимаете, когда уровень держится две недели подряд.</p>`;
+}
+
+/* ================= Клиенты ================= */
+function vClients() {
+  const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
+  const rows = [...S.clients.values()].map((c) => { const ss = clientSubs(c.id); const cur = ss.find((s) => ['on', 'soon'].includes(subState(s, T).k)) || ss[0]; return { c, cur, st: cur ? subState(cur, T) : null }; })
+    .filter((r) => !q || [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' ').toLowerCase().includes(q))
+    .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'ending' && r.st && r.st.k === 'on' && r.st.left <= 3) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0))
+    .sort((a, b) => a.c.name.localeCompare(b.c.name, 'ru'));
+  const active = live().filter((s) => ['on', 'soon'].includes(subState(s, T).k)).length;
+  const fl = [['all', 'Все'], ['active', 'С подпиской'], ['ending', 'Заканчиваются'], ['none', 'Без подписки'], ['unpaid', 'Не оплачено']];
+  let h = `<div class="head"><div><h1>Клиенты</h1><div class="sub">${S.clients.size} в базе · ${active} ${plural(active, 'активная подписка', 'активные подписки', 'активных подписок')}</div></div><button class="btn pri" data-act="client">${ic('plus', 's')}Клиент</button></div>
+  <div class="tools"><input id="csearch" type="search" placeholder="Имя, телефон или адрес" value="${esc(S.ui.q)}" autocomplete="off"><div class="seg">${fl.map(([k, n]) => `<button class="btn sm${k === f ? ' on' : ''}" data-act="cf" data-k="${k}">${n}</button>`).join('')}</div></div>`;
+  if (!rows.length) return h + `<div class="empty">${S.clients.size ? 'Никто не подходит под фильтр.' : 'Клиентов пока нет. Добавьте первого — например, коллегу из Ocean.'}${!S.clients.size ? `<div class="row"><button class="btn pri" data-act="client">${ic('plus', 's')}Добавить клиента</button><button class="btn" data-act="demoload">Загрузить пример</button></div>` : ''}</div>`;
+  return h + `<div class="card">${rows.map((r) => {
+    const s = r.cur;
+    const stp = r.st ? `<span class="pill ${r.st.k === 'on' ? (r.st.left <= 3 ? 'warn' : 'ok') : r.st.k === 'soon' ? 'info' : ''}">${esc(r.st.t)}</span>` : '<span class="pill">нет подписки</span>';
+    const pay = s ? (s.paid ? '' : s.collect ? '<span class="pill warn">курьеру наличными</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : '') : '';
+    return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${PL[s.plan].n}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
+  }).join('')}</div>`;
+}
+function openClient(id, quiet) {
+  const c = S.clients.get(id); if (!c) { if (quiet) closeSheet(); return; }
+  const T = S.date, ss = clientSubs(id), notes = S.notes.filter((n) => n.client_id === id).slice(-8).reverse();
+  sheet(`<div class="sh"><div><h2 id="sh-title">${esc(c.name)}</h2><div class="sub">${esc(c.src || '')}${c.promo ? ' · промокод ' + esc(c.promo) : ''}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <div class="row">${c.phone ? `<a class="btn sm" href="${esc(telHref(c.phone))}">${ic('phone', 's')}Позвонить</a><a class="btn sm" href="${esc(tgHref(c.phone))}" target="_blank" rel="noopener">${ic('send', 's')}Telegram</a>` : ''}${c.addr ? `<a class="btn sm" href="${esc(mapHref([c.district, c.addr].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">${ic('pin', 's')}На карте</a>` : ''}<button class="btn sm" data-act="client" data-id="${id}">Изменить</button></div>
+  <dl class="info-grid card">
+    <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}</dl>
+  <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
+  ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
+    <div class="row"><b>${PL[s.plan].n}${s.trial ? ' · пробный день' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span><span class="sp"></span>${money(s.price)}${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
+    ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
+    <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
+  <section class="card"><header><h2>Контакты и самочувствие</h2></header><p class="small mute">Раз в неделю спрашивайте вес и самочувствие, за 3 дня до конца — про продление.</p>
+  <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Например: −1,5 кг, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
+  ${notes.length ? `<ul class="list">${notes.map((n) => `<li><span class="sp">${esc(n.text)}</span><span class="small mute nw">${esc(fds(n.date))}</span></li>`).join('')}</ul>` : ''}</section>
+  <div class="row"><span class="sp"></span><button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
+}
+function clientForm(id) {
+  const c = id ? S.clients.get(id) : { src: 'Ocean' };
+  const dists = [...new Set([...S.clients.values()].map((x) => x.district).filter(Boolean))];
+  sheet(`<div class="sh"><h2 id="sh-title">${id ? 'Изменить клиента' : 'Новый клиент'}</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="client" data-id="${id || ''}">
+    <label class="f">Имя<input name="name" required maxlength="120" value="${esc(c.name)}" autocomplete="off"></label>
+    <label class="f">Телефон<input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="+998 90 123 45 67"></label>
+    <label class="f">Район или махалля<input name="district" list="dl-d" value="${esc(c.district)}"><datalist id="dl-d">${dists.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label>
+    <label class="f">Адрес<input name="addr" value="${esc(c.addr)}"></label>
+    <label class="f wide">Ориентир для курьера<input name="mark" value="${esc(c.mark)}" placeholder="Напротив школы №12, синие ворота"></label>
+    <label class="f">Откуда пришёл<select name="src">${SRC.map((s) => `<option${s === c.src ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label class="f">Промокод тренера<input name="promo" value="${esc(c.promo)}"></label>
+    <label class="f wide">Исключить из блюд<input name="excl" value="${esc(c.excl)}" placeholder="рыба, орехи"><span class="hint">Аллергия или «не ест» — повар увидит это в задании</span></label>
+    <label class="f wide">Заметка<textarea name="note">${esc(c.note)}</textarea></label>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+}
+function subForm(cid, sid, renewFrom) {
+  const c = C(), s = sid ? S.subs.get(sid) : null;
+  let v = s || { plan: 'bal', days: 12, start: nextStart(S.data.today).D, trial: false };
+  if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
+  const ns = nextStart(S.data.today), hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
+  const dayOpts = [[1, 'Пробный'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
+  const isStd = dayOpts.some(([d]) => d === (v.trial ? 1 : v.days));
+  sheet(`<div class="sh"><div><h2 id="sh-title">${sid ? 'Изменить подписку' : renewFrom ? 'Продление' : 'Новая подписка'}</h2><div class="sub">${esc((S.clients.get(cid) || {}).name)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="sub" data-id="${sid || ''}" data-cid="${cid}">
+    <div class="f wide">Рацион<div class="seg" role="radiogroup">${Object.entries(PL).map(([k, p]) => `<label class="btn${k === v.plan ? ' on' : ''}"><input type="radio" name="plan" value="${k}"${k === v.plan ? ' checked' : ''} hidden>${p.n}<span class="hint nw">${nf(c.prices[k])}/день</span></label>`).join('')}</div></div>
+    <div class="f wide">Дней питания<div class="seg" role="radiogroup">${dayOpts.map(([d, n]) => `<label class="btn${(v.trial ? 1 : v.days) === d ? ' on' : ''}"><input type="radio" name="days" value="${d}"${(v.trial ? 1 : v.days) === d ? ' checked' : ''} hidden>${n}${c.disc[d] ? `<span class="hint">−${c.disc[d]}%</span>` : ''}</label>`).join('')}<label class="btn${isStd ? '' : ' on'}"><input type="radio" name="days" value="other"${isStd ? '' : ' checked'} hidden>Другое</label></div></div>
+    <label class="f" data-other${isStd ? ' hidden' : ''}>Сколько дней<input name="days_other" inputmode="numeric" value="${isStd ? '' : esc(v.days)}"></label>
+    <label class="f">Первый день питания<input type="date" name="start" value="${esc(v.start)}" required></label>
+    <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint">Считается по прайсу и скидке, можно поправить</span></label>
+    <p class="wide hint">Ближайшая доставка — ${esc(fd(ns.E))} вечером, первый день питания ${esc(fd(ns.D))}.${hadTrial ? ' У клиента уже был пробный день: второй раз по цене пробного не даём.' : ''}</p>
+    ${sid ? '' : `<div class="f wide">Оплата<div class="seg" role="radiogroup">${[['now', 'Оплачено сейчас'], ['courier', 'Наличными курьеру'], ['later', 'Позже']].map(([k, n], i) => `<label class="btn${i === 0 ? ' on' : ''}"><input type="radio" name="pay" value="${k}"${i === 0 ? ' checked' : ''} hidden>${n}</label>`).join('')}</div></div>
+    <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option>${m}</option>`).join('')}</select></label>`}
+    <label class="f wide">Заметка<input name="note" value="${esc(v.note)}"></label>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+}
+function pauseForm(sid) {
+  const s = S.subs.get(sid); const ds = eatDays(s).filter((d) => d >= S.data.today);
+  sheet(`<div class="sh"><div><h2 id="sh-title">Пауза или остановка</h2><div class="sub">${esc((S.clients.get(s.client_id) || {}).name)} · ${PL[s.plan].n}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <p class="mute">Пауза переносит день питания в конец подписки. Остановка завершает подписку с выбранной даты.</p>
+  ${(s.pauses || []).length ? `<div class="row"><span class="small mute">Уже на паузе:</span>${s.pauses.map((d) => `<button class="btn sm" data-act="unpause" data-id="${sid}" data-k="${d}">${esc(fds(d))} ${ic('x', 's')}</button>`).join('')}</div>` : ''}
+  ${ds.length ? '' : '<p class="warnbox">Будущих дней питания нет — паузу ставить некуда.</p>'}
+  <form class="form" data-form="pause" data-id="${sid}"${ds.length ? '' : ' hidden'}><label class="f">Дата<select name="date">${ds.map((d) => `<option value="${d}">${esc(fd(d))}${deliveredOn(d) && deliveredOn(d) < S.data.today ? ' — уже отвезли' : ''}</option>`).join('')}</select></label>
+  <div class="row wide"><button class="btn pri" type="submit" name="mode" value="pause">Пауза в этот день</button><button class="btn" type="submit" name="mode" value="stop">Остановить с этой даты</button>${s.stop_at ? `<button class="btn" type="button" data-act="unstop" data-id="${sid}">Отменить остановку (${esc(fds(s.stop_at))})</button>` : ''}</div></form>`);
+}
+
+/* ================= Заказы ================= */
+function vOrders() {
+  const T = S.date, mode = S.ui.omode;
+  const from = mode === 'near' ? addD(T, -7) : mode === 'month' ? T.slice(0, 7) + '-01' : '0000';
+  const to = mode === 'near' ? addD(T, 14) : mode === 'month' ? T.slice(0, 7) + '-31' : '9999';
+  const rows = [...S.orders.values()].filter((o) => o.date >= from && o.date <= to).sort((a, b) => b.date.localeCompare(a.date));
+  let h = `<div class="head"><div><h1>Разовые заказы</h1><div class="sub">Ланч-боксы офисам, предзаказы в Ocean, Uzum Tezkor, наборы для ифтара</div></div><button class="btn pri" data-act="order">${ic('plus', 's')}Заказ</button></div>
+  <div class="tools seg">${[['near', 'Неделя до и 2 после'], ['month', 'Весь месяц'], ['all', 'Все']].map(([k, n]) => `<button class="btn sm${k === mode ? ' on' : ''}" data-act="omode" data-k="${k}">${n}</button>`).join('')}</div>`;
+  if (!rows.length) return h + '<div class="empty">Заказов за этот период нет.</div>';
+  const byDate = new Map(); for (const o of rows) { if (!byDate.has(o.date)) byDate.set(o.date, []); byDate.get(o.date).push(o); }
+  for (const [d, list] of byDate) {
+    h += `<section class="card"><header><h2>${esc(fd(d))}${d === S.data.today ? ' · сегодня' : ''}</h2><span class="mute">${money(sum(list, (o) => o.total))}</span></header><ul class="list">${list.map((o) => `<li><span class="sp"><span class="t">${esc(o.who)}</span> <span class="mute small">· ${esc(CH[o.channel] || '')}</span><br><span class="small">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}${o.deliver ? ' · доставка' + (o.addr ? ': ' + esc(o.addr) : '') : ''}</span></span>
+      <span class="num">${money(o.total)}</span>${o.paid ? `<span class="pill ok">оплачено</span>` : `<button class="btn sm" data-act="payorder" data-id="${o.id}">Оплачено</button>`}<button class="btn sm" data-act="order" data-id="${o.id}">Изменить</button></li>`).join('')}</ul></section>`;
+  }
+  return h;
+}
+function orderForm(id) {
+  const o = id ? S.orders.get(id) : { date: addD(S.date, 1), channel: 'office', lunch: 0, snack: 0, iftar: 0 };
+  const st = (n, label) => `<div class="f">${label}<div class="stepper"><button type="button" data-act="ostep" data-k="${n}" data-d="-1" aria-label="Меньше">−</button><output id="o-${n}">${+o[n] || 0}</output><button type="button" data-act="ostep" data-k="${n}" data-d="1" aria-label="Больше">+</button></div><input type="hidden" name="${n}" value="${+o[n] || 0}"></div>`;
+  sheet(`<div class="sh"><h2 id="sh-title">${id ? 'Изменить заказ' : 'Новый заказ'}</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="order" data-id="${id || ''}">
+    <label class="f">Дата<input type="date" name="date" value="${esc(o.date)}" required></label>
+    <label class="f">Кто заказал<input name="who" value="${esc(o.who)}" required placeholder="Офис, клиника, имя"></label>
+    <label class="f">Канал<select name="channel">${Object.entries(CH).map(([k, n]) => `<option value="${k}"${k === o.channel ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+    ${st('lunch', 'Ланч-боксов')}${st('snack', 'Перекусов')}${st('iftar', 'Наборов для ифтара')}
+    <label class="f">Сумма, сум<input name="total" inputmode="numeric" value="${id ? esc(nf(o.total)) : ''}" placeholder="по прайсу"><span class="hint" id="o-hint"></span></label>
+    <label class="chk wide"><input type="checkbox" name="deliver"${o.deliver ? ' checked' : ''}> Доставить утром до 11:30</label>
+    <label class="f">Адрес доставки<input name="addr" value="${esc(o.addr)}"></label>
+    <label class="f">Телефон<input name="phone" inputmode="tel" value="${esc(o.phone)}"></label>
+    <label class="chk"><input type="checkbox" name="paid"${o.paid ? ' checked' : ''}> Оплачено</label>
+    <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option${m === o.pay_method ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    <label class="f wide">Заметка<input name="note" value="${esc(o.note)}"></label>
+    <div class="wide row">${id ? `<button class="btn danger" type="button" data-act="delorder" data-id="${id}">Удалить</button>` : ''}<span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+  orderHint();
+}
+function orderHint() { const f = $('[data-form=order]'); if (!f) return; const p = C().prices; const t = num(f.lunch.value) * p.lunch + num(f.snack.value) * p.snack + num(f.iftar.value) * p.iftar; $('#o-hint').textContent = 'По прайсу: ' + nf(t) + ' сум'; }
+
+/* ================= Кухня ================= */
+function vKitchen() {
+  const P = S.date, k = kitchenFor(P);
+  const tick = (key) => { const kk = skey(key); return `<input type="checkbox" data-act="kdone" data-k="${esc(kk)}"${S.marks.has(`${P}|done|${kk}`) ? ' checked' : ''} aria-label="Готово">`; };
+  let h = `<div class="head"><div><h1>Кухня · ${esc(fdl(P))}</h1><div class="sub">${k.dates.length ? 'Готовим рационы на ' + esc(k.dates.map(fd).join(' и ')) + ' — доставка сегодня 19:00–22:00' : 'По графику сегодня вечером рационы не везём'}</div></div>
+    <div class="row noprint"><button class="btn" data-act="print">${ic('print', 's')}Печать</button><button class="btn" data-act="copykitchen">${ic('copy', 's')}Текст для Telegram</button></div></div>`;
+  if (k.morning.length) h += `<section class="card"><header><h2>Утро, до 11:30: заказы на сегодня</h2></header><table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num">Штук</th><th class="c">Готово</th></tr></thead><tbody>${k.morning.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num big">${m.qty}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">Ланч-бокс — обед дня ×1,3 и салат или фрукт.</p></section>`;
+  for (const b of k.blocks) {
+    h += `<section class="card"><header><div><h2>Питание на ${esc(fd(b.D))}</h2><div class="small mute">День меню ${b.idx + 1} из 14</div></div><div class="row"><span class="pill">Lite ${b.r.lite.length}</span><span class="pill">Баланс ${b.r.bal.length}</span><span class="pill">Спорт ${b.r.sport.length}</span></div></header>
+    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num hm">Lite ×0,9</th><th class="num hm">Баланс</th><th class="num hm">Спорт ×1,33</th><th class="num">Порций<span class="hm"> «Баланс»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num hm">${m.lite}</td><td class="num hm">${m.bal}</td><td class="num hm">${m.sport}</td><td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(b.D + '|' + m.meal)}</td></tr>`).join('')}</tbody></table><p class="note">Порции пересчитаны в «Баланс»: Lite ×0,9 (без полдника), Спорт ×1,33. Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
+    ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — без: ${esc(x.excl)}`).join('<br>')}</div>` : ''}</section>`;
+  }
+  if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
+  const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
+  h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
+  ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму</td><td class="hm"></td><td class="num">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
+  h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «Баланс»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}</details>`;
+  return h;
+}
+
+/* ================= Доставка ================= */
+function vDelivery() {
+  const P = S.date, d = courierFor(P), c = C();
+  const collect = sum(d.items, (x) => (x.s.collect || 0));
+  const okN = d.items.filter((x) => dget(P, 'ev', x.s.id).status === 'ok').length;
+  let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint"><button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
+  <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b>${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
+  ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}`;
+  if (d.am.length) h += '<h2 class="mt">Утро: заказы до 11:30</h2>' + d.am.map((o) => { const st = dget(P, 'am', o.id).status; return `<div class="stop${st === 'ok' ? ' done' : ''}"><div class="row"><span class="t">${esc(o.who)}</span><span class="pill">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}</span></div><div>${esc(o.addr || 'адрес не указан')}</div>${(o.collect || (isOwner() && !o.paid && o.total)) ? `<div><b>Взять оплату: ${money(o.collect || o.total)}</b></div>` : ''}
+    <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}">${ic('check', 's')}Доставлено</button></div></div>`; }).join('');
+  h += '<h2 class="mt">Вечер: рационы</h2>';
+  if (!d.items.length) return h + '<div class="empty">Адресов нет.</div>';
+  return h + d.items.map((x, i) => {
+    const e = dget(P, 'ev', x.s.id), cash = x.s.collect || 0, addr = [x.c.district, x.c.addr].filter(Boolean).join(', ');
+    return `<div class="stop${e.status === 'ok' ? ' done' : ''}"><div class="row"><span class="n">${i + 1}</span><span class="t">${esc(x.c.name)}</span><span class="pill">${PL[x.s.plan].n} · ${x.ds.length} ${plural(x.ds.length, 'день', 'дня', 'дней')}</span>${e.status === 'fail' ? '<span class="pill bad">не доставлено</span>' : ''}</div>
+    <div>${esc(addr || 'адрес не указан')}${x.c.mark ? ` <span class="mute">· ${esc(x.c.mark)}</span>` : ''}</div>
+    ${x.c.excl ? `<div><span class="pill warn">без: ${esc(x.c.excl)}</span></div>` : ''}${cash ? `<div><b>Взять наличными: ${money(cash)}</b>${e.cash_accepted ? ' <span class="pill ok">принято в кассу</span>' : ''}</div>` : ''}
+    <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
+      <button class="btn sm${e.status === 'ok' ? ' on' : ' pri'}" data-act="evst" data-id="${x.s.id}" data-k="ok">${ic('check', 's')}Доставлено</button><button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail">Не дома</button>
+      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}</div>
+    <input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"></div>`;
+  }).join('');
+}
+
+/* ================= Ocean ================= */
+function vPool() {
+  const P = S.date, c = C(), rec = S.pool.get(P) || {};
+  const M = P.slice(0, 7), days = [...S.pool.entries()].filter(([k]) => k.startsWith(M)).sort((a, b) => a[0].localeCompare(b[0]));
+  const val = (k, f) => (pending[`${P}|${k}|${f}`] ?? ((rec[k] || {})[f] || 0));
+  const rev = sum(POOLITEMS, ([k]) => val(k, 'sold') * (c.prices[k] || 0)), inn = sum(POOLITEMS, ([k]) => val(k, 'brought')), off = sum(POOLITEMS, ([k]) => val(k, 'written_off'));
+  const stp = (k, f) => `<div><span class="lab">${{ brought: 'Привезли', sold: 'Продали', written_off: 'Списали' }[f]}</span><div class="stepper"><button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="-1" aria-label="Меньше">−</button><output>${val(k, f)}</output><button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="1" aria-label="Больше">+</button></div></div>`;
+  let h = `<div class="head"><div><h1>Витрина в Ocean · ${esc(fdl(P))}</h1><div class="sub">Отмечайте кнопками «−» и «+»: сохраняется само. Бассейну — ${c.poolPct}% с продаж.</div></div></div>
+  <section class="card"><div class="pool"><span></span><span class="h">Привезли</span><span class="h">Продали</span><span class="h">Списали</span>
+  ${POOLITEMS.map(([k, n]) => `<div class="name"><b>${n}</b><div class="small mute">${money(c.prices[k] || 0)} · выручка ${money(val(k, 'sold') * (c.prices[k] || 0))}</div></div>${stp(k, 'brought')}${stp(k, 'sold')}${stp(k, 'written_off')}`).join('')}</div>
+  <div class="kpis mt"><div class="kpi main"><b>${nf(rev)}</b><span>сум выручка за день</span></div><div class="kpi"><b>${nf(rev * c.poolPct / 100)}</b><span>сум бассейну</span></div><div class="kpi"><b>${inn ? Math.round(off / inn * 100) : 0}%</b><span>списано от привезённого</span></div></div>
+  ${inn && off / inn > 0.1 ? '<div class="warnbox">Списания больше 10% — привозите меньше этой позиции.</div>' : ''}</section>`;
+  if (days.length) { const tot = sum(days, ([, r]) => poolRev(r)); h += card(`${MONN[mm(P)]}: по дням`, `<ul class="list">${days.map(([k2, r]) => `<li><span class="sp">${esc(fd(k2))}</span><span class="num">${money(poolRev(r))}</span></li>`).join('')}</ul><p class="note"><b>Итого: ${money(tot)}</b>, бассейну ${money(tot * c.poolPct / 100)}</p>`); }
+  return h;
+}
+
+/* ================= Деньги ================= */
+function vMoney() {
+  const M = S.ui.month, m = monthMoney(M), tg = target(M), c = C(), ds = debts();
+  const prevM = (x, n) => { let y = +x.slice(0, 4), mo = +x.slice(5, 7) + n; while (mo < 1) { mo += 12; y--; } while (mo > 12) { mo -= 12; y++; } return y + '-' + pad(mo); };
+  const months = [-5, -4, -3, -2, -1, 0].map((n) => prevM(M, n)).map((x) => ({ x, ...monthMoney(x) }));
+  const top = Math.max(1, ...months.map((x) => Math.max(x.rev, x.ex)));
+  const maxCat = Math.max(1, ...Object.values(m.byCat));
+  let h = `<div class="head"><div><h1>Деньги</h1><div class="sub">Выручка — оплаты клиентов и витрина в Ocean по дате оплаты. Прибыль — до оплаты вашего труда.</div></div>
+    <div class="row"><button class="iconbtn" data-act="mshift" data-n="-1" aria-label="Предыдущий месяц">${ic('left')}</button><b class="nw">${MONN[+M.slice(5, 7) - 1]} ${M.slice(0, 4)}</b><button class="iconbtn" data-act="mshift" data-n="1" aria-label="Следующий месяц">${ic('right')}</button></div></div>
+  <div class="tools"><button class="btn pri" data-act="exp">${ic('plus', 's')}Расход</button><button class="btn" data-act="payin">${ic('plus', 's')}Поступление</button><a class="btn" href="/api/money.csv?month=${M}" download>${ic('download', 's')}CSV за месяц</a></div>
+  <div class="kpis"><div class="kpi main"><b>${kamt(m.profit)}</b><span>прибыль${tg ? ' · план ' + mln(tg.profit) : ''}</span></div><div class="kpi"><b>${kamt(m.rev)}</b><span>выручка${tg ? ' · план ' + mln(tg.rev) : ''}</span></div><div class="kpi"><b>${kamt(m.ex)}</b><span>расходы${m.rev ? ' · продукты ' + Math.round((m.byCat['Продукты'] || 0) / m.rev * 100) + '% выручки' : ''}</span></div><div class="kpi"><b>${kamt(m.tax + m.comm)}</b><span>налог ${amt(m.tax)} и бассейну ${amt(m.comm)}</span></div></div>
+  <section class="card"><header><h2>Выручка и расходы за полгода</h2></header><div class="chart" data-n="6">${months.map((x) => `<div class="col"><div class="bars"><span class="v">${x.rev ? (x.rev / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : ''}</span><i data-h="${x.rev / top * 100}" title="Выручка"></i><i class="e" data-h="${x.ex / top * 100}" title="Расходы"></i></div><span class="lbl">${MONS[+x.x.slice(5, 7) - 1]}</span></div>`).join('')}</div><div class="legend"><span>выручка, млн сум</span><span class="e">расходы</span></div></section>
+  <div class="cols"><section class="card"><header><h2>Расходы по статьям</h2></header>${Object.keys(m.byCat).length ? `<div class="meter">${Object.entries(m.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${esc(k)}</span><div class="bar ${k === 'Продукты' ? '' : 'amber'}"><i data-w="${v / maxCat * 100}"></i></div><span class="num">${amt(v)}</span>`).join('')}</div>` : '<p class="mute">Расходов за месяц не записано.</p>'}</section>
+  <section class="card"><header><h2>Пороги налогов за ${M.slice(0, 4)} год</h2></header><div class="meter"><span>1% до 1 млрд</span><div class="bar ${m.ytd > c.taxThr ? 'red' : ''}"><i data-w="${m.ytd / c.taxThr * 100}"></i></div><span class="num">${mln(m.ytd)}</span><span>НДС с 4,94 млрд</span><div class="bar"><i data-w="${m.ytd / c.vatThr * 100}"></i></div><span class="num">${Math.round(m.ytd / c.vatThr * 100)}%</span></div><p class="note">Оборот с начала года по конец месяца. Сверх 1 млрд в расчёте ${c.taxHigh}%; порядок перехода уточните у бухгалтера.</p></section>
+  <section class="card"><header><h2>Должны клиенты</h2></header>${ds.length ? `<ul class="list">${ds.map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul><p class="note"><b>Всего ${money(sum(ds, (d) => d.amount))}</b></p>` : '<p class="mute">Долгов нет.</p>'}</section></div>
+  <section class="card"><header><h2>Поступления</h2><span class="mute">${money(sum(m.pays, (p) => p.amount))}${m.pr ? ' + витрина ' + money(m.pr) : ''}</span></header>${m.pays.length ? `<ul class="list">${[...m.pays].sort((a, b) => b.date.localeCompare(a.date)).map((p) => `<li><span class="mute nw small">${esc(fds(p.date))}</span><span class="sp">${esc(p.who || { sub: 'подписка', order: 'заказ' }[p.kind] || 'прочее')} <span class="mute small">· ${esc(p.method)}</span></span><span class="num">${money(p.amount)}</span><button class="btn sm ghost danger" data-act="cancelpay" data-id="${p.id}">Отменить</button></li>`).join('')}</ul>` : '<p class="mute">Поступлений нет.</p>'}</section>
+  <section class="card"><header><h2>Расходы</h2><span class="mute">${money(m.ex)}</span></header>${m.exps.length ? `<ul class="list">${[...m.exps].sort((a, b) => b.date.localeCompare(a.date)).map((e) => `<li><span class="mute nw small">${esc(fds(e.date))}</span><span class="sp">${esc(e.cat)}${e.note ? ` <span class="mute small">· ${esc(e.note)}</span>` : ''}</span><span class="num">${money(e.amount)}</span><button class="btn sm ghost danger" data-act="cancelexp" data-id="${e.id}">Отменить</button></li>`).join('')}</ul>` : '<p class="mute">Расходов нет.</p>'}</section>`;
+  return h;
+}
+function expForm() {
+  sheet(`<div class="sh"><h2 id="sh-title">Расход</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="exp" data-rid="${uuid()}"><label class="f">Дата<input type="date" name="date" value="${esc(S.data.today)}" required></label>
+  <label class="f">Сумма, сум<input name="amount" inputmode="numeric" required placeholder="0"></label>
+  <div class="f wide">Статья<div class="seg">${ECAT.map((c2, i) => `<label class="btn sm${i === 0 ? ' on' : ''}"><input type="radio" name="cat" value="${c2}"${i === 0 ? ' checked' : ''} hidden>${c2}</label>`).join('')}</div></div>
+  <label class="f wide">Заметка<input name="note" placeholder="Чорсу: курица, овощи"></label>
+  <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Записать</button></div></form>`);
+}
+function payForm() {
+  sheet(`<div class="sh"><h2 id="sh-title">Поступление</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="pay" data-rid="${uuid()}"><label class="f">Дата<input type="date" name="date" value="${esc(S.data.today)}" required></label><label class="f">От кого<input name="who" required></label>
+  <label class="f">Сумма, сум<input name="amount" inputmode="numeric" required></label><label class="f">Способ<select name="method">${METHODS.map((m2) => `<option>${m2}</option>`).join('')}</select></label>
+  <p class="wide hint">Оплаты подписок и заказов записываются сами, когда вы отмечаете их оплаченными. Здесь — всё остальное.</p>
+  <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Записать</button></div></form>`);
+}
+
+/* ================= Настройки ================= */
+let staffCache = null, sysCache = null;
+function vSettings() {
+  const c = C();
+  if (!staffCache) { api('GET', '/api/staff').then((r) => { staffCache = r; render(true); }).catch(() => {}); }
+  if (!sysCache) { api('GET', '/api/system').then((r) => { sysCache = r; render(true); }).catch(() => {}); }
+  const pr = S.data.menu.prices;
+  return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
+  <form class="card form" data-form="cfg"><header class="wide"><h2>Основное</h2></header>
+    <label class="f">Название бизнеса<input name="brand" value="${esc(c.brand)}"></label>
+    <label class="f">Вариант плана для сравнения<select name="variant"><option value="A"${c.variant === 'A' ? ' selected' : ''}>A — цех, 120 млн</option><option value="B"${c.variant === 'B' ? ' selected' : ''}>B — кухня, 78 млн</option></select></label>
+    <label class="f">Первый день цикла меню<input type="date" name="menuStart" value="${esc(c.menuStart)}"></label>
+    <header class="wide"><h2>Цены, сум</h2></header>
+    ${[['lite', 'Lite, день'], ['bal', 'Баланс, день'], ['sport', 'Спорт, день'], ['trial', 'Пробный день'], ['lunch', 'Ланч-бокс'], ['snack', 'Перекус'], ['kids', 'Детский перекус'], ['iftar', 'Набор для ифтара']].map(([k, n]) => `<label class="f">${n}<input name="p_${k}" inputmode="numeric" value="${esc(nf(c.prices[k]))}"></label>`).join('')}
+    ${['6', '12', '24'].map((d) => `<label class="f">Скидка за ${d} дней, %<input name="d_${d}" inputmode="decimal" value="${c.disc[d]}"></label>`).join('')}
+    <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
+    <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
+    <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
+    <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
+    <header class="wide"><h2>Рабочие дни и доставка</h2></header>
+    <div class="wide seg">${[1, 2, 3, 4, 5, 6, 0].map((w) => `<label class="chk btn sm"><input type="checkbox" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div>
+    <div class="wide scroll"><table class="tbl"><thead><tr><th>Вечер доставки</th>${[1, 2, 3, 4, 5, 6, 0].map((w) => `<th>${WD[w]}</th>`).join('')}</tr></thead><tbody>${[1, 2, 3, 4, 5, 6, 0].map((e) => { const r = (c.delivery || []).find((x) => x.eve === e); return `<tr><td>вечер ${WD[e]}</td>${[1, 2, 3, 4, 5, 6, 0].map((w) => `<td><input type="checkbox" name="dl_${e}_${w}"${r && r.days.includes(w) ? ' checked' : ''} aria-label="Вечер ${WD[e]}, питание ${WD[w]}"></td>`).join('')}</tr>`; }).join('')}</tbody></table>
+    <p class="note">Строка — вечер доставки, столбцы — дни питания, которые туда входят. По умолчанию: пн — на вт и ср, ср — на чт и пт, пт — на сб, сб — на пн. Понедельник готовится в субботу: уточните в СЭС срок хранения.</p></div>
+    <details class="wide"><summary><b>Цены продуктов для закупки, сум за кг</b></summary><div class="form mt">${Object.keys(pr).sort((a, b) => a.localeCompare(b, 'ru')).map((n) => `<label class="f">${esc(n)}<input name="ing_${esc(n)}" inputmode="numeric" value="${esc(nf(pr[n]))}"></label>`).join('')}</div></details>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
+  <section class="card"><header><h2>Команда</h2><button class="btn sm pri" data-act="staffnew">${ic('plus', 's')}Сотрудник</button></header>
+    ${staffCache ? `<ul class="list">${staffCache.map((s) => `<li><span class="ava">${esc(initials(s.name))}</span><span class="sp"><span class="t">${esc(s.name)}</span> <span class="mute small">· ${esc(ROLE[s.role])} · ${esc(s.phone)}</span>${!s.is_active ? ' <span class="pill">отключён</span>' : ''}${s.must_change_password ? ' <span class="pill warn">временный пароль</span>' : ''}</span><button class="btn sm" data-act="staffedit" data-id="${s.id}">Изменить</button>${s.role !== 'owner' ? `<button class="btn sm" data-act="staffpw" data-id="${s.id}">Новый пароль</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">Загружаю…</p>'}
+    <p class="note">Повар и курьер входят по своему телефону и паролю, аккаунты Claude, Railway или GitHub им не нужны. Повар видит кухню и витрину, курьер — маршрут и витрину; деньги видите только вы.</p></section>
+  <section class="card"><header><h2>Резервные копии и выгрузка</h2><button class="btn sm" data-act="backup">Создать копию сейчас</button></header>
+    ${sysCache ? `<p>${sysCache.backup.status === 'ok' ? `Последняя копия: ${esc(new Date(sysCache.backup.last_ok_at).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' }))}` : sysCache.backup.status === 'failed' ? `<span class="err">Ошибка копирования: ${esc(sysCache.backup.last_error || '')}</span>` : 'Копий ещё не было.'}</p>
+    ${sysCache.backups.length ? `<ul class="list">${sysCache.backups.slice(0, 8).map((b) => `<li><span class="sp small">${esc(b.name)}</span><span class="mute small">${(b.size / 1024).toFixed(0)} КБ</span><a class="btn sm" href="/api/system/backups/${encodeURIComponent(b.name)}" download>${ic('download', 's')}Скачать</a></li>`).join('')}</ul>` : ''}` : '<p class="mute">Загружаю…</p>'}
+    <div class="row mt"><a class="btn" href="/api/export.json" download>${ic('download', 's')}Все данные в JSON</a></div>
+    <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Для копии вне сервера включите Backups у тома в Railway.</p></section>
+  <section class="card"><header><h2>Пример данных</h2></header><p class="mute">Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает.</p><div class="row"><button class="btn" data-act="demoload">Загрузить пример</button><button class="btn danger" data-act="democlear">Удалить пример</button></div></section>
+  <p class="ver">ПП-кухня ${esc(S.data.version)} · ${esc(S.data.build)}</p>`;
+}
+function staffForm(id) {
+  const s = id ? staffCache.find((x) => x.id === id) : { role: 'cook', is_active: true };
+  sheet(`<div class="sh"><h2 id="sh-title">${id ? 'Сотрудник' : 'Новый сотрудник'}</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="staff" data-id="${id || ''}"><label class="f">Имя<input name="name" required value="${esc(s.name)}"></label><label class="f">Телефон для входа<input name="phone" required inputmode="tel" value="${esc(s.phone)}" placeholder="+998 90 123 45 67"></label>
+  ${s.role === 'owner' ? '' : `<label class="f">Роль<select name="role"><option value="cook"${s.role === 'cook' ? ' selected' : ''}>Повар</option><option value="courier"${s.role === 'courier' ? ' selected' : ''}>Курьер</option></select></label>`}
+  ${id ? (s.role === 'owner' ? '' : `<label class="chk"><input type="checkbox" name="is_active"${s.is_active ? ' checked' : ''}> Может входить</label>`) : '<label class="f">Временный пароль<input name="password" required minlength="8" autocomplete="new-password"><span class="hint">Не короче 8 символов. При первом входе сотрудник сменит его.</span></label>'}
+  <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+}
+
+/* ================= листы, подтверждения ================= */
+let sheetCtx = {};
+function sheet(html, ctx = {}) {
+  const w = $('#sheet'), b = $('#sh-body'), sc = $('.sheet', w).scrollTop;
+  sheetCtx = ctx; b.innerHTML = html; w.hidden = false; paint(b);
+  if (ctx.quiet) { $('.sheet', w).scrollTop = sc; return; }
+  $('.sheet', w).scrollTop = 0;
+  const f = b.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea'); if (f && !ctx.client) f.focus(); else $('.sheet', w).focus?.();
+}
+function closeSheet() { sheetCtx = {}; $('#sheet').hidden = true; $('#sh-body').innerHTML = ''; }
+function ask(title, text, { input, okText = 'Да', danger } = {}) {
+  return new Promise((resolve) => {
+    sheet(`<div class="sh"><h2 id="sh-title">${esc(title)}</h2></div>${text ? `<p>${esc(text)}</p>` : ''}<form class="stack" data-form="ask">${input ? `<input name="v" required placeholder="${esc(input)}">` : ''}<div class="row"><span class="sp"></span><button class="btn" type="button" data-act="askno">Отмена</button><button class="btn ${danger ? 'danger' : 'pri'}" type="submit">${esc(okText)}</button></div></form>`, { ask: resolve });
+    if (input) $('#sh-body input').focus();
+  });
+}
+async function share(text) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Текст скопирован — вставьте его в Telegram'); } catch (_) {
+    sheet(`<div class="sh"><h2 id="sh-title">Скопируйте текст</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div><textarea id="cp" rows="12">${esc(text)}</textarea>`); $('#cp').select();
+  }
+}
+async function act(method, url, body, msg) {
+  try { const r = await api(method, url, body); if (msg) toast(msg); await reload(); return r || true; } catch (e) { handleErr(e); return null; }
+}
+function handleErr(e) {
+  if (e.status === 401) { boot(); return; }
+  if (e.code === 'password_change_required') { pwScreen(true); return; }
+  toast(e.message || 'Ошибка');
+}
+
+/* ================= тексты для Telegram ================= */
+function kitchenText(P) {
+  const k = kitchenFor(P), L = [`Кухня, ${fd(P)}`];
+  for (const m of k.morning) L.push(`Утро: ${m.meal} — ${m.dish}: ${m.qty} шт`);
+  for (const b of k.blocks) { L.push('', `Питание на ${fd(b.D)} (день меню ${b.idx + 1}): Lite ${b.r.lite.length}, Баланс ${b.r.bal.length}, Спорт ${b.r.sport.length}`); for (const m of b.meals) L.push(`• ${m.meal}: ${m.dish} — ${m.eq.toFixed(1).replace('.', ',')} порц.`); for (const x of b.excl) L.push(`  ! ${x.name} (${x.plan}): без ${x.excl}`); }
+  return L.join('\n');
+}
+function routeText(P) {
+  const d = courierFor(P), L = [`Доставка ${fd(P)}, 19:00–22:00`];
+  d.items.forEach((x, i) => L.push(`${i + 1}. ${x.c.name}, ${x.c.phone || ''}\n   ${[x.c.district, x.c.addr].filter(Boolean).join(', ')}${x.c.mark ? ' (' + x.c.mark + ')' : ''}\n   ${PL[x.s.plan].n} × ${x.ds.length} дн.${x.c.excl ? ' · без ' + x.c.excl : ''}${x.s.collect ? ' · взять ' + nf(x.s.collect) + ' сум' : ''}`));
+  return L.join('\n');
+}
+function msgText(kind, sid) {
+  const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, c = C(), st = subState(s, S.date), name = (cl.name || '').split(' ')[0];
+  if (kind === 'trial') return `Здравствуйте, ${name}! Как вам пробный день? Если понравилось, предлагаю подписку: 6 дней со скидкой ${c.disc['6']}%, 12 дней — ${c.disc['12']}%, 24 дня — ${c.disc['24']}%. «${PL[s.plan].n}» на 12 дней — ${nf(subPrice(s.plan, 12))} сум. Начнём с ${fds(nextStart(S.data.today).D)}?`;
+  return `Здравствуйте, ${name}! Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${c.disc['12']}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${c.disc['24']}%).`;
+}
+
+/* ================= события ================= */
+const VIEWS = { today: vToday, clients: vClients, orders: vOrders, kitchen: vKitchen, delivery: vDelivery, pool: vPool, money: vMoney, settings: vSettings };
+function go() { const h = location.hash.slice(1); if (h === 'more') return; S.view = VIEWS[h] ? h : 'today'; closeSheet(); render(true); window.scrollTo(0, 0); }
+function setDate(d) { if (!d) return; S.date = d; render(true); }
+const pending = {}; const ptimers = {};
+function moreSheet() {
+  const nav = navFor(), bk = BOTTOM[S.me.role] || [];
+  sheet(`<div class="sh"><div><h2 id="sh-title">${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <div class="stack">${nav.filter(([k]) => !bk.includes(k)).map(([k, n]) => `<a class="btn block" href="#${k}">${ic(k, 's')}${n}</a>`).join('')}
+  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div><p class="ver mt">ПП-кухня ${esc(S.data.version)} · ${esc(S.data.build)}</p>`);
+}
+function quickSheet() {
+  sheet(`<div class="sh"><h2 id="sh-title">Добавить</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <div class="stack"><button class="btn block" data-act="client">${ic('clients', 's')}Клиента</button><button class="btn block" data-act="order">${ic('orders', 's')}Разовый заказ</button><button class="btn block" data-act="exp">${ic('money', 's')}Расход</button><button class="btn block" data-act="payin">${ic('plus', 's')}Поступление</button></div>`);
+}
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const a = el.dataset.act, id = el.dataset.id, k = el.dataset.k;
+  if (el.tagName === 'INPUT' && el.type !== 'checkbox') return;
+  if (el.tagName === 'A' && !['openclient', 'more'].includes(a)) return;
+  if (el.tagName === 'A') e.preventDefault();
+  switch (a) {
+    case 'dshift': setDate(addD(S.date, +el.dataset.n)); break;
+    case 'dtoday': setDate(S.data.today); break;
+    case 'close': closeSheet(); break;
+    case 'askno': { const r = sheetCtx.ask; closeSheet(); if (r) r(null); break; }
+    case 'more': moreSheet(); break;
+    case 'quick': quickSheet(); break;
+    case 'reloadpage': location.reload(); break;
+    case 'logout': try { await api('POST', '/api/auth/logout'); } catch (_) { /* уже вышли */ } location.hash = ''; location.reload(); break;
+    case 'password': pwScreen(false); break;
+    case 'cf': S.ui.cf = k; render(true); break;
+    case 'omode': S.ui.omode = k; render(true); break;
+    case 'kdays': S.ui.kdays = +k; render(true); break;
+    case 'mshift': { let y = +S.ui.month.slice(0, 4), m = +S.ui.month.slice(5, 7) + +el.dataset.n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.ui.month = y + '-' + pad(m); render(true); break; }
+    case 'client': clientForm(id); break;
+    case 'openclient': openClient(id); break;
+    case 'sub': subForm(el.dataset.cid, id); break;
+    case 'renew': { const s = S.subs.get(id); if (s) subForm(s.client_id, null, s); break; }
+    case 'pause': pauseForm(id); break;
+    case 'unpause': if (await act('POST', `/api/subs/${id}/pause`, { date: k, on: false }, 'Пауза снята')) pauseForm(id); break;
+    case 'unstop': { const s = S.subs.get(id); if (await act('POST', `/api/subs/${id}/stop`, { date: null }, 'Остановка отменена') && s) openClient(s.client_id); break; }
+    case 'order': orderForm(id); break;
+    case 'exp': expForm(); break;
+    case 'payin': payForm(); break;
+    case 'ostep': { const f = el.closest('form'), inp = f[k], v = Math.max(0, num(inp.value) + +el.dataset.d); inp.value = v; $('#o-' + k).textContent = v; orderHint(); break; }
+    case 'paysub': {
+      const s = S.subs.get(id); if (!s) break;
+      if (s.paid) { if (!(await ask('Снять оплату?', `Оплата ${nf(s.price)} сум будет отменена в «Деньгах».`, { okText: 'Снять', danger: true }))) { openClient(s.client_id); break; } if (await act('POST', `/api/subs/${id}/pay`, { paid: false }, 'Оплата снята')) openClient(s.client_id); break; }
+      const cl = S.clients.get(s.client_id) || {};
+      if (await act('POST', `/api/subs/${id}/pay`, { paid: true, method: s.pay_method || 'наличные' }, 'Оплата записана')) {
+        openClient(s.client_id);
+        if (cl.promo && !clientSubs(s.client_id).some((o) => o.id !== id && o.paid && !o.trial)) toast(`Тренеру ${cl.promo}: 10% = ${nf(s.price * 0.1)} сум — добавьте в расходы`);
+      }
+      break;
+    }
+    case 'delsub': { const s = S.subs.get(id); if (!s) break; if (await ask('Удалить подписку?', 'Её оплата тоже будет отменена.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/subs/${id}/delete`, {}, 'Подписка удалена')) openClient(s.client_id); } else openClient(s.client_id); break; }
+    case 'delclient': { if (await ask('Удалить клиента?', 'Вместе с ним уйдут его подписки.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/clients/${id}/delete`, {}, 'Клиент удалён')) closeSheet(); } else openClient(id); break; }
+    case 'payorder': await act('POST', `/api/orders/${id}/pay`, { paid: true, method: (S.orders.get(id) || {}).pay_method || 'наличные' }, 'Оплата записана'); break;
+    case 'delorder': { if (await ask('Удалить заказ?', '', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/orders/${id}/delete`, {}, 'Заказ удалён')) closeSheet(); } else orderForm(id); break; }
+    case 'cancelpay': { const r = await ask('Отменить поступление?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/payments/${id}/cancel`, { reason: r }, 'Поступление отменено'); break; }
+    case 'cancelexp': { const r = await ask('Отменить расход?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/expenses/${id}/cancel`, { reason: r }, 'Расход отменён'); break; }
+    case 'msg': share(msgText(k, id)); break;
+    case 'print': window.print(); break;
+    case 'copykitchen': share(kitchenText(S.date)); break;
+    case 'copyroute': share(routeText(S.date)); break;
+    case 'copybuy': share(`Закупка с ${fd(S.date)} на ${S.ui.kdays} раб. дн.:\n` + ingFor(S.date, S.ui.kdays).map((x) => `• ${x.name} — ${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(1).replace('.', ',') + ' кг'}`).join('\n')); break;
+    case 'kdone': case 'kbought': {
+      const type = a === 'kdone' ? 'done' : 'bought', on = el.checked, key = `${S.date}|${type}|${k}`;
+      if (on) S.marks.add(key); else S.marks.delete(key);
+      await act('POST', '/api/kitchen/mark', { date: S.date, type, key: k, on });
+      break;
+    }
+    case 'evst': { const cur = dget(S.date, 'ev', id).status; await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k }, k === 'ok' && cur !== 'ok' ? 'Отмечено: доставлено' : null); break; }
+    case 'evcash': { const cur = dget(S.date, 'ev', id); await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, cash: cur.cash ? 0 : +k }, cur.cash ? null : 'Отмечено: деньги у курьера'); break; }
+    case 'amst': { const cur = dget(S.date, 'am', id).status; await act('POST', '/api/deliveries', { date: S.date, kind: 'am', ref_id: id, status: cur === 'ok' ? '' : 'ok' }); break; }
+    case 'acceptcash': await act('POST', '/api/deliveries/accept-cash', { date: S.date, ref_id: id }, 'Принято в кассу'); break;
+    case 'pstep': {
+      const P2 = S.date, f = el.dataset.f, key = `${P2}|${k}|${f}`, rec = (S.pool.get(P2) || {})[k] || {};
+      const v = Math.max(0, (pending[key] ?? rec[f] ?? 0) + +el.dataset.d); pending[key] = v; render(true);
+      clearTimeout(ptimers[key]);
+      ptimers[key] = setTimeout(async () => { const val = pending[key]; try { await api('POST', '/api/pool', { date: P2, item: k, [f]: val }); delete pending[key]; await reload(); } catch (err) { delete pending[key]; handleErr(err); render(true); } }, 600);
+      break;
+    }
+    case 'staffnew': staffForm(); break;
+    case 'staffedit': staffForm(id); break;
+    case 'staffpw': { const pw = await ask('Новый временный пароль', 'Сотрудник сменит его при входе. Все его сеансы будут закрыты.', { input: 'Не короче 8 символов', okText: 'Сохранить' }); if (pw) { try { await api('POST', `/api/staff/${id}/reset-password`, { password: pw }); toast('Пароль изменён'); staffCache = null; render(true); } catch (err) { handleErr(err); } } break; }
+    case 'backup': try { const r = await api('POST', '/api/system/backup'); toast('Копия создана: ' + r.name); sysCache = null; render(true); } catch (err) { handleErr(err); } break;
+    case 'demoload': await act('POST', '/api/demo/load', {}, 'Пример загружен'); break;
+    case 'democlear': if (await ask('Удалить пример данных?', 'Удалятся только записи примера.', { okText: 'Удалить', danger: true })) await act('POST', '/api/demo/clear', {}, 'Пример удалён'); else closeSheet(); break;
+    default: break;
+  }
+});
+document.addEventListener('focusin', () => { S.tif = false; });
+document.addEventListener('focusout', (e) => { if ($('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
+  if (t.closest('[data-form=cfg]')) S.dirty = true;
+  if (t.dataset && t.dataset.act) S.tif = true;
+  const f = t.closest('[data-form=sub]');
+  if (f && ['plan', 'days', 'days_other'].includes(t.name)) {
+    const other = f.days.value === 'other'; $('[data-other]', f).hidden = !other;
+    const days = other ? num(f.days_other.value) : +f.days.value; if (days > 0) f.price.value = nf(subPrice(f.plan.value, days, days === 1 && !other));
+  }
+  if (t.type === 'radio') { for (const r of t.closest('form').querySelectorAll(`input[name="${t.name}"]`)) r.closest('label').classList.toggle('on', r.checked); }
+  if (t.closest('[data-form=order]') && t.name === 'total') orderHint();
+});
+document.addEventListener('change', async (e) => {
+  const t = e.target;
+  if (t.id === 'wdate' && t.value) { setDate(t.value); return; }
+  if (t.dataset.act === 'evnote') { S.tif = false; await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: t.dataset.id, note: t.value }, 'Комментарий сохранён'); }
+});
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest('form[data-form]'); if (!f) return;
+  e.preventDefault();
+  const kind = f.dataset.form, id = f.dataset.id, fdat = Object.fromEntries(new FormData(f));
+  const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
+  try {
+    if (kind === 'ask') { const r = sheetCtx.ask; closeSheet(); if (r) r(fdat.v ?? true); return; }
+    if (kind === 'client') {
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note }, 'Клиент сохранён');
+      if (r) openClient(id || r.id);
+    }
+    if (kind === 'sub') {
+      const other = fdat.days === 'other', days = other ? num(fdat.days_other) : +fdat.days, cid = f.dataset.cid;
+      const body = { client_id: cid, plan: fdat.plan, days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: days === 1 && !other };
+      if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
+      if (r) openClient(cid);
+    }
+    if (kind === 'pause') {
+      const mode = e.submitter && e.submitter.value, s = S.subs.get(id);
+      const r = mode === 'stop' ? await act('POST', `/api/subs/${id}/stop`, { date: fdat.date }, 'Подписка остановлена с ' + fds(fdat.date)) : await act('POST', `/api/subs/${id}/pause`, { date: fdat.date, on: true }, 'Пауза добавлена, подписка продлена на день');
+      if (r && s) openClient(s.client_id);
+    }
+    if (kind === 'note') { const r = await act('POST', `/api/clients/${id}/notes`, { text: fdat.text }, 'Записано'); if (r) openClient(id); }
+    if (kind === 'order') {
+      const body = { date: fdat.date, who: fdat.who, channel: fdat.channel, lunch: num(fdat.lunch), snack: num(fdat.snack), iftar: num(fdat.iftar), total: String(fdat.total).trim() === '' ? null : num(fdat.total), deliver: !!fdat.deliver, addr: fdat.addr, phone: fdat.phone, paid: !!fdat.paid, method: fdat.method, note: fdat.note };
+      if (await act(id ? 'PUT' : 'POST', id ? `/api/orders/${id}` : '/api/orders', body, 'Заказ сохранён')) closeSheet();
+    }
+    if (kind === 'exp') { if (await act('POST', '/api/expenses', { request_id: f.dataset.rid, date: fdat.date, cat: fdat.cat, amount: num(fdat.amount), note: fdat.note }, 'Расход записан')) closeSheet(); }
+    if (kind === 'pay') { if (await act('POST', '/api/payments', { request_id: f.dataset.rid, date: fdat.date, who: fdat.who, amount: num(fdat.amount), method: fdat.method }, 'Поступление записано')) closeSheet(); }
+    if (kind === 'staff') {
+      const body = { name: fdat.name, phone: fdat.phone, role: fdat.role || 'owner' };
+      try {
+        if (id) { body.is_active = 'is_active' in fdat || (staffCache.find((x) => x.id === id) || {}).role === 'owner'; await api('PUT', `/api/staff/${id}`, body); } else { body.password = fdat.password; await api('POST', '/api/staff', body); }
+        toast('Сохранено'); staffCache = null; closeSheet(); render(true);
+      } catch (err) { handleErr(err); }
+    }
+    if (kind === 'cfg') {
+      const c = C(), prices = {}, disc = {}, ingPrices = {};
+      for (const k2 of Object.keys(c.prices)) prices[k2] = num(fdat['p_' + k2]) || c.prices[k2];
+      for (const d of ['6', '12', '24']) disc[d] = +String(fdat['d_' + d]).replace(',', '.') || 0;
+      for (const n of Object.keys(S.data.menu.prices)) { const v = num(fdat['ing_' + n]); if (v && v !== S.data.menu.prices[n]) ingPrices[n] = v; else if (c.ingPrices[n]) ingPrices[n] = c.ingPrices[n]; }
+      const W7 = [0, 1, 2, 3, 4, 5, 6];
+      const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
+        workdays: W7.filter((w) => fdat['w_' + w]), delivery: W7.map((ev) => ({ eve: ev, days: W7.filter((w) => fdat[`dl_${ev}_${w}`]) })).filter((r) => r.days.length), ingPrices };
+      S.dirty = false;
+      await act('PUT', '/api/settings', body, 'Настройки сохранены');
+      render(true);
+    }
+  } finally { if (btn && document.contains(btn)) btn.disabled = false; }
+});
+window.addEventListener('hashchange', go);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet')?.hidden) { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
+document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
+
+/* ================= вход ================= */
+function authBox(inner) {
+  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="logo"><div class="mark">ПП</div><span>ПП-кухня</span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+}
+function loginScreen() {
+  authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
+  $('#login').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+    try { const r = await api('POST', '/api/auth/login', { phone: f.phone.value, password: f.password.value }); if (r.must_change_password) pwScreen(true); else boot(); } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; b.disabled = false; }
+  });
+}
+function setupScreen() {
+  authBox(`<h2>Первичная настройка</h2><p class="mute small">Код настройки — в переменной PP_SETUP_TOKEN на Railway или в журнале запуска сервиса.</p><form class="stack" id="setup"><label class="f">Код настройки<input name="setup_code" required autocomplete="off"></label><label class="f">Ваше имя<input name="name" required></label><label class="f">Телефон для входа<input name="phone" inputmode="tel" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">Не короче 8 символов</span></label><p class="err" id="serr" hidden></p><button class="btn pri block" type="submit">Создать владельца</button></form>`);
+  $('#setup').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+    try { await api('POST', '/api/setup', Object.fromEntries(new FormData(f))); boot(); } catch (err) { $('#serr').hidden = false; $('#serr').textContent = err.message; b.disabled = false; }
+  });
+}
+function pwScreen(forced) {
+  const html = `<h2>${forced ? 'Придумайте свой пароль' : 'Смена пароля'}</h2>${forced ? '<p class="mute small">Вы вошли с временным паролем. Смените его, чтобы продолжить.</p>' : ''}<form class="stack" id="pw"><label class="f">Текущий пароль<input name="current_password" type="password" autocomplete="current-password" required></label><label class="f">Новый пароль<input name="new_password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">Не короче 8 символов</span></label><p class="err" id="perr" hidden></p><div class="row">${forced ? '' : '<button class="btn" type="button" data-act="close">Отмена</button>'}<span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`;
+  if (forced) authBox(html); else sheet(`<div class="sh"><span></span><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>${html}`);
+  $('#pw').addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopPropagation(); const f = e.target, b = f.querySelector('[type=submit]'); b.disabled = true;
+    try { await api('POST', '/api/auth/change-password', Object.fromEntries(new FormData(f))); toast('Пароль изменён'); if (forced) boot(); else closeSheet(); } catch (err) { $('#perr').hidden = false; $('#perr').textContent = err.message; b.disabled = false; }
+  });
+}
+
+/* ================= запуск и обновление ================= */
+let poll = 0;
+async function check() {
+  try {
+    const r = await api('GET', '/api/rev');
+    if (S.offline) { S.offline = false; render(); }
+    if (r.build && S.build && r.build !== S.build && !S.newVersion) { S.newVersion = true; render(); }
+    if (r.rev !== S.rev) await reload();
+  } catch (e) {
+    if (e.status === 401) { clearInterval(poll); boot(); return; }
+    if (e.code === 'offline' && !S.offline) { S.offline = true; render(); }
+  }
+}
+async function boot() {
+  clearInterval(poll);
+  try {
+    const me = await api('GET', '/api/me');
+    S.me = me.staff;
+    if (S.me.must_change_password) return pwScreen(true);
+    S.data = null; $('#app').innerHTML = '';
+    await reload();
+    go();
+    poll = setInterval(check, 15000);
+  } catch (e) {
+    if (e.status === 401) {
+      try { const st = await api('GET', '/api/setup/status'); return st.needed ? setupScreen() : loginScreen(); } catch (_) { /* нет связи */ }
+    }
+    authBox(`<h2>Нет связи</h2><p class="mute">${esc(e.message)}</p><button class="btn pri" data-act="reloadpage">Повторить</button>`);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.me && S.data) check(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+boot();
+})();

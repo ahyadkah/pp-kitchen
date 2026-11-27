@@ -1,0 +1,189 @@
+'use strict';
+// Сквозные проверки API на настоящей базе во временной папке.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+process.env.PP_SETUP_TOKEN = 'test-setup-code-123';
+process.env.PP_SCRYPT_N = '1024';
+process.env.PP_QUIET = '1';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-test-'));
+const app = require('../server/app');
+const db = require('../server/db');
+let server; let base;
+
+function client() {
+  let cookie = '';
+  return async (method, url, body, headers = {}) => {
+    const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', 'X-PP-CSRF': '1', Cookie: cookie, ...headers }, body: body ? JSON.stringify(body) : undefined });
+    const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    for (const c of sc) { const m = c.match(/pp_sid=([^;]*)/); if (m) cookie = m[1] ? 'pp_sid=' + m[1] : ''; }
+    const t = await r.text();
+    let j = null; try { j = JSON.parse(t); } catch (_) { j = t; }
+    return { status: r.status, body: j };
+  };
+}
+
+before(async () => {
+  app.init({ dbFile: path.join(dir, 'pp.db'), log: () => {} });
+  server = app.createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => { server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+const owner = client();
+const cook = client();
+const courier = client();
+let clientId; let subId; let orderId;
+
+test('первичная настройка и вход владельца', async () => {
+  assert.equal((await owner('GET', '/api/setup/status')).body.needed, true);
+  const bad = await owner('POST', '/api/setup', { setup_code: 'wrong', name: 'А', phone: '901112233', password: 'password1' });
+  assert.equal(bad.status, 400);
+  const ok = await owner('POST', '/api/setup', { setup_code: 'test-setup-code-123', name: 'Ахяд', phone: '+998 90 111 22 33', password: 'password1' });
+  assert.equal(ok.status, 200);
+  const me = await owner('GET', '/api/me');
+  assert.equal(me.body.staff.role, 'owner');
+  assert.equal((await owner('GET', '/api/setup/status')).body.needed, false);
+});
+
+test('без защитного заголовка изменения отклоняются', async () => {
+  const r = await owner('POST', '/api/clients', { name: 'Без заголовка' }, { 'X-PP-CSRF': '0' });
+  assert.equal(r.status, 403);
+});
+
+test('клиент, подписка с оплатой, пауза и продление дней', async () => {
+  const c = await owner('POST', '/api/clients', { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба' });
+  assert.equal(c.status, 200); clientId = c.body.id;
+  const s = await owner('POST', '/api/subs', { client_id: clientId, plan: 'bal', days: 12, start: '2027-01-19', price: 1014600, pay: 'now', method: 'Click' });
+  assert.equal(s.status, 200); subId = s.body.id;
+  let st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.subs[0].paid, true);
+  assert.equal(st.payments.filter((p) => !p.cancelled_at).length, 1);
+  assert.equal(st.payments[0].amount, 1014600);
+  await owner('POST', `/api/subs/${subId}/pause`, { date: '2027-01-20', on: true });
+  st = (await owner('GET', '/api/state')).body;
+  assert.deepEqual(st.subs[0].pauses, ['2027-01-20']);
+  // изменение цены оплаченной подписки пересоздаёт оплату
+  await owner('PUT', `/api/subs/${subId}`, { plan: 'bal', days: 12, start: '2027-01-19', price: 1000000 });
+  st = (await owner('GET', '/api/state')).body;
+  const act = st.payments.filter((p) => !p.cancelled_at);
+  assert.equal(act.length, 1); assert.equal(act[0].amount, 1000000);
+  // снятие оплаты
+  await owner('POST', `/api/subs/${subId}/pay`, { paid: false });
+  st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.subs[0].paid, false);
+  assert.equal(st.payments.filter((p) => !p.cancelled_at).length, 0);
+});
+
+test('оплата курьеру наличными и приём в кассу', async () => {
+  const s = await owner('POST', '/api/subs', { client_id: clientId, plan: 'lite', days: 6, start: '2027-02-02', price: 436500, pay: 'courier' });
+  const sid = s.body.id;
+  const st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.subs.find((x) => x.id === sid).collect, 436500);
+  const r1 = await owner('POST', '/api/deliveries/accept-cash', { date: '2027-02-01', ref_id: sid });
+  assert.equal(r1.status, 409);
+  await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, status: 'ok', cash: 436500 });
+  const r2 = await owner('POST', '/api/deliveries/accept-cash', { date: '2027-02-01', ref_id: sid });
+  assert.equal(r2.status, 200);
+  const st2 = (await owner('GET', '/api/state')).body;
+  const sub = st2.subs.find((x) => x.id === sid);
+  assert.equal(sub.paid, true); assert.equal(sub.collect, 0);
+  const again = await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, cash: 0 });
+  assert.equal(again.status, 409);
+});
+
+test('заказ по прайсу, расход и поступление с защитой от повтора', async () => {
+  const o = await owner('POST', '/api/orders', { date: '2027-01-20', who: 'Офис', channel: 'office', lunch: 8, deliver: true, addr: 'ул. Бобура, 3', paid: true, method: 'перевод' });
+  assert.equal(o.status, 200); orderId = o.body.id;
+  let st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.orders[0].total, 8 * 35000);
+  assert.ok(st.payments.some((p) => p.kind === 'order' && !p.cancelled_at && p.amount === 280000));
+  const rid = '5f1d7a3e-1111-4c2b-9a77-1234567890ab';
+  const e1 = await owner('POST', '/api/expenses', { request_id: rid, date: '2027-01-20', cat: 'Продукты', amount: 2850000, note: 'Чорсу' });
+  const e2 = await owner('POST', '/api/expenses', { request_id: rid, date: '2027-01-20', cat: 'Продукты', amount: 2850000, note: 'Чорсу' });
+  assert.equal(e1.body.id, e2.body.id); assert.equal(e2.body.replayed, true);
+  const p = await owner('POST', '/api/payments', { request_id: '5f1d7a3e-2222-4c2b-9a77-1234567890ab', date: '2027-01-21', who: 'Прочее', amount: 50000, method: 'наличные' });
+  assert.equal(p.status, 200);
+  const c = await owner('POST', `/api/payments/${p.body.id}/cancel`, { reason: 'ошибка' });
+  assert.equal(c.status, 200);
+  st = (await owner('GET', '/api/state')).body;
+  assert.ok(st.payments.find((x) => x.id === p.body.id).cancelled_at);
+  const csv = await owner('GET', '/api/money.csv?month=2027-01');
+  assert.equal(csv.status, 200); assert.match(csv.body, /Продукты/);
+});
+
+test('повар и курьер: свои права и свои данные', async () => {
+  const a = await owner('POST', '/api/staff', { name: 'Повар Дилшод', phone: '93 111 22 33', role: 'cook', password: 'temporary1' });
+  assert.equal(a.status, 200);
+  const b = await owner('POST', '/api/staff', { name: 'Курьер Бобур', phone: '+998931112244', role: 'courier', password: 'temporary2' });
+  assert.equal(b.status, 200);
+  const dup = await owner('POST', '/api/staff', { name: 'Дубль', phone: '+998 93 111 22 33', role: 'cook', password: 'temporary3' });
+  assert.equal(dup.status, 409);
+  const l = await cook('POST', '/api/auth/login', { phone: '+998 93 111 22 33', password: 'temporary1' });
+  assert.equal(l.body.must_change_password, true);
+  assert.equal((await cook('GET', '/api/state')).status, 403);
+  assert.equal((await cook('POST', '/api/auth/change-password', { current_password: 'temporary1', new_password: 'cookpass99' })).status, 200);
+  const cs = (await cook('GET', '/api/state')).body;
+  assert.equal(cs.payments, undefined); assert.equal(cs.expenses, undefined);
+  assert.equal(cs.subs[0].price, undefined);
+  assert.equal(cs.clients[0].phone, undefined);
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 200);
+  assert.equal((await cook('POST', '/api/expenses', { request_id: '5f1d7a3e-3333-4c2b-9a77-1234567890ab', date: '2027-01-20', cat: 'Продукты', amount: 1 })).status, 403);
+  assert.equal((await cook('GET', '/api/money.csv')).status, 403);
+  assert.equal((await cook('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 403);
+
+  await courier('POST', '/api/auth/login', { phone: '931112244', password: 'temporary2' });
+  await courier('POST', '/api/auth/change-password', { current_password: 'temporary2', new_password: 'courier99' });
+  const rs = (await courier('GET', '/api/state')).body;
+  assert.equal(rs.clients[0].phone, '+998 90 555 66 77');
+  assert.equal(rs.payments, undefined);
+  assert.equal((await courier('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 200);
+  assert.equal((await courier('POST', '/api/pool', { date: '2027-01-19', item: 'snack', brought: 10, sold: 8 })).status, 200);
+  assert.equal((await courier('POST', '/api/pool', { date: '2027-01-19', item: 'snack', sold: 12 })).status, 400);
+  assert.equal((await courier('POST', '/api/clients', { name: 'Чужой' })).status, 403);
+});
+
+test('неверный пароль и ограничение попыток', async () => {
+  const x = client();
+  for (let i = 0; i < 8; i++) assert.equal((await x('POST', '/api/auth/login', { phone: '+998 99 000 00 00', password: 'nopenope' })).status, 401);
+  assert.equal((await x('POST', '/api/auth/login', { phone: '+998 99 000 00 00', password: 'nopenope' })).status, 429);
+});
+
+test('настройки, пример данных и резервная копия', async () => {
+  const st = (await owner('GET', '/api/state')).body;
+  const c = st.cfg;
+  const r = await owner('PUT', '/api/settings', { ...c, prices: { ...c.prices, bal: 92000 }, ingPrices: { 'куриное филе': 55000 } });
+  assert.equal(r.status, 200);
+  const st2 = (await owner('GET', '/api/state')).body;
+  assert.equal(st2.cfg.prices.bal, 92000);
+  assert.equal(st2.menu.prices['куриное филе'], 55000);
+  assert.equal((await owner('POST', '/api/demo/load')).status, 200);
+  assert.equal((await owner('POST', '/api/demo/load')).status, 409);
+  const st3 = (await owner('GET', '/api/state')).body;
+  assert.equal(st3.clients.filter((x) => x.demo).length, 5);
+  assert.equal((await owner('POST', '/api/demo/clear')).status, 200);
+  const st4 = (await owner('GET', '/api/state')).body;
+  assert.equal(st4.clients.filter((x) => x.demo).length, 0);
+  assert.equal(st4.clients.length, 1);
+  const bk = await owner('POST', '/api/system/backup');
+  assert.equal(bk.status, 200); assert.match(bk.body.name, /^pp-manual-/);
+  const sys = await owner('GET', '/api/system');
+  assert.equal(sys.body.backups.length, 1);
+  const ex = await owner('GET', '/api/export.json');
+  assert.equal(ex.status, 200); assert.equal(ex.body.app, 'pp-kitchen');
+});
+
+test('страница и статика отдаются с защитными заголовками', async () => {
+  const r = await fetch(base + '/');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+  const html = await r.text();
+  assert.match(html, /app\.js\?v=[0-9a-f]{12}/);
+  const css = await (await fetch(base + '/style.css')).text();
+  assert.match(css, /onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}/);
+  assert.equal((await fetch(base + '/api/health')).status, 200);
+});

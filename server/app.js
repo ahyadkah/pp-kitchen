@@ -1,0 +1,261 @@
+'use strict';
+// HTTP-сервер ПП-кухни без внешних зависимостей: маршруты API, статика, безопасность (по образцу Ocean).
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const db = require('./db');
+const time = require('./time');
+const { AppError, err } = require('./util');
+const auth = require('./auth');
+const dom = require('./domain');
+const system = require('./system');
+
+const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+const PUBLIC = path.join(__dirname, '..', 'public');
+const MAX_BODY = 256 * 1024;
+
+// ---------- Статика с хешами ----------
+const assets = new Map();
+let BUILD = '';
+function mime(f) {
+  return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' })[path.extname(f)] || 'application/octet-stream';
+}
+function loadAssets() {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  const h = crypto.createHash('sha256');
+  for (const f of walk(PUBLIC).sort()) {
+    const rel = '/' + path.relative(PUBLIC, f).split(path.sep).join('/');
+    const body = fs.readFileSync(f);
+    h.update(rel).update(body);
+    assets.set(rel, { body, hash: crypto.createHash('sha256').update(body).digest('hex').slice(0, 12), type: mime(f) });
+  }
+  const commit = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7);
+  BUILD = (commit ? commit + '-' : '') + h.digest('hex').slice(0, 8);
+  const idx = assets.get('/index.html');
+  let html = idx.body.toString('utf8').replace(/\{\{VERSION\}\}/g, PKG.version).replace(/\{\{BUILD\}\}/g, BUILD);
+  html = html.replace(/\{\{ASSET:([^}]+)\}\}/g, (_, p) => `${p}?v=${assets.get(p) ? assets.get(p).hash : '0'}`);
+  idx.body = Buffer.from(html, 'utf8');
+  // Стили ссылаются на шрифты: подставляем хеши, чтобы кэш обновлялся вместе с файлом
+  const css = assets.get('/style.css');
+  if (css) css.body = Buffer.from(css.body.toString('utf8').replace(/url\((\/fonts\/[^)]+)\)/g, (_, p) => `url(${p}?v=${assets.get(p) ? assets.get(p).hash : '0'})`), 'utf8');
+}
+const version = () => ({ version: PKG.version, build: BUILD });
+
+// ---------- Маршруты ----------
+const routes = [];
+function route(method, pattern, handler, opts = {}) {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:([a-z_]+)/g, (_, k) => { keys.push(k); return '([^/]+)'; }) + '$');
+  routes.push({ method, re, keys, handler, opts });
+}
+const PUBLIC_ROUTE = { public: true };
+const ALLOW_TEMP = { allowTemp: true };
+
+route('GET', '/api/health', () => ({ ok: true, ...version(), time: time.nowIso() }), PUBLIC_ROUTE);
+route('GET', '/api/version', () => version(), PUBLIC_ROUTE);
+route('GET', '/api/setup/status', () => ({ needed: auth.setupNeeded() }), PUBLIC_ROUTE);
+route('POST', '/api/setup', async (c) => { const r = await auth.performSetup(c.body); c.setCookie(r.token); return { ok: true }; }, PUBLIC_ROUTE);
+route('POST', '/api/auth/login', async (c) => { const r = await auth.login(c.body); c.setCookie(r.token); return { ok: true, must_change_password: !!r.staff.must_change_password }; }, PUBLIC_ROUTE);
+route('POST', '/api/auth/logout', (c) => { auth.logout(c.auth); c.clearCookie(); return { ok: true }; }, ALLOW_TEMP);
+route('POST', '/api/auth/change-password', async (c) => { const r = await auth.changeOwnPassword(c.auth, c.body); c.setCookie(r.token); return { ok: true }; }, ALLOW_TEMP);
+route('GET', '/api/me', (c) => ({ staff: dom.pubStaff(c.me), today: time.today(), now: time.nowIso(), ...version() }), ALLOW_TEMP);
+route('GET', '/api/state', (c) => ({ ...dom.state(c.me), ...version() }));
+route('GET', '/api/rev', () => ({ rev: dom.rev(), today: time.today(), ...version() }));
+
+route('POST', '/api/clients', (c) => dom.createClient(c.me, c.body));
+route('PUT', '/api/clients/:id', (c) => dom.updateClient(c.me, c.params.id, c.body));
+route('POST', '/api/clients/:id/delete', (c) => dom.deleteClient(c.me, c.params.id));
+route('POST', '/api/clients/:id/notes', (c) => dom.addNote(c.me, c.params.id, c.body));
+route('POST', '/api/subs', (c) => dom.createSub(c.me, c.body));
+route('PUT', '/api/subs/:id', (c) => dom.updateSub(c.me, c.params.id, c.body));
+route('POST', '/api/subs/:id/pause', (c) => dom.pauseSub(c.me, c.params.id, c.body));
+route('POST', '/api/subs/:id/stop', (c) => dom.stopSub(c.me, c.params.id, c.body));
+route('POST', '/api/subs/:id/pay', (c) => dom.paySub(c.me, c.params.id, c.body));
+route('POST', '/api/subs/:id/delete', (c) => dom.deleteSub(c.me, c.params.id));
+route('POST', '/api/orders', (c) => dom.saveOrder(c.me, null, c.body));
+route('PUT', '/api/orders/:id', (c) => dom.saveOrder(c.me, c.params.id, c.body));
+route('POST', '/api/orders/:id/pay', (c) => dom.payOrder(c.me, c.params.id, c.body));
+route('POST', '/api/orders/:id/delete', (c) => dom.deleteOrder(c.me, c.params.id));
+route('POST', '/api/payments', (c) => dom.createPayment(c.me, c.body));
+route('POST', '/api/payments/:id/cancel', (c) => dom.cancelPayment(c.me, c.params.id, c.body));
+route('POST', '/api/expenses', (c) => dom.createExpense(c.me, c.body));
+route('POST', '/api/expenses/:id/cancel', (c) => dom.cancelExpense(c.me, c.params.id, c.body));
+route('POST', '/api/deliveries', (c) => dom.setDelivery(c.me, c.body));
+route('POST', '/api/deliveries/accept-cash', (c) => dom.acceptCash(c.me, c.body));
+route('POST', '/api/kitchen/mark', (c) => dom.setMark(c.me, c.body));
+route('POST', '/api/pool', (c) => dom.setPool(c.me, c.body));
+route('PUT', '/api/settings', (c) => dom.saveSettings(c.me, c.body));
+route('GET', '/api/staff', (c) => dom.listStaff(c.me));
+route('POST', '/api/staff', (c) => dom.createStaff(c.me, c.body));
+route('PUT', '/api/staff/:id', (c) => dom.updateStaff(c.me, c.params.id, c.body));
+route('POST', '/api/staff/:id/reset-password', (c) => dom.resetPassword(c.me, c.params.id, c.body));
+route('POST', '/api/demo/load', (c) => dom.loadDemo(c.me));
+route('POST', '/api/demo/clear', (c) => dom.clearDemo(c.me));
+route('GET', '/api/money.csv', (c) => { const r = dom.moneyCsv(c.me, c.query); return { __raw: { type: 'text/csv; charset=utf-8', filename: r.filename, body: r.body } }; });
+route('GET', '/api/export.json', (c) => ({ __raw: { type: 'application/json; charset=utf-8', filename: `pp-export-${time.today()}.json`, body: JSON.stringify(dom.exportJson(c.me)) } }));
+route('GET', '/api/system', (c) => system.status(c.me));
+route('POST', '/api/system/backup', (c) => system.manualBackup(c.me));
+route('GET', '/api/system/backups/:name', (c) => ({ __file: system.backupFile(c.me, c.params.name) }));
+
+// ---------- Обработка запросов ----------
+function securityHeaders(res, secure) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'");
+  if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+}
+function sendJson(res, status, obj) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > MAX_BODY) { reject(err.validation('Слишком большой запрос')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return reject(err.validation('Ожидается JSON-объект'));
+        resolve(v);
+      } catch (_) { reject(err.validation('Неверный JSON')); }
+    });
+    req.on('error', reject);
+  });
+}
+const isSecure = (req) => req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted;
+let logFn = (m) => console.log(m);
+
+async function handle(req, res) {
+  const started = Date.now();
+  const secure = isSecure(req);
+  securityHeaders(res, secure);
+  let url; let pathname;
+  try { url = new URL(req.url, 'http://x'); pathname = decodeURIComponent(url.pathname); } catch (_) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Неверный адрес');
+  }
+  const canonical = process.env.PP_CANONICAL_HOST;
+  if (canonical && req.headers.host && req.headers.host !== canonical && pathname !== '/api/health') {
+    if (pathname.startsWith('/api/')) {
+      if (pathname === '/api/version') return sendJson(res, 200, { version: PKG.version, build: `moved:${canonical}` });
+      return sendJson(res, 409, { error: { code: 'moved', message: `Программа переехала на ${canonical}. Обновите страницу.` } });
+    }
+    res.writeHead(301, { Location: `https://${canonical}${req.url}` }); return res.end();
+  }
+  if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http' && pathname !== '/api/health') {
+    res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }); return res.end();
+  }
+  if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
+  if (process.env.PP_MAINTENANCE === '1' && pathname !== '/api/health' && pathname !== '/api/version') {
+    return sendJson(res, 503, { error: { code: 'maintenance', message: 'Идёт обслуживание. Повторите через несколько минут' } });
+  }
+
+  const ctx = { req, res, query: Object.fromEntries(url.searchParams), params: {}, body: {}, cookies: [] };
+  ctx.setCookie = (token) => ctx.cookies.push(auth.cookieHeader(token, secure));
+  ctx.clearCookie = () => ctx.cookies.push(auth.clearCookieHeader(secure));
+  let status = 200;
+  try {
+    const r = routes.find((x) => x.method === req.method && x.re.test(pathname));
+    if (!r) {
+      const any = routes.find((x) => x.re.test(pathname));
+      throw any ? new AppError(405, 'method_not_allowed', 'Метод не поддерживается') : err.notFound('Маршрут не найден');
+    }
+    const m = pathname.match(r.re);
+    r.keys.forEach((k, i) => { ctx.params[k] = m[i + 1]; });
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      if (req.headers['x-pp-csrf'] !== '1') throw err.forbidden('Запрос отклонён: нет защитного заголовка');
+      const origin = req.headers.origin;
+      if (origin) {
+        let host = null; try { host = new URL(origin).host; } catch (_) { /* неверный источник */ }
+        if (host !== req.headers.host) throw err.forbidden('Запрос отклонён: чужой источник');
+      }
+      ctx.body = await readBody(req);
+    }
+    if (!r.opts.public) {
+      const a = auth.authenticate(req);
+      if (!a) throw err.auth();
+      ctx.auth = a; ctx.me = a.staff;
+      if (a.staff.must_change_password && !r.opts.allowTemp) throw new AppError(403, 'password_change_required', 'Смените временный пароль, чтобы продолжить');
+    }
+    const out = await r.handler(ctx);
+    for (const c of ctx.cookies) res.appendHeader('Set-Cookie', c);
+    if (out && out.__raw) {
+      res.writeHead(200, { 'Content-Type': out.__raw.type, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${out.__raw.filename}"` });
+      res.end(out.__raw.body);
+    } else if (out && out.__file) {
+      const st = fs.statSync(out.__file);
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${path.basename(out.__file)}"` });
+      fs.createReadStream(out.__file).pipe(res);
+    } else sendJson(res, 200, out === undefined ? { ok: true } : out);
+  } catch (e) {
+    for (const c of ctx.cookies) res.appendHeader('Set-Cookie', c);
+    if (e instanceof AppError) {
+      status = e.status;
+      if (e.status === 401 && ctx.auth === undefined && !ctx.cookies.length) res.appendHeader('Set-Cookie', auth.clearCookieHeader(secure));
+      sendJson(res, e.status, { error: { code: e.code, message: e.message, ...(e.extra || {}) } });
+    } else {
+      status = 500;
+      const ref = crypto.randomBytes(4).toString('hex');
+      logFn(`[${ref}] ${req.method} ${pathname}: ${e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e}`);
+      sendJson(res, 500, { error: { code: 'internal', message: `Внутренняя ошибка сервера. Код для обращения: ${ref}` } });
+    }
+  } finally {
+    if (process.env.PP_QUIET !== '1' && pathname !== '/api/rev') logFn(`${req.method} ${pathname} ${status} ${Date.now() - started}ms`);
+  }
+}
+
+function serveStatic(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+  let a = assets.get(pathname);
+  let isIndex = false;
+  if (pathname === '/' || pathname === '/index.html' || (!a && !path.extname(pathname))) { a = assets.get('/index.html'); isIndex = true; }
+  if (!a) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
+  const headers = { 'Content-Type': a.type };
+  headers['Cache-Control'] = isIndex || pathname === '/sw.js' || pathname === '/manifest.webmanifest' ? 'no-store' : 'public, max-age=31536000, immutable';
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : a.body);
+}
+
+// ---------- Запуск ----------
+function resolveDbFile() {
+  if (process.env.PP_DB_FILE) return process.env.PP_DB_FILE;
+  const dir = process.env.PP_DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  if (!dir && process.env.RAILWAY_ENVIRONMENT && process.env.PP_ALLOW_EPHEMERAL !== '1') {
+    throw new Error('Не подключён постоянный том (Volume). Подключите том с путём /data к сервису и повторите деплой — без тома все данные будут потеряны при обновлении.');
+  }
+  return path.join(dir || path.join(__dirname, '..', 'data'), 'pp.db');
+}
+function init({ dbFile, log } = {}) {
+  if (log) logFn = log;
+  const file = dbFile || resolveDbFile();
+  if (process.env.PP_RESTORE_FROM) system.restoreAtStartup(file, process.env.PP_RESTORE_FROM, process.env.PP_RESTORE_CONFIRM, logFn);
+  db.open(file);
+  if (system.consumeRestoreFlag()) logFn('Восстановление завершено: все сеансы отозваны, нужно войти заново.');
+  const applied = db.migrate({ backupFn: (kind) => system.backupNow(kind) });
+  if (applied.length) logFn('Применены миграции: ' + applied.join(', '));
+  loadAssets();
+  auth.initSetupCode(logFn);
+  return { version: PKG.version, build: BUILD };
+}
+let timer = null;
+function startScheduler() {
+  const tick = () => { system.dailyBackupIfDue(logFn); };
+  tick();
+  timer = setInterval(tick, 60000);
+  timer.unref();
+}
+function stopScheduler() { if (timer) clearInterval(timer); timer = null; }
+function createServer() {
+  return http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      logFn('Необработанная ошибка запроса: ' + (e && e.message));
+      try { if (!res.headersSent) sendJson(res, 500, { error: { code: 'internal', message: 'Внутренняя ошибка сервера' } }); else res.end(); } catch (_) { /* соединение закрыто */ }
+    });
+  });
+}
+
+module.exports = { init, createServer, startScheduler, stopScheduler, handle, version };
