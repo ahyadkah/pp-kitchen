@@ -23,6 +23,7 @@ const nf = (n) => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') +
 const money = (n) => `<span class="nw">${nf(n)}${NB}сум</span>`;
 const mln = (n) => `<span class="nw">${(n < 0 ? '−' : '') + (Math.abs(n) / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}${NB}млн</span>`;
 const amt = (n) => (Math.abs(n) < 1e6 ? money(n) : mln(n));
+const bigAmt = (n) => { const a = Math.abs(n), sg = n < 0 ? '−' : ''; return a >= 1e6 ? `${sg}${(a / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}<small> млн</small>` : a >= 1e4 ? `${sg}${Math.round(a / 1000)}<small> тыс</small>` : `${nf(n)}<small> сум</small>`; };
 const kamt = (n) => (Math.abs(n) >= 1e6 ? mln(n) : Math.abs(n) >= 1e4 ? `<span class="nw">${(n < 0 ? '−' : '') + Math.round(Math.abs(n) / 1000)}${NB}тыс</span>` : money(n));
 const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
@@ -57,6 +58,7 @@ const P = {
   download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
+  arrow: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -245,10 +247,11 @@ function render(force) {
   const bk = BOTTOM[S.me.role] || BOTTOM.cook;
   $('.bottom').innerHTML = bk.map((k) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${(nav.find((x) => x[0] === k) || [])[1]}</span></a>`).join('')
     + `<a href="#more" data-act="more"${bk.includes(S.view) ? '' : ' aria-current="page"'}>${ic('more')}<span>Ещё</span></a>`;
-  $('.who').innerHTML = `<b>${esc(S.me.name)}</b><span class="small">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</span><button data-act="password">${ic('key', 's')}Сменить пароль</button><button data-act="logout">${ic('logout', 's')}Выйти</button>`;
-  $('.logo span').textContent = C().brand;
-  $('.topbar .ttl').textContent = title;
-  $('.datebar').hidden = !DATED.includes(S.view);
+  $('.brand .wm').innerHTML = brandWm();
+  const me = $('.me'); me.textContent = initials(S.me.name); me.setAttribute('aria-label', `${S.me.name}, ${ROLE[S.me.role]}: меню`);
+  document.title = `${title} · ${C().brand || 'Ritmo'}`;
+  $('.subbar').hidden = !DATED.includes(S.view);
+  $('.top .add').hidden = !isOwner();
   $('.datebar .d span').textContent = fds(S.date) + ', ' + WD[wd(S.date)];
   $('[data-act=dtoday]').classList.toggle('on', S.date === S.data.today);
   $('.datebar .d input').value = S.date;
@@ -279,21 +282,26 @@ function paint(root) {
 }
 function buildShell() {
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side"><div class="logo"><div class="mark" aria-hidden="true">r<i></i></div><span></span></div><nav class="nav" aria-label="Разделы"></nav><div class="who"></div></aside>
-    <div class="main">
-      <header class="topbar"><div class="ttl"></div>
-        <div class="datebar"><button class="iconbtn" data-act="dshift" data-n="-1" aria-label="Предыдущий день">${ic('left')}</button>
-          <label class="d">${ic('cal', 's')}<span></span><input type="date" id="wdate" aria-label="Рабочая дата"></label>
-          <button class="iconbtn" data-act="dshift" data-n="1" aria-label="Следующий день">${ic('right')}</button>
-          <button class="btn sm" data-act="dtoday">Сегодня</button></div></header>
-      <div class="update" hidden></div>
-      <main class="content"></main>
-    </div></div>
+    <header class="top">
+      <a class="brand" href="#today" aria-label="На главную"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm"></span></a>
+      <nav class="nav" aria-label="Разделы"></nav>
+      <button class="btn pri add" data-act="quick">${ic('plus', 's')}<span class="lbl">Добавить</span></button>
+      <button class="me" data-act="more"></button>
+    </header>
+    <div class="subbar"><div class="datebar"><button class="iconbtn" data-act="dshift" data-n="-1" aria-label="Предыдущий день">${ic('left')}</button>
+      <label class="d">${ic('cal', 's')}<span></span><input type="date" id="wdate" aria-label="Рабочая дата"></label>
+      <button class="iconbtn" data-act="dshift" data-n="1" aria-label="Следующий день">${ic('right')}</button>
+      <button class="btn sm" data-act="dtoday">Сегодня</button></div></div>
+    <div class="update" hidden></div>
+    <main class="content"></main>
+    </div>
     <nav class="bottom" aria-label="Разделы"></nav>
     <button class="fab" data-act="quick" aria-label="Добавить">${ic('plus')}</button>
     <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
+/** Надпись бренда в стиле логотипа: «ritmo.» (своё название владельца — как написано). */
+function brandWm() { const b = String(C().brand || 'Ritmo').trim(); return `${esc(/^ritmo$/i.test(b) ? 'ritmo' : b)}<b>.</b>`; }
 function alertCount() {
   if (!isOwner()) return 0;
   const T = S.date; let n = 0;
@@ -309,56 +317,81 @@ const card = (title, body, extra = '') => `<section class="card"><header><h2>${e
 
 /* ================= Сегодня ================= */
 function vToday() {
-  const T = S.date, own = isOwner();
+  const T = S.date, own = isOwner(), role = S.me.role;
   let tomorrow = addD(T, 1); for (let i = 0; i < 7 && !isWork(tomorrow); i++) tomorrow = addD(tomorrow, 1);
   const rT = rationsOn(tomorrow), ev = eveDates(T), dl = courierFor(T), k = kitchenFor(T);
   const ords = [...S.orders.values()].filter((o) => o.date === T);
   const L = sum(ords, (o) => o.lunch + o.iftar), Sn = sum(ords, (o) => o.snack);
   const hello = S.me.name.split(' ')[0];
-  let h = `<div class="head"><div><h1>${T === S.data.today ? 'Здравствуйте, ' + esc(hello) : esc(WDF[wd(T)][0].toUpperCase() + WDF[wd(T)].slice(1)) + ', ' + esc(fdl(T))}</h1>
-    <div class="sub">${T === S.data.today ? esc(WDF[wd(T)]) + ', ' + esc(fdl(T)) + ' · ' : ''}${isWork(T) ? 'рабочий день' : 'выходной по графику'}${inRamadan(T) ? ' · Рамадан: наборы для ифтара, реклама на минимуме' : ''}</div></div></div>
-    <div class="kpis">
-      <a class="kpi main" href="#kitchen"><b>${rcount(rT)}</b><span>рационов на ${esc(fd(tomorrow))}: Lite ${rT.lite.length} · Баланс ${rT.bal.length} · Спорт ${rT.sport.length}</span></a>
-      ${S.me.role !== 'cook' ? `<a class="kpi" href="#delivery"><b>${dl.items.length}</b><span>${ev.length ? 'адресов вечером, питание на ' + esc(ev.map(fds).join(' и ')) : 'вечером доставки нет по графику'}</span></a>` : `<a class="kpi" href="#kitchen"><b>${k.blocks.reduce((s, b) => s + rcount(b.r), 0)}</b><span>${ev.length ? 'рационов готовим сегодня на ' + esc(ev.map(fds).join(' и ')) : 'сегодня рационы не готовим'}</span></a>`}
-      <a class="kpi" href="#${own ? 'orders' : 'kitchen'}"><b>${L}${NB}·${NB}${Sn}</b><span>ланч-боксов и перекусов в заказах на сегодня</span></a>`;
-  if (own) { const m = monthMoney(T.slice(0, 7)), tg = target(T.slice(0, 7)); h += `<a class="kpi" href="#money"><b>${kamt(m.rev)}</b><span>выручка за ${esc(MONN[mm(T)].toLowerCase())}${tg ? ' · план ' + mln(tg.rev) : ''}</span></a>`; }
-  h += '</div>';
-  const LC = [], RC = [];
+  const head = `<div class="head"><div><h1>${T === S.data.today ? 'Здравствуйте, ' + esc(hello) : esc(WDF[wd(T)][0].toUpperCase() + WDF[wd(T)].slice(1)) + ', ' + esc(fdl(T))}</h1>
+    <div class="sub">${T === S.data.today ? esc(WDF[wd(T)]) + ', ' + esc(fdl(T)) + ' · ' : ''}${isWork(T) ? 'рабочий день' : 'выходной по графику'}${inRamadan(T) ? ' · Рамадан: наборы для ифтара, реклама на минимуме' : ''}</div></div></div>`;
+  const tiles = [];
+  const go = (href, label) => `<a class="go" href="${href}" aria-label="${esc(label)}">${ic('arrow')}</a>`;
+  const chips = (r, on) => `<div class="chips"><span class="chip${on === 'lite' ? ' on' : ''}">Lite ${r.lite}</span><span class="chip${on === 'bal' ? ' on' : ''}">Баланс ${r.bal}</span><span class="chip${on === 'sport' ? ' on' : ''}">Спорт ${r.sport}</span></div>`;
+  const cnt = (r) => ({ lite: r.lite.length, bal: r.bal.length, sport: r.sport.length });
+  const cookToday = k.blocks.reduce((acc, b2) => ({ lite: acc.lite + b2.r.lite.length, bal: acc.bal + b2.r.bal.length, sport: acc.sport + b2.r.sport.length }), { lite: 0, bal: 0, sport: 0 });
+  const collect = sum(dl.items, (x) => x.s.collect || 0);
+  const okN = dl.items.filter((x) => dget(T, 'ev', x.s.id).status === 'ok').length;
+
+  // главная плитка
+  if (role === 'cook') {
+    const n = cookToday.lite + cookToday.bal + cookToday.sport;
+    tiles.push(`<div class="tile green s2 r2"><div class="lbl">Готовим сегодня</div><div class="sub">${ev.length ? 'на ' + esc(ev.map(fd).join(' и ')) : 'по графику вечером не везём'}</div>${go('#kitchen', 'Открыть задание кухни')}<div class="huge">${n}<i>.</i></div>${chips(cookToday, 'bal')}</div>`);
+  } else if (role === 'courier') {
+    tiles.push(`<div class="tile green s2 r2"><div class="lbl">Вечером адресов</div><div class="sub">${ev.length ? '19:00–22:00, питание на ' + esc(ev.map(fds).join(' и ')) : 'сегодня вечером доставки нет'}</div>${go('#delivery', 'Открыть маршрут')}<div class="huge">${dl.items.length}<i>.</i></div><div class="chips"><span class="chip on">доставлено ${okN} из ${dl.items.length}</span></div></div>`);
+  } else {
+    tiles.push(`<div class="tile green s2 r2"><div class="lbl">Рационы на завтра</div><div class="sub">${esc(fd(tomorrow))}</div>${go('#kitchen', 'Открыть кухню')}<div class="huge">${rcount(rT)}<i>.</i></div>${chips(cnt(rT), 'bal')}</div>`);
+  }
+  // лаймовая и тёмная
+  if (role === 'courier') {
+    tiles.push(`<a class="tile lime" href="#delivery"><div class="lbl">Утром заказы</div><div class="big bottom-line">${dl.am.length}</div><div class="sub">доставить до 11:30</div></a>`);
+    tiles.push(`<div class="tile deep"><div class="lbl">Собрать наличными</div><div class="big s bottom-line">${nf(collect)}<small> сум</small></div><div class="sub">${dl.items.filter((x) => x.s.collect).length} ${plural(dl.items.filter((x) => x.s.collect).length, 'адрес', 'адреса', 'адресов')} с оплатой курьеру</div></div>`);
+  } else {
+    tiles.push(`<a class="tile lime" href="#${own ? 'orders' : 'kitchen'}"><div class="lbl">Ланч-боксы утром</div><div class="big bottom-line">${L}</div><div class="sub">${Sn ? `и ${Sn} ${plural(Sn, 'перекус', 'перекуса', 'перекусов')}` : 'до 11:30'}</div></a>`);
+    if (own) {
+      const m = monthMoney(T.slice(0, 7)), tg = target(T.slice(0, 7));
+      tiles.push(`<a class="tile deep" href="#money"><div class="lbl">Выручка, ${esc(MONN[mm(T)].toLowerCase())}</div><div class="big bottom-line">${bigAmt(m.rev)}</div><div class="sub">${tg ? 'план ' + mln(tg.rev) : 'оплаты и витрина Ocean'}</div></a>`);
+    } else {
+      tiles.push(`<div class="tile deep"><div class="lbl">Рационы на завтра</div><div class="big bottom-line">${rcount(rT)}</div><div class="sub">${esc(fd(tomorrow))}</div></div>`);
+    }
+  }
   if (own) {
+    tiles.push(`<div class="tile"><div class="lbl">Вечером доставка</div><div class="big">${dl.items.length}<small> ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}</small></div><a class="more" href="#delivery">Открыть маршрут →</a></div>`);
     const ending = [], trials = [];
     for (const s of live()) {
       const st = subState(s, T), cl = S.clients.get(s.client_id); if (!cl) continue;
-      const later = clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''));
-      if (later) continue;
+      if (clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''))) continue;
       if (s.trial) { if (st.last && st.last <= T && st.last >= addD(T, -2)) trials.push({ s, cl, st }); } else if (st.k === 'on' && st.left <= 3) ending.push({ s, cl, st });
     }
-    LC.push(card('Продлить подписку', ending.length ? `<ul class="list">${ending.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· ${PL[x.s.plan].n}, последний день ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="renew" data-id="${x.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm" data-act="renew" data-id="${x.s.id}">Продлить</button></li>`).join('')}</ul>` : '<p class="mute">Ни у кого подписка не заканчивается в ближайшие 3 дня.</p>'));
-    if (trials.length) LC.push(card('Пробный день прошёл — предложите подписку', `<ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul>`));
+    const e0 = ending[0];
+    tiles.push(`<div class="tile m2"><div class="lbl">Продлить подписку${ending.length > 1 ? ` · ${ending.length}` : ''}</div>${e0 ? `
+      <div class="row"><span class="ava">${esc(initials(e0.cl.name))}</span><span class="sp"><span class="t">${esc(e0.cl.name)}</span><br><span class="small mute">${PL[e0.s.plan].n} · последний день ${esc(fds(e0.st.last))}</span></span></div>
+      <div class="row bottom-line"><button class="btn sm" data-act="msg" data-k="renew" data-id="${e0.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="renew" data-id="${e0.s.id}">Продлить</button></div>
+      ${ending.length > 1 ? `<div class="small mute">Ещё: ${esc(ending.slice(1).map((x) => x.cl.name).join(', '))}</div>` : ''}` : '<p class="mute">Ни у кого подписка не заканчивается в ближайшие 3 дня.</p>'}</div>`);
+    if (trials.length) tiles.push(`<div class="tile s2"><div class="lbl">Пробный день прошёл — предложите подписку</div><ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul></div>`);
     const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
-    if (cash.length) LC.push(card('Курьер получил наличными', `<ul class="list">${cash.map((v) => { const s = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul>`));
+    if (cash.length) tiles.push(`<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>`);
     const ds = debts();
-    LC.push(card('Не оплачено', ds.length ? `<ul class="list">${ds.slice(0, 6).map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul><p class="note">Всего ${money(sum(ds, (d) => d.amount))}${ds.length > 6 ? ' · полный список в «Деньгах»' : ''}</p>` : '<p class="mute">Долгов нет.</p>'));
-    RC.push(card('Когда нанимать', hireHint()));
+    tiles.push(`<div class="tile s2"><div class="row"><span class="lbl sp">Не оплачено</span><span class="big m">${bigAmt(sum(ds, (d) => d.amount))}</span></div>${ds.length ? `<ul class="list">${ds.slice(0, 4).map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul>${ds.length > 4 ? '<a class="more" href="#money">Все долги →</a>' : ''}` : '<p class="mute">Долгов нет.</p>'}</div>`);
   }
-  if (S.me.role === 'courier') {
-    const cash = sum(dl.items, (x) => x.s.collect || 0);
-    LC.push(card('Вечером', dl.items.length ? `<p>${dl.items.length} ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}${cash ? `, собрать наличными ${money(cash)}` : ''}.</p><a class="btn pri" href="#delivery">${ic('delivery', 's')}Открыть маршрут</a>` : '<p class="mute">Сегодня вечером доставки нет.</p>'));
+  if (role === 'courier') {
+    tiles.push(`<a class="tile s2" href="#pool"><div class="lbl">Витрина в Ocean</div><div class="sub">Отметьте, сколько привезли и продали — кнопками «−» и «+»</div><span class="more">Открыть витрину →</span></a>`);
+  } else {
+    const excl = k.blocks.flatMap((b2) => b2.excl.map((x) => ({ ...x, D: b2.D })));
+    tiles.push(`<div class="tile amber ${role === 'cook' ? 's2' : 'm2'}"><div class="lbl">Исключения в готовке</div>${excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="small">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><b>без: ${esc(x.excl)}</b></li>`).join('')}</ul>` : '<p>Сегодня никому не нужно убирать продукты из блюд.</p>'}</div>`);
   }
-  const excl = k.blocks.flatMap((b) => b.excl.map((x) => ({ ...x, D: b.D })));
-  if (S.me.role !== 'courier') RC.push(card('Исключения в сегодняшней готовке', excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="mute">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><span class="pill warn">без: ${esc(x.excl)}</span></li>`).join('')}</ul>` : '<p class="mute">Сегодня никому не нужно убирать продукты из блюд.</p>'));
-  return h + cols(LC, RC);
+  if (role === 'cook') tiles.push(`<a class="tile s2" href="#kitchen"><div class="lbl">Закупка</div><div class="sub">Список продуктов на 1, 3 или 6 дней с запасом 5%</div><span class="more">Открыть список →</span></a>`);
+  if (own) tiles.push(`<div class="tile">${hireTile()}</div>`);
+  return head + `<div class="bento">${tiles.join('')}</div>`;
 }
-function hireHint() {
+function hireTile() {
   const v = C().variant, days = []; let d = S.date, g = 0;
   while (days.length < 12 && g++ < 30) { if (isWork(d)) days.push(d); d = addD(d, -1); }
   const avg = days.length ? sum(days, (x) => rcount(rationsOn(x))) / days.length : 0;
-  const steps = HIRE[v] || HIRE.A, next = steps.find(([n]) => avg < n), hired = steps.filter(([n]) => avg >= n).map((x) => x[1]);
-  return `<p>Средний уровень за 2 недели — <b>${avg.toFixed(1).replace('.', ',')}</b> рациона в день (вариант ${esc(v)}).</p>
-    ${hired.length ? `<p class="small mute">По правилам уже нужен ${esc(hired.join(', '))}.</p>` : ''}
-    ${next ? `<div class="meter"><span>до ${esc(next[1])}</span><div class="bar"><i data-w="${(avg / next[0] * 100).toFixed(0)}"></i></div><span class="num">${next[0]}</span></div>` : '<p class="small mute">Все шаги найма по плану пройдены.</p>'}
-    <p class="note">Нанимаете, когда уровень держится две недели подряд.</p>`;
+  const steps = HIRE[v] || HIRE.A, next = steps.find(([n]) => avg < n);
+  return `<div class="lbl">Когда нанимать</div><div class="big">${avg.toFixed(1).replace('.', ',')}${next ? `<small> / ${next[0]}</small>` : ''}</div>
+    ${next ? `<div class="bar"><i data-w="${(avg / next[0] * 100).toFixed(0)}"></i></div><div class="small mute">рационов в день до найма: ${esc(next[1])}</div>` : '<div class="small mute">Все шаги найма по плану пройдены.</div>'}`;
 }
-
 /* ================= Клиенты ================= */
 function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
@@ -506,7 +539,7 @@ function vDelivery() {
   const collect = sum(d.items, (x) => (x.s.collect || 0));
   const okN = d.items.filter((x) => dget(P, 'ev', x.s.id).status === 'ok').length;
   let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint"><button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
-  <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b>${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
+  <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b class="${nf(collect).length > 7 ? 'long' : ''}">${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
   ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}`;
   if (d.am.length) h += '<h2 class="mt">Утро: заказы до 11:30</h2>' + d.am.map((o) => { const st = dget(P, 'am', o.id).status; return `<div class="stop${st === 'ok' ? ' done' : ''}"><div class="row"><span class="t">${esc(o.who)}</span><span class="pill">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}</span></div><div>${esc(o.addr || 'адрес не указан')}</div>${(o.collect || (isOwner() && !o.paid && o.total)) ? `<div><b>Взять оплату: ${money(o.collect || o.total)}</b></div>` : ''}
     <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}">${ic('check', 's')}Доставлено</button></div></div>`; }).join('');
@@ -980,7 +1013,7 @@ document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const
 
 /* ================= вход ================= */
 function authBox(inner) {
-  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="logo"><div class="mark" aria-hidden="true">r<i></i></div><span>Ritmo</span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm">ritmo<b>.</b></span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
 function loginScreen() {
   authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
