@@ -16,6 +16,7 @@ const DEF_CFG = {
   brand: 'Ritmo',
   prices: { lite: 75000, bal: 89000, sport: 109000, trial: 69000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 5, 24: 8 },
+  kcal: { lite: 1230, bal: 1520, sport: 2020 }, // по техкартам: Баланс ~1520, Lite без полдника ×0,9, Спорт ×1,33
   menuStart: '2027-01-18',
   workdays: [1, 2, 3, 4, 5, 6],
   delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
@@ -35,7 +36,7 @@ const now = () => time.nowIso();
 function cfg() {
   const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
   const d = r ? JSON.parse(r.value) : {};
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, ingPrices: { ...(d.ingPrices || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) } };
 }
 function menu() {
   const c = cfg();
@@ -90,7 +91,7 @@ function state(me) {
   });
   const needed = new Set(subs.map((s) => s.client_id));
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
+    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
     const o = { id: c.id, name: c.name, excl: c.excl, district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     return o;
@@ -166,6 +167,34 @@ function addNote(me, id, body) {
   return db.tx(() => {
     db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
     bump(); return { ok: true };
+  });
+}
+
+const ACTS = ['min', 'low', 'mid', 'high', 'max'];
+const GOALS = ['lose', 'keep', 'gain'];
+const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Параметры для расчёта калорий. Изменение веса записывается в заметки клиента — видно динамику. */
+function saveBody(me, id, body) {
+  owner(me);
+  const c = client(id);
+  const sex = V.oneOf(body, 'sex', ['m', 'f'], { label: 'Пол' });
+  const age = V.int(body, 'age', { min: 14, max: 100, label: 'Возраст' });
+  const height = V.int(body, 'height_cm', { min: 120, max: 230, label: 'Рост' });
+  const raw = body.weight_kg;
+  const w = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\s*\d{2,3}([.,]\d+)?\s*$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+  if (!Number.isFinite(w) || w < 30 || w > 300) throw err.validation('Вес: от 30 до 300 кг', { weight_kg: 'range' });
+  const weight = Math.round(w * 10) / 10;
+  const activity = V.oneOf(body, 'activity', ACTS, { label: 'Активность' });
+  const goal = V.oneOf(body, 'goal', GOALS, { label: 'Цель' });
+  const birthYear = Number(time.today().slice(0, 4)) - age;
+  return db.tx(() => {
+    db.run('UPDATE clients SET sex=?, birth_year=?, height_cm=?, weight_kg=?, activity=?, goal=?, updated_at=? WHERE id=?', sex, birthYear, height, weight, activity, goal, now(), id);
+    let text = '';
+    if (c.weight_kg == null) text = `Вес на старте: ${kg(weight)} кг`;
+    else if (Math.abs(c.weight_kg - weight) >= 0.05) { const d = weight - c.weight_kg; text = `Вес: ${kg(c.weight_kg)} → ${kg(weight)} кг (${d > 0 ? '+' : '−'}${kg(Math.abs(d))})`; }
+    if (text) db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
+    bump(); auth.audit(me.id, 'client_body', 'client', id, 'ok');
+    return { ok: true };
   });
 }
 
@@ -445,6 +474,7 @@ function saveSettings(me, body) {
     menuStart: V.date(body, 'menuStart', { label: 'Начало цикла меню' }),
     prices: Object.fromEntries(Object.keys(DEF_CFG.prices).map((k) => [k, Math.round(num(p[k], 0, 10000000, 'Цена'))])),
     disc: Object.fromEntries(['6', '12', '24'].map((k) => [k, num(d[k], 0, 50, 'Скидка')])),
+    kcal: Object.fromEntries(Object.keys(DEF_CFG.kcal).map((k) => [k, Math.round(num((body.kcal || {})[k] ?? DEF_CFG.kcal[k], 600, 6000, 'Калорийность рациона'))])),
     workdays: [...new Set(ints(body.workdays))].sort(),
     delivery: (Array.isArray(body.delivery) ? body.delivery : []).map((r) => ({ eve: Number(r && r.eve), days: [...new Set(ints(r && r.days))].sort() }))
       .filter((r) => Number.isInteger(r.eve) && r.eve >= 0 && r.eve <= 6 && r.days.length),
@@ -455,6 +485,23 @@ function saveSettings(me, body) {
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');
+  // каждый день питания — ровно в одной доставке, вечером за 1–3 дня до него
+  const WDN = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  const cover = new Map();
+  for (const r of out.delivery) {
+    for (const w of r.days) {
+      if (!out.workdays.includes(w)) continue;
+      if (cover.has(w)) throw err.validation(`День питания ${WDN[w]} стоит сразу в двух доставках`);
+      const gap = (w - r.eve + 7) % 7;
+      if (gap < 1 || gap > 3) throw err.validation(`Питание на ${WDN[w]} можно привезти только за 1–3 дня — накануне вечером или раньше`);
+      cover.set(w, r.eve);
+    }
+  }
+  const missing = out.workdays.filter((w) => !cover.has(w));
+  if (missing.length) throw err.validation(`Выберите вечер доставки для дней питания: ${missing.map((w) => WDN[w]).join(', ')}`);
+  const byEve = new Map();
+  for (const w of out.workdays) { const e = cover.get(w); if (!byEve.has(e)) byEve.set(e, []); byEve.get(e).push(w); }
+  out.delivery = [...byEve].map(([eve, days]) => ({ eve, days: days.sort() }));
   return db.tx(() => {
     db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", JSON.stringify(out), now());
     bump(); auth.audit(me.id, 'settings', 'settings', 'cfg', 'ok');
@@ -591,7 +638,7 @@ function exportJson(me) {
 }
 
 module.exports = {
-  state, rev, cfg, createClient, updateClient, deleteClient, addNote, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
+  state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   METHODS, ECAT,

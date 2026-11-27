@@ -376,3 +376,44 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .geo-sug>span{flex:1 1 180px;min-width:0}
 .geo-sug>.i{flex:none}
 @media (max-width:640px){.map-foot [data-m-ll]{flex-basis:100%}.map-foot .sp{display:none}.map-foot .btn{flex:1}}
+
+/* Подписка: подсказка о доставке */
+.sub-hint{display:grid;gap:6px}
+.sub-hint p{margin:0}
+.sub-first{display:flex;align-items:flex-start;gap:8px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--ink);font-size:15px;line-height:1.4}
+.sub-first>.i{color:var(--brand);flex:none;margin-top:2px}
+
+/* График доставки: строка на каждый день питания */
+.dlv{display:grid;gap:4px;margin-top:4px;color:var(--ink);font-weight:400}
+.dlv-row{display:grid;grid-template-columns:minmax(150px,200px) 1fr;align-items:center;gap:8px 14px;padding:10px 0;border-bottom:1px solid var(--line)}
+.dlv-row:last-child{border-bottom:0}
+.dlv-day{font-size:15px}
+.dlv-row .seg .btn{flex:1 1 0;min-width:0;flex-direction:column;gap:0;line-height:1.2;padding-top:6px;padding-bottom:6px;min-height:48px}
+.dlv-row .seg .btn .hint{font-size:12px}
+.dlv-presets{align-items:center;margin-top:2px}
+.dlv-sum{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--ink);font-size:15px;line-height:1.6;font-weight:400}
+@media (max-width:640px){.dlv-row{grid-template-columns:1fr}}
+
+/* Калории и рацион */
+.kc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kc-grid>div{display:grid;gap:4px;align-content:start;padding:14px;border-radius:18px;background:var(--soft)}
+.kc-grid b{font-size:24px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kc-grid span{font-size:13.5px;color:var(--mute);line-height:1.35}
+.kc-grid .kc-main{background:var(--hero);color:#fff}
+.kc-grid .kc-main span{color:rgba(255,255,255,.85)}
+.kc-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.kc-plan{display:grid;gap:2px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface)}
+.kc-plan b{display:flex;align-items:center;gap:6px}
+.kc-plan .small{color:var(--mute)}
+.kc-plan.on{border-color:var(--brand);background:var(--brand-soft)}
+.kc-plan.on b .i{color:var(--brand)}
+.kc>p{margin:12px 0 0;line-height:1.45}
+.kc>.row{margin-top:12px}
+.kc-prev{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--ink);font-size:15px;font-weight:400}
+.kc-prev>.i{color:var(--brand);flex:none}
+@media (max-width:640px){.kc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc-grid b{font-size:21px}.kc-plans{grid-template-columns:1fr}}
+.dlv-presets .btn{flex:0 0 auto}
+.kc-k{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dlv-row .seg .btn{white-space:normal;text-align:center;padding-left:8px;padding-right:8px}
+.dlv-row .seg .btn .hint{white-space:normal}
+.seg.week .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}

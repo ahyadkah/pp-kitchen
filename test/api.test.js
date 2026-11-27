@@ -181,6 +181,39 @@ test('точка на карте: форма владельца, курьер у
   assert.equal((await cook('POST', '/api/geo/parse', { text: '41.0, 71.6' })).status, 403);
 });
 
+test('калории: данные клиента, вес в заметках, права', async () => {
+  const bad = await owner('PUT', `/api/clients/${clientId}/body`, { sex: 'f', age: 34, height_cm: 165, weight_kg: '7', activity: 'mid', goal: 'lose' });
+  assert.equal(bad.status, 400);
+  assert.equal((await owner('PUT', `/api/clients/${clientId}/body`, { sex: 'f', age: 34, height_cm: 165, weight_kg: '72,5', activity: 'mid', goal: 'lose' })).status, 200);
+  let st = (await owner('GET', '/api/state')).body;
+  const c = st.clients.find((x) => x.id === clientId);
+  assert.equal(c.sex, 'f'); assert.equal(c.weight_kg, 72.5); assert.equal(c.height_cm, 165); assert.equal(c.goal, 'lose');
+  assert.equal(Number(st.today.slice(0, 4)) - c.birth_year, 34);
+  assert.ok(st.notes.some((n) => n.client_id === clientId && n.text === 'Вес на старте: 72,5 кг'));
+  await owner('PUT', `/api/clients/${clientId}/body`, { sex: 'f', age: 34, height_cm: 165, weight_kg: 71, activity: 'mid', goal: 'lose' });
+  st = (await owner('GET', '/api/state')).body;
+  assert.ok(st.notes.some((n) => n.text === 'Вес: 72,5 → 71 кг (−1,5)'));
+  // обычное сохранение карточки не стирает данные для калорий
+  await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба' });
+  assert.equal((await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId).weight_kg, 71);
+  assert.equal((await courier('GET', '/api/state')).body.clients[0].weight_kg, undefined);
+  assert.equal((await courier('PUT', `/api/clients/${clientId}/body`, { sex: 'f', age: 30, height_cm: 160, weight_kg: 60, activity: 'low', goal: 'keep' })).status, 403);
+});
+
+test('график доставки: каждый день питания ровно в одной доставке', async () => {
+  const c = (await owner('GET', '/api/state')).body.cfg;
+  assert.deepEqual(c.kcal, { lite: 1230, bal: 1520, sport: 2020 });
+  const put = (delivery, extra = {}) => owner('PUT', '/api/settings', { ...c, delivery, ...extra });
+  assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }])).status, 400); // понедельник без доставки
+  assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 2, days: [3, 4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // среда дважды
+  assert.equal((await put([{ eve: 1, days: [2, 3, 5] }, { eve: 3, days: [4] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // пятница за 4 дня
+  const ok = await put([{ eve: 1, days: [2] }, { eve: 2, days: [3] }, { eve: 3, days: [4] }, { eve: 4, days: [5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }, { eve: 6, days: [] }], { kcal: { lite: 1250, bal: 1500, sport: 2000 } });
+  assert.equal(ok.status, 200);
+  const c2 = (await owner('GET', '/api/state')).body.cfg;
+  assert.equal(c2.delivery.length, 6); assert.equal(c2.kcal.bal, 1500);
+  assert.equal((await put(c.delivery, { kcal: c.kcal })).status, 200);
+});
+
 test('неверный пароль и ограничение попыток', async () => {
   const x = client();
   for (let i = 0; i < 8; i++) assert.equal((await x('POST', '/api/auth/login', { phone: '+998 99 000 00 00', password: 'nopenope' })).status, 401);
