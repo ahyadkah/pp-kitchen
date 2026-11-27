@@ -1,4 +1,4 @@
-// ПП-кухня: интерфейс. Все данные приходят с сервера (/api/state); расчёты кухни, доставки и денег — здесь.
+// Ritmo: интерфейс. Все данные приходят с сервера (/api/state); расчёты кухни, доставки и денег — здесь.
 'use strict';
 (() => {
 /* ================= утилиты ================= */
@@ -279,7 +279,7 @@ function paint(root) {
 }
 function buildShell() {
   $('#app').innerHTML = `<div class="shell">
-    <aside class="side"><div class="logo"><div class="mark">ПП</div><span></span></div><nav class="nav" aria-label="Разделы"></nav><div class="who"></div></aside>
+    <aside class="side"><div class="logo"><div class="mark" aria-hidden="true">r<i></i></div><span></span></div><nav class="nav" aria-label="Разделы"></nav><div class="who"></div></aside>
     <div class="main">
       <header class="topbar"><div class="ttl"></div>
         <div class="datebar"><button class="iconbtn" data-act="dshift" data-n="-1" aria-label="Предыдущий день">${ic('left')}</button>
@@ -609,7 +609,7 @@ function vSettings() {
     <div class="row mt"><a class="btn" href="/api/export.json" download>${ic('download', 's')}Все данные в JSON</a></div>
     <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Для копии вне сервера включите Backups у тома в Railway.</p></section>
   <section class="card"><header><h2>Пример данных</h2></header><p class="mute">Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает.</p><div class="row"><button class="btn" data-act="demoload">Загрузить пример</button><button class="btn danger" data-act="democlear">Удалить пример</button></div></section>
-  <p class="ver">ПП-кухня ${esc(S.data.version)} · ${esc(S.data.build)}</p>`;
+  <p class="ver">Ritmo ${esc(S.data.version)} · ${esc(S.data.build)}</p>`;
 }
 function staffForm(id) {
   const s = id ? staffCache.find((x) => x.id === id) : { role: 'cook', is_active: true };
@@ -666,8 +666,8 @@ function routeText(P) {
 }
 function msgText(kind, sid) {
   const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, c = C(), st = subState(s, S.date), name = (cl.name || '').split(' ')[0];
-  if (kind === 'trial') return `Здравствуйте, ${name}! Как вам пробный день? Если понравилось, предлагаю подписку: 6 дней со скидкой ${c.disc['6']}%, 12 дней — ${c.disc['12']}%, 24 дня — ${c.disc['24']}%. «${PL[s.plan].n}» на 12 дней — ${nf(subPrice(s.plan, 12))} сум. Начнём с ${fds(nextStart(S.data.today).D)}?`;
-  return `Здравствуйте, ${name}! Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${c.disc['12']}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${c.disc['24']}%).`;
+  if (kind === 'trial') return `Здравствуйте, ${name}! Это ${c.brand}. Как вам пробный день? Если понравилось, предлагаю подписку: 6 дней со скидкой ${c.disc['6']}%, 12 дней — ${c.disc['12']}%, 24 дня — ${c.disc['24']}%. «${PL[s.plan].n}» на 12 дней — ${nf(subPrice(s.plan, 12))} сум. Начнём с ${fds(nextStart(S.data.today).D)}?`;
+  return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${c.disc['12']}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${c.disc['24']}%).`;
 }
 
 /* ================= выпадающие списки =================
@@ -818,7 +818,7 @@ function moreSheet() {
   const nav = navFor(), bk = BOTTOM[S.me.role] || [];
   sheet(`<div class="sh"><div><h2 id="sh-title">${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <div class="stack">${nav.filter(([k]) => !bk.includes(k)).map(([k, n]) => `<a class="btn block" href="#${k}">${ic(k, 's')}${n}</a>`).join('')}
-  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div><p class="ver mt">ПП-кухня ${esc(S.data.version)} · ${esc(S.data.build)}</p>`);
+  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div><p class="ver mt">Ritmo ${esc(S.data.version)} · ${esc(S.data.build)}</p>`);
 }
 function quickSheet() {
   sheet(`<div class="sh"><h2 id="sh-title">Добавить</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -980,7 +980,7 @@ document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const
 
 /* ================= вход ================= */
 function authBox(inner) {
-  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="logo"><div class="mark">ПП</div><span>ПП-кухня</span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="logo"><div class="mark" aria-hidden="true">r<i></i></div><span>Ritmo</span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
 function loginScreen() {
   authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);

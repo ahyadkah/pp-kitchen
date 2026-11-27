@@ -47,6 +47,7 @@ test('первичная настройка и вход владельца', asy
   assert.equal(ok.status, 200);
   const me = await owner('GET', '/api/me');
   assert.equal(me.body.staff.role, 'owner');
+  assert.equal((await owner('GET', '/api/state')).body.cfg.brand, 'Ritmo');
   assert.equal((await owner('GET', '/api/setup/status')).body.needed, false);
 });
 

@@ -1,5 +1,5 @@
 'use strict';
-// HTTP-сервер ПП-кухни без внешних зависимостей: маршруты API, статика, безопасность (по образцу Ocean).
+// HTTP-сервер Ritmo без внешних зависимостей: маршруты API, статика, безопасность (по образцу Ocean).
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');

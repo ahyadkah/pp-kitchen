@@ -1,5 +1,5 @@
 'use strict';
-// Бизнес-правила ПП-кухни: клиенты, подписки, заказы, деньги, кухня, доставка, Ocean, настройки, команда.
+// Бизнес-правила Ritmo: клиенты, подписки, заказы, деньги, кухня, доставка, Ocean, настройки, команда.
 const db = require('./db');
 const time = require('./time');
 const { err, uuid, V } = require('./util');
@@ -12,7 +12,7 @@ const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 const DEF_CFG = {
-  brand: 'ПП Наманган',
+  brand: 'Ritmo',
   prices: { lite: 75000, bal: 89000, sport: 109000, trial: 69000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 5, 24: 8 },
   menuStart: '2027-01-18',
