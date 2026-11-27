@@ -56,6 +56,7 @@ const P = {
   send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>',
   download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -261,6 +262,7 @@ function render(force) {
   const typing = a && view.contains(a) && (!a.dataset.act || S.tif) && ((a.tagName === 'INPUT' && !['checkbox', 'button', 'submit', 'search'].includes(a.type)) || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
   const key = S.view + '|' + S.date;
   if (!force && (typing || S.dirty) && key === lastKey) return;
+  if (DD.open) { if (!force) return; ddClose(); }
   const searchFocused = a && a.id === 'csearch', pos = searchFocused ? a.selectionStart : null;
   lastKey = key; S.dirty = false;
   view.innerHTML = (VIEWS[S.view] || VIEWS.today)();
@@ -272,6 +274,7 @@ function paint(root) {
   for (const el of root.querySelectorAll('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w)) + '%';
   for (const el of root.querySelectorAll('[data-h]')) el.style.height = Math.max(0, Math.min(100, +el.dataset.h)) + '%';
   for (const el of root.querySelectorAll('[data-n]')) el.style.setProperty('--n', el.dataset.n);
+  ddEnhance(root);
   for (const c of root.querySelectorAll('.tbl.st td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; const t = c.closest('table'); c.dataset.l = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[i] && t.tHead.rows[0].cells[i].textContent) || ''; }
 }
 function buildShell() {
@@ -620,13 +623,14 @@ function staffForm(id) {
 /* ================= листы, подтверждения ================= */
 let sheetCtx = {};
 function sheet(html, ctx = {}) {
+  ddClose();
   const w = $('#sheet'), b = $('#sh-body'), sc = $('.sheet', w).scrollTop;
   sheetCtx = ctx; b.innerHTML = html; w.hidden = false; paint(b);
   if (ctx.quiet) { $('.sheet', w).scrollTop = sc; return; }
   $('.sheet', w).scrollTop = 0;
   const f = b.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea'); if (f && !ctx.client) f.focus(); else $('.sheet', w).focus?.();
 }
-function closeSheet() { sheetCtx = {}; $('#sheet').hidden = true; $('#sh-body').innerHTML = ''; }
+function closeSheet() { ddClose(); sheetCtx = {}; $('#sheet').hidden = true; $('#sh-body').innerHTML = ''; }
 function ask(title, text, { input, okText = 'Да', danger } = {}) {
   return new Promise((resolve) => {
     sheet(`<div class="sh"><h2 id="sh-title">${esc(title)}</h2></div>${text ? `<p>${esc(text)}</p>` : ''}<form class="stack" data-form="ask">${input ? `<input name="v" required placeholder="${esc(input)}">` : ''}<div class="row"><span class="sp"></span><button class="btn" type="button" data-act="askno">Отмена</button><button class="btn ${danger ? 'danger' : 'pri'}" type="submit">${esc(okText)}</button></div></form>`, { ask: resolve });
@@ -665,6 +669,145 @@ function msgText(kind, sid) {
   if (kind === 'trial') return `Здравствуйте, ${name}! Как вам пробный день? Если понравилось, предлагаю подписку: 6 дней со скидкой ${c.disc['6']}%, 12 дней — ${c.disc['12']}%, 24 дня — ${c.disc['24']}%. «${PL[s.plan].n}» на 12 дней — ${nf(subPrice(s.plan, 12))} сум. Начнём с ${fds(nextStart(S.data.today).D)}?`;
   return `Здравствуйте, ${name}! Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${c.disc['12']}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${c.disc['24']}%).`;
 }
+
+/* ================= выпадающие списки =================
+   Системный список на macOS и Windows нельзя оформить, поэтому <select> остаётся в форме скрытым,
+   а на экране — своя кнопка и меню в стиле программы. Поля с подсказками (datalist) — так же. */
+const DD = { open: false, el: null, anchor: null, sel: null, combo: null, items: [], active: -1, up: false, buf: '', bufT: 0 };
+function ddLabel(el) { const lab = el.closest('label'); return lab ? [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim() : ''; }
+function ddSync(sel) {
+  const b = sel.previousElementSibling; if (!b || !b.classList.contains('dd-btn')) return;
+  const o = sel.options[sel.selectedIndex], t = o ? o.textContent : '', lt = ddLabel(sel);
+  b.querySelector('.dd-val').textContent = t;
+  b.setAttribute('aria-label', (lt ? lt + ': ' : '') + t);
+}
+function ddEnhance(root) {
+  for (const sel of root.querySelectorAll('select:not(.dd-native)')) {
+    sel.classList.add('dd-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'dd-btn'; b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = `<span class="dd-val"></span>${ic('chev', 's dd-chev')}`;
+    sel.before(b); ddSync(sel);
+    sel.addEventListener('focus', () => b.focus());
+  }
+  for (const inp of root.querySelectorAll('input[list]')) {
+    const dl = document.getElementById(inp.getAttribute('list'));
+    inp._combo = dl ? [...dl.options].map((o) => o.value).filter(Boolean) : [];
+    inp.removeAttribute('list'); inp.autocomplete = 'off';
+    inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false');
+  }
+}
+function ddMenu() {
+  if (DD.el) return DD.el;
+  const m = document.createElement('div');
+  m.className = 'dd-menu'; m.id = 'dd-menu'; m.setAttribute('role', 'listbox'); m.tabIndex = -1; m.hidden = true;
+  m.addEventListener('mousedown', (e) => e.preventDefault()); // фокус остаётся на месте, пока выбирают мышью
+  m.addEventListener('mousemove', (e) => { const o = e.target.closest('.dd-opt'); if (o && +o.dataset.i !== DD.active) ddActive(+o.dataset.i, false); });
+  m.addEventListener('click', (e) => { const o = e.target.closest('.dd-opt'); if (o) ddPick(+o.dataset.i); });
+  document.body.appendChild(m); DD.el = m; return m;
+}
+function ddShow(anchor, items, active) {
+  const m = ddMenu();
+  DD.open = true; DD.anchor = anchor; DD.items = items;
+  m.innerHTML = items.map((it, i) => `<div class="dd-opt${it.selected ? ' sel' : ''}" role="option" id="dd-o-${i}" data-i="${i}" aria-selected="${it.selected ? 'true' : 'false'}"><span>${esc(it.label)}</span>${it.selected ? ic('check', 's') : ''}</div>`).join('');
+  m.hidden = false; m.classList.remove('in');
+  ddPlace(); ddActive(active, true);
+  requestAnimationFrame(() => m.classList.add('in'));
+}
+function ddPlace() {
+  if (!DD.open) return;
+  const m = DD.el, r = DD.anchor.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth, gap = 6;
+  if (r.bottom < 0 || r.top > vh || (!r.width && !r.height)) { ddClose(); return; }
+  m.style.maxHeight = 'none';
+  const below = vh - r.bottom - gap - 10, above = r.top - gap - 10, need = Math.min(m.scrollHeight, 320);
+  DD.up = below < need && above > below;
+  const w = Math.max(r.width, 200);
+  m.style.width = w + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+  m.style.maxHeight = Math.max(120, Math.min(320, DD.up ? above : below)) + 'px';
+  if (DD.up) { m.style.top = 'auto'; m.style.bottom = (vh - r.top + gap) + 'px'; } else { m.style.bottom = 'auto'; m.style.top = (r.bottom + gap) + 'px'; }
+  m.classList.toggle('up', DD.up);
+}
+function ddActive(i, scroll) {
+  DD.active = i;
+  for (const o of DD.el.querySelectorAll('.dd-opt')) o.classList.toggle('act', +o.dataset.i === i);
+  const id = i >= 0 ? 'dd-o-' + i : '';
+  const host = DD.combo || DD.el;
+  if (id) host.setAttribute('aria-activedescendant', id); else host.removeAttribute('aria-activedescendant');
+  if (scroll && i >= 0) { const o = DD.el.querySelector(`[data-i="${i}"]`); if (o) o.scrollIntoView({ block: 'nearest' }); }
+}
+function ddClose(focusBack) {
+  if (!DD.open) return;
+  const { anchor, sel, combo } = DD;
+  DD.open = false; DD.items = []; DD.active = -1; DD.sel = null; DD.combo = null;
+  DD.el.hidden = true; DD.el.classList.remove('in'); DD.el.innerHTML = '';
+  if (anchor) anchor.setAttribute('aria-expanded', 'false');
+  if (combo) combo.removeAttribute('aria-activedescendant');
+  if (focusBack && sel && anchor && document.contains(anchor)) anchor.focus();
+}
+function ddOpenSelect(btn) {
+  const sel = btn.nextElementSibling; if (!sel || sel.tagName !== 'SELECT') return;
+  ddClose();
+  const items = [...sel.options].map((o) => ({ value: o.value, label: o.textContent, selected: o.selected }));
+  DD.sel = sel; btn.setAttribute('aria-expanded', 'true');
+  ddShow(btn, items, Math.max(0, sel.selectedIndex));
+  DD.el.setAttribute('aria-label', ddLabel(sel) || 'Выбор');
+  DD.el.focus({ preventScroll: true });
+}
+function ddOpenCombo(inp) {
+  const q = inp.value.trim().toLowerCase();
+  const list = (inp._combo || []).filter((v) => v.toLowerCase() !== q && (!q || v.toLowerCase().includes(q))).slice(0, 8);
+  if (!list.length) { if (DD.combo === inp) ddClose(); return; }
+  if (DD.open && DD.combo !== inp) ddClose();
+  DD.combo = inp; inp.setAttribute('aria-expanded', 'true'); inp.setAttribute('aria-controls', 'dd-menu');
+  ddMenu().setAttribute('aria-label', ddLabel(inp) || 'Подсказки');
+  ddShow(inp, list.map((v) => ({ value: v, label: v })), -1);
+}
+function ddPick(i) {
+  const it = DD.items[i]; if (!it) return;
+  if (DD.sel) {
+    const sel = DD.sel;
+    sel.value = it.value; ddSync(sel);
+    ddClose(true);
+    sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (DD.combo) {
+    const inp = DD.combo;
+    inp.value = it.value; ddClose(); inp.focus();
+    inp.dispatchEvent(new Event('input', { bubbles: true })); ddClose();
+  }
+}
+function ddKey(e) {
+  const n = DD.items.length, k = e.key;
+  if (k === 'ArrowDown') { ddActive(Math.min(n - 1, DD.active + 1), true); return true; }
+  if (k === 'ArrowUp') { ddActive(Math.max(0, DD.active - 1), true); return true; }
+  if (k === 'Home') { ddActive(0, true); return true; }
+  if (k === 'End') { ddActive(n - 1, true); return true; }
+  if (k === 'PageDown') { ddActive(Math.min(n - 1, DD.active + 6), true); return true; }
+  if (k === 'PageUp') { ddActive(Math.max(0, DD.active - 6), true); return true; }
+  if (k === 'Escape') { ddClose(true); return true; }
+  if (k === 'Enter' || (k === ' ' && DD.sel)) { if (DD.active >= 0) { ddPick(DD.active); return true; } return false; }
+  if (k === 'Tab') { ddClose(); return false; }
+  if (DD.sel && k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { // поиск по первым буквам
+    clearTimeout(DD.bufT); DD.buf += k.toLowerCase(); DD.bufT = setTimeout(() => { DD.buf = ''; }, 700);
+    const start = DD.buf.length === 1 ? DD.active + 1 : DD.active;
+    for (let j = 0; j < n; j++) { const x = (start + j) % n; if (DD.items[x].label.toLowerCase().startsWith(DD.buf)) { ddActive(x, true); break; } }
+    return true;
+  }
+  return false;
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('.dd-btn'); if (!b) return; e.preventDefault(); if (DD.open && DD.anchor === b) ddClose(true); else ddOpenSelect(b); });
+document.addEventListener('keydown', (e) => {
+  const t = e.target;
+  if (DD.open && (t === DD.el || t === DD.combo)) { if (ddKey(e)) { e.preventDefault(); e.stopPropagation(); } return; }
+  if (t.classList && t.classList.contains('dd-btn') && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); ddOpenSelect(t); return; }
+  if (t._combo && e.key === 'ArrowDown') { e.preventDefault(); ddOpenCombo(t); if (DD.open) ddActive(0, true); }
+}, true);
+document.addEventListener('focusin', (e) => { const t = e.target; if (t._combo) ddOpenCombo(t); else if (DD.open && t !== DD.el && t !== DD.combo && t !== DD.anchor) ddClose(); });
+document.addEventListener('input', (e) => { if (e.target._combo && document.activeElement === e.target) ddOpenCombo(e.target); });
+document.addEventListener('focusout', (e) => { if (DD.open && e.target === DD.combo) setTimeout(() => { if (DD.combo && document.activeElement !== DD.combo) ddClose(); }, 120); });
+document.addEventListener('pointerdown', (e) => { if (DD.open && !DD.el.contains(e.target) && !DD.anchor.contains(e.target)) ddClose(); }, true);
+window.addEventListener('resize', ddPlace);
+document.addEventListener('scroll', (e) => { if (DD.open && e.target !== DD.el) ddPlace(); }, true);
 
 /* ================= события ================= */
 const VIEWS = { today: vToday, clients: vClients, orders: vOrders, kitchen: vKitchen, delivery: vDelivery, pool: vPool, money: vMoney, settings: vSettings };
