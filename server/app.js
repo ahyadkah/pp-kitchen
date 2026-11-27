@@ -10,6 +10,7 @@ const { AppError, err } = require('./util');
 const auth = require('./auth');
 const dom = require('./domain');
 const system = require('./system');
+const geo = require('./geo');
 
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -83,6 +84,9 @@ route('POST', '/api/payments/:id/cancel', (c) => dom.cancelPayment(c.me, c.param
 route('POST', '/api/expenses', (c) => dom.createExpense(c.me, c.body));
 route('POST', '/api/expenses/:id/cancel', (c) => dom.cancelExpense(c.me, c.params.id, c.body));
 route('POST', '/api/deliveries', (c) => dom.setDelivery(c.me, c.body));
+route('POST', '/api/geo', (c) => dom.setPoint(c.me, c.body));
+route('POST', '/api/geo/parse', (c) => geo.parse(c.me, c.body));
+route('GET', '/api/geo/reverse', (c) => geo.reverse(c.me, c.query));
 route('POST', '/api/deliveries/accept-cash', (c) => dom.acceptCash(c.me, c.body));
 route('POST', '/api/kitchen/mark', (c) => dom.setMark(c.me, c.body));
 route('POST', '/api/pool', (c) => dom.setPool(c.me, c.body));
@@ -104,8 +108,8 @@ function securityHeaders(res, secure) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'");
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; font-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; manifest-src 'self'");
   if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
 }
 function sendJson(res, status, obj) {

@@ -4,6 +4,7 @@ const db = require('./db');
 const time = require('./time');
 const { err, uuid, V } = require('./util');
 const auth = require('./auth');
+const geo = require('./geo');
 const MENU = require('./menu.json');
 
 const PLANS = ['lite', 'bal', 'sport'];
@@ -89,17 +90,17 @@ function state(me) {
   });
   const needed = new Set(subs.map((s) => s.client_id));
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
+    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
     const o = { id: c.id, name: c.name, excl: c.excl, district: c.district };
-    if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark });
+    if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     return o;
   });
   const orderRows = isO ? db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date >= ?', time.addDays(T, -800))
     : db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date BETWEEN ? AND ?', time.addDays(T, -7), time.addDays(T, 21));
   const orders = orderRows.map((o) => {
     const r = { id: o.id, date: o.date, who: o.who, channel: o.channel, lunch: o.lunch, snack: o.snack, iftar: o.iftar, deliver: !!o.deliver };
-    if (isO) Object.assign(r, { total: o.total, addr: o.addr, phone: o.phone, paid: !!o.paid, pay_method: o.pay_method, note: o.note, demo: !!o.demo });
-    else if (me.role === 'courier') Object.assign(r, { addr: o.addr, phone: o.phone, note: o.note, collect: o.paid ? 0 : o.total });
+    if (isO) Object.assign(r, { total: o.total, addr: o.addr, lat: o.lat, lng: o.lng, phone: o.phone, paid: !!o.paid, pay_method: o.pay_method, note: o.note, demo: !!o.demo });
+    else if (me.role === 'courier') Object.assign(r, { addr: o.addr, lat: o.lat, lng: o.lng, phone: o.phone, note: o.note, collect: o.paid ? 0 : o.total });
     return r;
   });
   const out = {
@@ -123,6 +124,7 @@ function clientFields(body) {
     name: str(body, 'name', 'Имя', 120, 1), phone: str(body, 'phone', 'Телефон', 40), district: str(body, 'district', 'Район', 80),
     addr: str(body, 'addr', 'Адрес', 200), mark: str(body, 'mark', 'Ориентир', 200), src: str(body, 'src', 'Источник', 60),
     promo: str(body, 'promo', 'Промокод', 40), excl: str(body, 'excl', 'Исключения', 200), note: str(body, 'note', 'Заметка', 1000),
+    geo: geo.read(body, false),
   };
 }
 function createClient(me, body) {
@@ -130,18 +132,21 @@ function createClient(me, body) {
   const f = clientFields(body);
   return db.tx(() => {
     const id = uuid(); const t = now();
-    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, src, promo, excl, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, f.name, f.phone, f.district, f.addr, f.mark, f.src, f.promo, f.excl, f.note, t, t);
+    const g = f.geo || { lat: null, lng: null };
+    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, t, t);
     bump(); auth.audit(me.id, 'client_create', 'client', id, 'ok');
     return { id };
   });
 }
 function updateClient(me, id, body) {
-  owner(me); client(id);
+  owner(me);
+  const cur = client(id);
   const f = clientFields(body);
+  const g = f.geo || { lat: cur.lat, lng: cur.lng };
   return db.tx(() => {
-    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, src=?, promo=?, excl=?, note=?, updated_at=? WHERE id=?',
-      f.name, f.phone, f.district, f.addr, f.mark, f.src, f.promo, f.excl, f.note, now(), id);
+    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, updated_at=? WHERE id=?',
+      f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, now(), id);
     bump(); return { id };
   });
 }
@@ -251,6 +256,7 @@ function orderFields(body) {
     total: V.int(body, 'total', { min: 0, max: 1000000000, label: 'Сумма', required: false }),
     deliver: V.bool(body, 'deliver', false), addr: str(body, 'addr', 'Адрес', 200), phone: str(body, 'phone', 'Телефон', 40), note: str(body, 'note', 'Заметка', 500),
     paid: V.bool(body, 'paid', false), method: V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' }),
+    geo: geo.read(body, false),
   };
   if (f.lunch + f.snack + f.iftar === 0) throw err.validation('Укажите хотя бы одну позицию', { lunch: 'required' });
   if (f.total === null) f.total = f.lunch * c.prices.lunch + f.snack * c.prices.snack + f.iftar * c.prices.iftar;
@@ -259,13 +265,14 @@ function orderFields(body) {
 function saveOrder(me, id, body) {
   owner(me);
   const f = orderFields(body);
-  if (id) order(id);
+  const cur = id ? order(id) : null;
+  const g = f.geo || (cur ? { lat: cur.lat, lng: cur.lng } : { lat: null, lng: null });
   return db.tx(() => {
     const oid = id || uuid(); const t = now();
-    if (id) db.run('UPDATE orders SET date=?, who=?, channel=?, lunch=?, snack=?, iftar=?, total=?, deliver=?, addr=?, phone=?, paid=?, pay_method=?, note=?, updated_at=? WHERE id=?',
-      f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, f.phone, b(f.paid), f.method, f.note, t, oid);
-    else db.run('INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      oid, f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, f.phone, b(f.paid), f.method, f.note, t, t);
+    if (id) db.run('UPDATE orders SET date=?, who=?, channel=?, lunch=?, snack=?, iftar=?, total=?, deliver=?, addr=?, lat=?, lng=?, phone=?, paid=?, pay_method=?, note=?, updated_at=? WHERE id=?',
+      f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, g.lat, g.lng, f.phone, b(f.paid), f.method, f.note, t, oid);
+    else db.run('INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, lat, lng, phone, paid, pay_method, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      oid, f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, g.lat, g.lng, f.phone, b(f.paid), f.method, f.note, t, t);
     syncPayment(me, 'order', oid, f.paid, f.total, f.method, f.who, null, 'заказ изменён');
     bump(); return { id: oid };
   });
@@ -347,6 +354,19 @@ function cancelExpense(me, id, body) {
 }
 
 // ---------- доставка, кухня, Ocean ----------
+/** Точка на карте для клиента или заказа: владелец или курьер (например, у ворот клиента по GPS). */
+function setPoint(me, body) {
+  roles(me, ['courier']);
+  const kind = V.oneOf(body, 'kind', ['client', 'order'], { label: 'Тип' });
+  const id = V.id(body, 'id', { label: 'Запись' });
+  const g = geo.read(body, true);
+  if (kind === 'client') client(id); else order(id);
+  return db.tx(() => {
+    db.run(`UPDATE ${kind === 'client' ? 'clients' : 'orders'} SET lat = ?, lng = ?, updated_at = ? WHERE id = ?`, g.lat, g.lng, now(), id);
+    bump(); auth.audit(me.id, 'geo_set', kind, id, 'ok', { lat: g.lat, lng: g.lng });
+    return { ok: true, lat: g.lat, lng: g.lng };
+  });
+}
 function setDelivery(me, body) {
   roles(me, ['courier']);
   const date = V.date(body, 'date', { label: 'Дата' });
@@ -498,15 +518,15 @@ function loadDemo(me) {
   return db.tx(() => {
     if (db.get('SELECT count(*) AS n FROM clients WHERE demo = 1').n) throw err.conflict('demo_exists', 'Пример уже загружен');
     const cl = [
-      ['Нигора Каримова', '+998 90 111 22 33', 'Давлатобод', '5-й квартал, дом 14, кв. 8', 'Возле магазина «Гулистон»', 'Ocean', '', '', 'bal', 12, -6, 'now'],
-      ['Азиз Турсунов', '+998 91 222 33 44', 'Центр', 'ул. Навои, 27', 'Вход со двора', 'Тренер (промокод)', 'RUSTAM', '', 'sport', 24, -12, 'now'],
-      ['Малика Юсупова', '+998 93 333 44 55', 'Чорсу', 'ул. Уйчи, 40, кв. 3', 'Третий подъезд', 'Instagram', '', 'рыба', 'lite', 6, -4, 'now'],
-      ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', 1, 1, 'later'],
-      ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier'],
+      ['Нигора Каримова', '+998 90 111 22 33', 'Давлатобод', '5-й квартал, дом 14, кв. 8', 'Возле магазина «Гулистон»', 'Ocean', '', '', 'bal', 12, -6, 'now', [41.0207, 71.6052]],
+      ['Азиз Турсунов', '+998 91 222 33 44', 'Центр', 'ул. Навои, 27', 'Вход со двора', 'Тренер (промокод)', 'RUSTAM', '', 'sport', 24, -12, 'now', [41.0003, 71.6684]],
+      ['Малика Юсупова', '+998 93 333 44 55', 'Чорсу', 'ул. Уйчи, 40, кв. 3', 'Третий подъезд', 'Instagram', '', 'рыба', 'lite', 6, -4, 'now', [40.9951, 71.6593]],
+      ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', 1, 1, 'later', [41.0232, 71.6086]],
+      ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier', null],
     ];
-    for (const [name, phone, district, addr, mark, src, promo, excl, plan, days, off, pay] of cl) {
+    for (const [name, phone, district, addr, mark, src, promo, excl, plan, days, off, pay, ll] of cl) {
       const id = uuid();
-      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, src, promo, excl, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, src, promo, excl, '', t, t);
+      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, '', t, t);
       const sid = uuid(); const trial = days === 1; const pr = price(plan, days, trial);
       db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
         sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', t, t);
@@ -572,7 +592,7 @@ function exportJson(me) {
 
 module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
-  saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, acceptCash, setMark, setPool,
+  saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   METHODS, ECAT,
 };

@@ -28,11 +28,24 @@ const kamt = (n) => (Math.abs(n) >= 1e6 ? mln(n) : Math.abs(n) >= 1e4 ? `<span c
 const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
 const num = (v) => +String(v ?? '').replace(/[^\d-]/g, '') || 0;
+const llv = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : +v);
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
 const telHref = (p) => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
 const tgHref = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return 'https://t.me/+' + d; };
 const mapHref = (a) => 'https://yandex.uz/maps/?text=' + encodeURIComponent('Наманган, ' + a);
+const hasGeo = (o) => !!o && o.lat != null && o.lng != null && o.lat !== '' && o.lng !== '';
+const llStr = (o) => `${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}`;
+const yRoute = (o) => `https://yandex.uz/maps/?rtext=~${+o.lat},${+o.lng}&rtt=auto`;
+const yPoint = (o) => `https://yandex.uz/maps/?pt=${+o.lng},${+o.lat}&z=17&l=map`;
+const gPoint = (o) => `https://www.google.com/maps/search/?api=1&query=${+o.lat},${+o.lng}`;
+function routeAll(pts) {
+  // ближайший сосед, начиная с первого адреса по списку: Яндекс поведёт от текущего места курьера
+  const left = pts.slice(1), out = [pts[0]];
+  const d2 = (a, b) => { const k = Math.cos(+a.lat * Math.PI / 180); return (+a.lat - +b.lat) ** 2 + ((+a.lng - +b.lng) * k) ** 2; };
+  while (left.length) { const cur = out[out.length - 1]; let bi = 0; for (let i = 1; i < left.length; i++) if (d2(cur, left[i]) < d2(cur, left[bi])) bi = i; out.push(left.splice(bi, 1)[0]); }
+  return 'https://yandex.uz/maps/?rtext=' + out.map((p) => `~${+p.lat},${+p.lng}`).join('') + '&rtt=auto';
+}
 
 /* ================= иконки ================= */
 const P = {
@@ -60,6 +73,8 @@ const P = {
   chev: '<path d="M6 9l6 6 6-6"/>',
   arrow: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  route: '<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H16a3.5 3.5 0 000-7H8a3.5 3.5 0 010-7h7.8"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
@@ -278,6 +293,7 @@ function paint(root) {
   for (const el of root.querySelectorAll('[data-h]')) el.style.height = Math.max(0, Math.min(100, +el.dataset.h)) + '%';
   for (const el of root.querySelectorAll('[data-n]')) el.style.setProperty('--n', el.dataset.n);
   ddEnhance(root);
+  for (const b of root.querySelectorAll('[data-geo]')) geoPaint(b);
   for (const c of root.querySelectorAll('.tbl.st td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; const t = c.closest('table'); c.dataset.l = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[i] && t.tHead.rows[0].cells[i].textContent) || ''; }
 }
 function buildShell() {
@@ -397,10 +413,10 @@ function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
   const rows = [...S.clients.values()].map((c) => { const ss = clientSubs(c.id); const cur = ss.find((s) => ['on', 'soon'].includes(subState(s, T).k)) || ss[0]; return { c, cur, st: cur ? subState(cur, T) : null }; })
     .filter((r) => !q || [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' ').toLowerCase().includes(q))
-    .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'ending' && r.st && r.st.k === 'on' && r.st.left <= 3) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0))
+    .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'ending' && r.st && r.st.k === 'on' && r.st.left <= 3) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0) || (f === 'nogeo' && !hasGeo(r.c)))
     .sort((a, b) => a.c.name.localeCompare(b.c.name, 'ru'));
   const active = live().filter((s) => ['on', 'soon'].includes(subState(s, T).k)).length;
-  const fl = [['all', 'Все'], ['active', 'С подпиской'], ['ending', 'Заканчиваются'], ['none', 'Без подписки'], ['unpaid', 'Не оплачено']];
+  const fl = [['all', 'Все'], ['active', 'С подпиской'], ['ending', 'Заканчиваются'], ['none', 'Без подписки'], ['unpaid', 'Не оплачено'], ['nogeo', 'Без точки']];
   let h = `<div class="head"><div><h1>Клиенты</h1><div class="sub">${S.clients.size} в базе · ${active} ${plural(active, 'активная подписка', 'активные подписки', 'активных подписок')}</div></div><button class="btn pri" data-act="client">${ic('plus', 's')}Клиент</button></div>
   <div class="tools"><input id="csearch" type="search" placeholder="Имя, телефон или адрес" value="${esc(S.ui.q)}" autocomplete="off"><div class="seg">${fl.map(([k, n]) => `<button class="btn sm${k === f ? ' on' : ''}" data-act="cf" data-k="${k}">${n}</button>`).join('')}</div></div>`;
   if (!rows.length) return h + `<div class="empty">${S.clients.size ? 'Никто не подходит под фильтр.' : 'Клиентов пока нет. Добавьте первого — например, коллегу из Ocean.'}${!S.clients.size ? `<div class="row"><button class="btn pri" data-act="client">${ic('plus', 's')}Добавить клиента</button><button class="btn" data-act="demoload">Загрузить пример</button></div>` : ''}</div>`;
@@ -415,9 +431,10 @@ function openClient(id, quiet) {
   const c = S.clients.get(id); if (!c) { if (quiet) closeSheet(); return; }
   const T = S.date, ss = clientSubs(id), notes = S.notes.filter((n) => n.client_id === id).slice(-8).reverse();
   sheet(`<div class="sh"><div><h2 id="sh-title">${esc(c.name)}</h2><div class="sub">${esc(c.src || '')}${c.promo ? ' · промокод ' + esc(c.promo) : ''}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-  <div class="row">${c.phone ? `<a class="btn sm" href="${esc(telHref(c.phone))}">${ic('phone', 's')}Позвонить</a><a class="btn sm" href="${esc(tgHref(c.phone))}" target="_blank" rel="noopener">${ic('send', 's')}Telegram</a>` : ''}${c.addr ? `<a class="btn sm" href="${esc(mapHref([c.district, c.addr].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">${ic('pin', 's')}На карте</a>` : ''}<button class="btn sm" data-act="client" data-id="${id}">Изменить</button></div>
+  <div class="row">${c.phone ? `<a class="btn sm" href="${esc(telHref(c.phone))}">${ic('phone', 's')}Позвонить</a><a class="btn sm" href="${esc(tgHref(c.phone))}" target="_blank" rel="noopener">${ic('send', 's')}Telegram</a>` : ''}${hasGeo(c) ? `<a class="btn sm" href="${esc(yRoute(c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : c.addr ? `<a class="btn sm" href="${esc(mapHref([c.district, c.addr].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">${ic('pin', 's')}На карте</a>` : ''}<button class="btn sm" data-act="client" data-id="${id}">Изменить</button></div>
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
+    <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
     ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}</dl>
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
@@ -440,6 +457,7 @@ function clientForm(id) {
     <label class="f">Район или махалля<input name="district" list="dl-d" value="${esc(c.district)}"><datalist id="dl-d">${dists.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label>
     <label class="f">Адрес<input name="addr" value="${esc(c.addr)}"></label>
     <label class="f wide">Ориентир для курьера<input name="mark" value="${esc(c.mark)}" placeholder="Напротив школы №12, синие ворота"></label>
+    ${geoField(c, 'client')}
     <label class="f">Откуда пришёл<select name="src">${SRC.map((s) => `<option${s === c.src ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
     <label class="f">Промокод тренера<input name="promo" value="${esc(c.promo)}"></label>
     <label class="f wide">Исключить из блюд<input name="excl" value="${esc(c.excl)}" placeholder="рыба, орехи"><span class="hint">Аллергия или «не ест» — повар увидит это в задании</span></label>
@@ -505,6 +523,7 @@ function orderForm(id) {
     <label class="chk wide"><input type="checkbox" name="deliver"${o.deliver ? ' checked' : ''}> Доставить утром до 11:30</label>
     <label class="f">Адрес доставки<input name="addr" value="${esc(o.addr)}"></label>
     <label class="f">Телефон<input name="phone" inputmode="tel" value="${esc(o.phone)}"></label>
+    ${geoField(o, 'order')}
     <label class="chk"><input type="checkbox" name="paid"${o.paid ? ' checked' : ''}> Оплачено</label>
     <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option${m === o.pay_method ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
     <label class="f wide">Заметка<input name="note" value="${esc(o.note)}"></label>
@@ -538,21 +557,25 @@ function vDelivery() {
   const P = S.date, d = courierFor(P), c = C();
   const collect = sum(d.items, (x) => (x.s.collect || 0));
   const okN = d.items.filter((x) => dget(P, 'ev', x.s.id).status === 'ok').length;
-  let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint"><button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
+  const rest = d.items.filter((x) => dget(P, 'ev', x.s.id).status !== 'ok');
+  const pts = [...new Map(rest.filter((x) => hasGeo(x.c)).map((x) => [x.c.id, x.c])).values()];
+  const noGeo = new Set(rest.filter((x) => !hasGeo(x.c)).map((x) => x.c.id)).size;
+  const canMark = isOwner() || S.me.role === 'courier';
+  let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint">${pts.length ? `<a class="btn pri" href="${esc(routeAll(pts))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут по ${pts.length} ${plural(pts.length, 'точке', 'точкам', 'точкам')}</a>` : ''}<button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
   <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b class="${nf(collect).length > 7 ? 'long' : ''}">${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
   ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}`;
   if (d.am.length) h += '<h2 class="mt">Утро: заказы до 11:30</h2>' + d.am.map((o) => { const st = dget(P, 'am', o.id).status; return `<div class="stop${st === 'ok' ? ' done' : ''}"><div class="row"><span class="t">${esc(o.who)}</span><span class="pill">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}</span></div><div>${esc(o.addr || 'адрес не указан')}</div>${(o.collect || (isOwner() && !o.paid && o.total)) ? `<div><b>Взять оплату: ${money(o.collect || o.total)}</b></div>` : ''}
-    <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}">${ic('check', 's')}Доставлено</button></div></div>`; }).join('');
-  h += '<h2 class="mt">Вечер: рационы</h2>';
+    <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(o) ? `<a class="btn sm" href="${esc(yRoute(o))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}">${ic('check', 's')}Доставлено</button>${!hasGeo(o) && canMark ? `<button class="btn sm" data-act="geosave" data-k="order" data-id="${o.id}" data-name="${esc(o.who)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div></div>`; }).join('');
+  h += `<h2 class="mt">Вечер: рационы${noGeo && d.items.length ? ` <span class="small mute">· без точки на карте: ${noGeo}</span>` : ''}</h2>`;
   if (!d.items.length) return h + '<div class="empty">Адресов нет.</div>';
   return h + d.items.map((x, i) => {
     const e = dget(P, 'ev', x.s.id), cash = x.s.collect || 0, addr = [x.c.district, x.c.addr].filter(Boolean).join(', ');
     return `<div class="stop${e.status === 'ok' ? ' done' : ''}"><div class="row"><span class="n">${i + 1}</span><span class="t">${esc(x.c.name)}</span><span class="pill">${PL[x.s.plan].n} · ${x.ds.length} ${plural(x.ds.length, 'день', 'дня', 'дней')}</span>${e.status === 'fail' ? '<span class="pill bad">не доставлено</span>' : ''}</div>
     <div>${esc(addr || 'адрес не указан')}${x.c.mark ? ` <span class="mute">· ${esc(x.c.mark)}</span>` : ''}</div>
     ${x.c.excl ? `<div><span class="pill warn">без: ${esc(x.c.excl)}</span></div>` : ''}${cash ? `<div><b>Взять наличными: ${money(cash)}</b>${e.cash_accepted ? ' <span class="pill ok">принято в кассу</span>' : ''}</div>` : ''}
-    <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
+    <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(x.c) ? `<a class="btn sm" href="${esc(yRoute(x.c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
       <button class="btn sm${e.status === 'ok' ? ' on' : ' pri'}" data-act="evst" data-id="${x.s.id}" data-k="ok">${ic('check', 's')}Доставлено</button><button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail">Не дома</button>
-      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}</div>
+      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}${!hasGeo(x.c) && canMark && x.c.id ? `<button class="btn sm" data-act="geosave" data-k="client" data-id="${x.c.id}" data-name="${esc(x.c.name)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div>
     <input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"></div>`;
   }).join('');
 }
@@ -653,6 +676,116 @@ function staffForm(id) {
   <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
 
+/* ================= точка на карте ================= */
+function geoField(o, kind) {
+  const g = hasGeo(o);
+  return `<div class="f wide geo" data-geo data-kind="${kind}"><span>Точка на карте<span class="hint"> — курьер поедет прямо к воротам</span></span>
+    <div class="geo-box">
+      <div class="geo-st" data-geo-st></div>
+      <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}Выбрать на карте</button><button type="button" class="btn sm" data-act="geohere">${ic('target', 's')}Я у клиента — по GPS</button></div>
+      <input type="text" data-geo-paste inputmode="url" autocomplete="off" placeholder="…или вставьте ссылку из Google/Яндекс Карт, Telegram или координаты" aria-label="Ссылка на точку или координаты">
+      <div class="geo-sug" data-geo-sug hidden></div>
+      <input type="hidden" name="lat" value="${g ? esc(o.lat) : ''}"><input type="hidden" name="lng" value="${g ? esc(o.lng) : ''}">
+    </div></div>`;
+}
+function geoVal(box) { const la = box.querySelector('[name=lat]').value, ln = box.querySelector('[name=lng]').value; return la !== '' && ln !== '' ? { lat: +la, lng: +ln } : null; }
+function geoPaint(box) {
+  const p = geoVal(box), st = box.querySelector('[data-geo-st]'), note = box.dataset.note || '';
+  st.innerHTML = p ? `<span class="geo-ok">${ic('pin', 's')}<b class="num">${llStr(p)}</b></span>${note ? `<span class="small ${box.dataset.warn ? 'warn-t' : 'mute'}">${esc(note)}</span>` : ''}<span class="geo-links"><a href="${esc(yPoint(p))}" target="_blank" rel="noopener">Открыть в Яндекс Картах</a><button type="button" class="linkbtn" data-act="geoclear">Убрать точку</button></span>`
+    : '<span class="mute">Точка не указана — курьер будет искать по адресу и ориентиру</span>';
+  box.classList.toggle('set', !!p);
+}
+function geoSet(box, p, note, warn) {
+  box.querySelector('[name=lat]').value = (+p.lat).toFixed(6); box.querySelector('[name=lng]').value = (+p.lng).toFixed(6);
+  box.dataset.note = note || ''; if (warn) box.dataset.warn = '1'; else delete box.dataset.warn;
+  geoPaint(box); geoSuggest(box, p);
+}
+async function geoSuggest(box, p) {
+  const sug = box.querySelector('[data-geo-sug]'); sug.hidden = true;
+  let r; try { r = await api('GET', `/api/geo/reverse?lat=${+p.lat}&lng=${+p.lng}`); } catch (_) { return; }
+  const cur = geoVal(box), f = box.closest('form');
+  if (!r || !r.ok || (!r.district && !r.addr) || !cur || !f || !document.contains(f) || Math.abs(cur.lat - p.lat) > 1e-5 || Math.abs(cur.lng - p.lng) > 1e-5) return;
+  const dEl = box.dataset.kind === 'client' ? f.elements.district : null, aEl = f.elements.addr;
+  const addrVal = dEl ? r.addr : [r.district, r.addr].filter(Boolean).join(', ');
+  if ((!dEl || !dEl.value.trim()) && !aEl.value.trim()) {
+    if (dEl && r.district) dEl.value = r.district;
+    if (addrVal) aEl.value = addrVal;
+    sug.innerHTML = `${ic('check', 's')}<span>Адрес подставлен по карте — проверьте и допишите дом или квартиру</span>`;
+  } else {
+    sug.innerHTML = `<span class="sp">По карте: <b>${esc([r.district, r.addr].filter(Boolean).join(', '))}</b></span><button type="button" class="btn sm" data-act="geofill" data-d="${esc(r.district)}" data-a="${esc(addrVal)}">Подставить в адрес</button>`;
+  }
+  sug.hidden = false;
+}
+async function geoParse(box, inp) {
+  const text = inp.value.trim();
+  if (!box || !text || box.dataset.busy || inp.dataset.tried === text) return;
+  box.dataset.busy = '1'; inp.dataset.tried = text; inp.disabled = true;
+  try {
+    const r = await api('POST', '/api/geo/parse', { text });
+    inp.value = ''; delete inp.dataset.tried;
+    geoSet(box, r, r.far ? `Точка в ${nf(r.km)} км от Намангана — проверьте ссылку` : r.approx ? 'Взят центр карты из ссылки — уточните точку на карте' : 'Точка из ссылки', r.far || r.approx);
+  } catch (e) { toast(e.message); } finally { delete box.dataset.busy; inp.disabled = false; }
+}
+function gps(o = {}) {
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation || !window.isSecureContext) { rej(new Error('Геолокация недоступна: откройте Ritmo по адресу с https')); return; }
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }),
+      (e) => rej(new Error(e.code === 1 ? 'Нет доступа к местоположению — разрешите его для этого сайта в настройках браузера' : e.code === 3 ? 'Не удалось определить место — выйдите на открытое место или включите GPS и попробуйте ещё раз' : 'Не удалось определить место — включите геолокацию (GPS) на телефоне')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0, ...o });
+  });
+}
+let leafP = null;
+function loadLeaflet() {
+  if (window.L && window.L.map) return Promise.resolve();
+  if (leafP) return leafP;
+  const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content;
+  const add = (el) => new Promise((res, rej) => { el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = meta('pp-leaflet-css');
+  const js = document.createElement('script'); js.src = meta('pp-leaflet-js');
+  leafP = Promise.all([add(css), add(js)]).catch(() => { leafP = null; css.remove(); js.remove(); throw new Error('Не удалось загрузить карту — проверьте интернет'); });
+  return leafP;
+}
+/** Выбор точки: карта двигается под неподвижной булавкой в центре. Возвращает {lat,lng} или null. */
+function openMap(start, title) {
+  return new Promise((resolve) => {
+    loadLeaflet().then(() => {
+      const L = window.L;
+      const ov = document.createElement('div');
+      ov.className = 'mapov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', title);
+      ov.innerHTML = `<div class="map-top"><div class="sp"><b>${esc(title)}</b><div class="small mute">Двигайте карту, чтобы острие булавки встало на ворота или подъезд</div></div><button type="button" class="iconbtn" data-m="x" aria-label="Закрыть">${ic('x')}</button></div>
+        <div class="map-wrap"><div class="map-el"></div><div class="map-pin" aria-hidden="true"><svg viewBox="0 0 34 46"><path d="M17 44S3 28.4 3 17a14 14 0 0128 0c0 11.4-14 27-14 27z"/><circle cx="17" cy="17" r="5.5"/></svg></div>
+        <button type="button" class="map-gps" data-m="gps" aria-label="Где я сейчас" title="Где я сейчас">${ic('target')}</button></div>
+        <div class="map-foot"><span class="small mute num" data-m-ll></span><span class="sp"></span><button type="button" class="btn" data-m="x">Отмена</button><button type="button" class="btn pri" data-m="ok">${ic('check', 's')}Сохранить точку</button></div>`;
+      document.body.appendChild(ov);
+      const map = L.map(ov.querySelector('.map-el'), { zoomControl: true }).setView(start ? [start.lat, start.lng] : [41.0006, 71.6726], start ? 18 : 13);
+      map.attributionControl.setPrefix(false);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+      const llEl = ov.querySelector('[data-m-ll]');
+      const upd = () => { const c = map.getCenter(); llEl.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`; };
+      map.on('move', upd); upd();
+      let acc = null;
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); done(null); } };
+      const done = (v) => { document.removeEventListener('keydown', onKey, true); map.remove(); ov.remove(); resolve(v); };
+      document.addEventListener('keydown', onKey, true);
+      ov.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-m]'); if (!b) return;
+        const m = b.dataset.m;
+        if (m === 'x') done(null);
+        else if (m === 'ok') {
+          if (map.getZoom() < 16) { toast('Приблизьте карту, чтобы поставить точку точнее'); map.setZoom(17); return; }
+          const c = map.getCenter(); done({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) });
+        } else if (m === 'gps') {
+          b.disabled = true;
+          try { const p = await gps(); map.setView([p.lat, p.lng], 18); if (acc) acc.remove(); acc = L.circle([p.lat, p.lng], { radius: Math.max(p.acc, 5), weight: 1, color: '#2e7d32', fillOpacity: 0.12, interactive: false }).addTo(map); } catch (er) { toast(er.message); }
+          b.disabled = false;
+        }
+      });
+      requestAnimationFrame(() => map.invalidateSize());
+      ov.querySelector('[data-m=ok]').focus();
+    }, (e) => { toast(e.message); resolve(null); });
+  });
+}
+
 /* ================= листы, подтверждения ================= */
 let sheetCtx = {};
 function sheet(html, ctx = {}) {
@@ -663,7 +796,7 @@ function sheet(html, ctx = {}) {
   $('.sheet', w).scrollTop = 0;
   const f = b.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea'); if (f && !ctx.client) f.focus(); else $('.sheet', w).focus?.();
 }
-function closeSheet() { ddClose(); sheetCtx = {}; $('#sheet').hidden = true; $('#sh-body').innerHTML = ''; }
+function closeSheet() { ddClose(); sheetCtx = {}; const w = $('#sheet'), b = $('#sh-body'); if (w) w.hidden = true; if (b) b.innerHTML = ''; }
 function ask(title, text, { input, okText = 'Да', danger } = {}) {
   return new Promise((resolve) => {
     sheet(`<div class="sh"><h2 id="sh-title">${esc(title)}</h2></div>${text ? `<p>${esc(text)}</p>` : ''}<form class="stack" data-form="ask">${input ? `<input name="v" required placeholder="${esc(input)}">` : ''}<div class="row"><span class="sp"></span><button class="btn" type="button" data-act="askno">Отмена</button><button class="btn ${danger ? 'danger' : 'pri'}" type="submit">${esc(okText)}</button></div></form>`, { ask: resolve });
@@ -694,7 +827,7 @@ function kitchenText(P) {
 }
 function routeText(P) {
   const d = courierFor(P), L = [`Доставка ${fd(P)}, 19:00–22:00`];
-  d.items.forEach((x, i) => L.push(`${i + 1}. ${x.c.name}, ${x.c.phone || ''}\n   ${[x.c.district, x.c.addr].filter(Boolean).join(', ')}${x.c.mark ? ' (' + x.c.mark + ')' : ''}\n   ${PL[x.s.plan].n} × ${x.ds.length} дн.${x.c.excl ? ' · без ' + x.c.excl : ''}${x.s.collect ? ' · взять ' + nf(x.s.collect) + ' сум' : ''}`));
+  d.items.forEach((x, i) => L.push(`${i + 1}. ${x.c.name}, ${x.c.phone || ''}\n   ${[x.c.district, x.c.addr].filter(Boolean).join(', ')}${x.c.mark ? ' (' + x.c.mark + ')' : ''}${hasGeo(x.c) ? '\n   ' + yPoint(x.c) : ''}\n   ${PL[x.s.plan].n} × ${x.ds.length} дн.${x.c.excl ? ' · без ' + x.c.excl : ''}${x.s.collect ? ' · взять ' + nf(x.s.collect) + ' сум' : ''}`));
   return L.join('\n');
 }
 function msgText(kind, sid) {
@@ -927,6 +1060,24 @@ document.addEventListener('click', async (e) => {
       ptimers[key] = setTimeout(async () => { const val = pending[key]; try { await api('POST', '/api/pool', { date: P2, item: k, [f]: val }); delete pending[key]; await reload(); } catch (err) { delete pending[key]; handleErr(err); render(true); } }, 600);
       break;
     }
+    case 'geomap': { const box = el.closest('[data-geo]'); const r = await openMap(geoVal(box), box.dataset.kind === 'order' ? 'Точка доставки заказа' : 'Точка доставки клиента'); if (r && document.contains(box)) geoSet(box, r, 'Отмечено на карте'); break; }
+    case 'geohere': {
+      const box = el.closest('[data-geo]'); el.disabled = true; toast('Определяем местоположение…');
+      try { const p = await gps(); if (document.contains(box)) geoSet(box, p, `По GPS, точность ±${nf(p.acc)} м${p.acc > 50 ? ' — лучше проверить на карте' : ''}`, p.acc > 50); } catch (er) { toast(er.message); }
+      el.disabled = false; break;
+    }
+    case 'geoclear': { const box = el.closest('[data-geo]'); box.querySelector('[name=lat]').value = ''; box.querySelector('[name=lng]').value = ''; delete box.dataset.note; delete box.dataset.warn; box.querySelector('[data-geo-sug]').hidden = true; geoPaint(box); break; }
+    case 'geofill': { const f = el.closest('form'); if (f.elements.district && el.dataset.d) f.elements.district.value = el.dataset.d; if (el.dataset.a) f.elements.addr.value = el.dataset.a; el.closest('[data-geo-sug]').hidden = true; toast('Адрес подставлен — допишите дом или квартиру, если нужно'); break; }
+    case 'geosave': {
+      el.disabled = true; toast('Определяем местоположение…');
+      let p; try { p = await gps(); } catch (er) { toast(er.message); el.disabled = false; break; }
+      $('#toast')?.classList.remove('show');
+      const weak = p.acc > 80 ? ` Точность низкая (±${nf(p.acc)} м) — лучше выйти на открытое место и нажать ещё раз.` : ` Точность ±${nf(p.acc)} м.`;
+      if (await ask('Запомнить точку?', `${el.dataset.name}: сохраним место, где вы сейчас стоите.${weak} Нажимайте, только когда стоите у ворот или подъезда клиента.`, { okText: 'Запомнить' })) {
+        await act('POST', '/api/geo', { kind: k, id, lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }, 'Точка сохранена — теперь здесь будет кнопка «Маршрут»');
+      }
+      break;
+    }
     case 'staffnew': staffForm(); break;
     case 'staffedit': staffForm(id); break;
     case 'staffpw': { const pw = await ask('Новый временный пароль', 'Сотрудник сменит его при входе. Все его сеансы будут закрыты.', { input: 'Не короче 8 символов', okText: 'Сохранить' }); if (pw) { try { await api('POST', `/api/staff/${id}/reset-password`, { password: pw }); toast('Пароль изменён'); staffCache = null; render(true); } catch (err) { handleErr(err); } } break; }
@@ -937,6 +1088,8 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('focusin', () => { S.tif = false; });
+document.addEventListener('paste', (e) => { const t = e.target; if (t.matches && t.matches('[data-geo-paste]')) setTimeout(() => geoParse(t.closest('[data-geo]'), t), 0); });
+document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
 document.addEventListener('focusout', (e) => { if ($('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
 document.addEventListener('input', (e) => {
   const t = e.target;
@@ -954,6 +1107,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.id === 'wdate' && t.value) { setDate(t.value); return; }
+  if (t.matches('[data-geo-paste]')) { geoParse(t.closest('[data-geo]'), t); return; }
   if (t.dataset.act === 'evnote') { S.tif = false; await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: t.dataset.id, note: t.value }, 'Комментарий сохранён'); }
 });
 document.addEventListener('submit', async (e) => {
@@ -964,7 +1118,7 @@ document.addEventListener('submit', async (e) => {
   try {
     if (kind === 'ask') { const r = sheetCtx.ask; closeSheet(); if (r) r(fdat.v ?? true); return; }
     if (kind === 'client') {
-      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note }, 'Клиент сохранён');
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note }, 'Клиент сохранён');
       if (r) openClient(id || r.id);
     }
     if (kind === 'sub') {
@@ -981,7 +1135,7 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'note') { const r = await act('POST', `/api/clients/${id}/notes`, { text: fdat.text }, 'Записано'); if (r) openClient(id); }
     if (kind === 'order') {
-      const body = { date: fdat.date, who: fdat.who, channel: fdat.channel, lunch: num(fdat.lunch), snack: num(fdat.snack), iftar: num(fdat.iftar), total: String(fdat.total).trim() === '' ? null : num(fdat.total), deliver: !!fdat.deliver, addr: fdat.addr, phone: fdat.phone, paid: !!fdat.paid, method: fdat.method, note: fdat.note };
+      const body = { date: fdat.date, who: fdat.who, channel: fdat.channel, lunch: num(fdat.lunch), snack: num(fdat.snack), iftar: num(fdat.iftar), total: String(fdat.total).trim() === '' ? null : num(fdat.total), deliver: !!fdat.deliver, addr: fdat.addr, lat: llv(fdat.lat), lng: llv(fdat.lng), phone: fdat.phone, paid: !!fdat.paid, method: fdat.method, note: fdat.note };
       if (await act(id ? 'PUT' : 'POST', id ? `/api/orders/${id}` : '/api/orders', body, 'Заказ сохранён')) closeSheet();
     }
     if (kind === 'exp') { if (await act('POST', '/api/expenses', { request_id: f.dataset.rid, date: fdat.date, cat: fdat.cat, amount: num(fdat.amount), note: fdat.note }, 'Расход записан')) closeSheet(); }

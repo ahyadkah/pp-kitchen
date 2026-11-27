@@ -148,6 +148,39 @@ test('повар и курьер: свои права и свои данные',
   assert.equal((await courier('POST', '/api/clients', { name: 'Чужой' })).status, 403);
 });
 
+test('точка на карте: форма владельца, курьер у ворот, разбор ссылок', async () => {
+  // владелец ставит точку в карточке; без полей lat/lng точка сохраняется как была
+  assert.equal((await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба', lat: '41.000512', lng: 71.672634 })).status, 200);
+  let c = (await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId);
+  assert.equal(c.lat, 41.000512); assert.equal(c.lng, 71.672634);
+  await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба' });
+  c = (await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId);
+  assert.equal(c.lat, 41.000512); assert.equal(c.excl, 'рыба');
+  assert.equal((await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', lat: 'abc', lng: 71 })).status, 400);
+  assert.equal((await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба', lat: null, lng: null })).status, 200);
+  c = (await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId);
+  assert.equal(c.lat, null);
+  // курьер у ворот сохраняет точку по GPS и видит её; повару точка не нужна и недоступна
+  assert.equal((await courier('POST', '/api/geo', { kind: 'client', id: clientId, lat: 40.99876, lng: 71.65432 })).status, 200);
+  const rs = (await courier('GET', '/api/state')).body;
+  assert.equal(rs.clients.find((x) => x.id === clientId).lng, 71.65432);
+  assert.equal((await courier('POST', '/api/geo', { kind: 'client', id: clientId })).status, 400);
+  assert.equal((await cook('POST', '/api/geo', { kind: 'client', id: clientId, lat: 41, lng: 71 })).status, 403);
+  assert.equal((await cook('GET', '/api/state')).body.clients[0].lat, undefined);
+  // заказ с точкой
+  const o = await owner('POST', '/api/orders', { date: '2027-01-21', who: 'Клиника', channel: 'office', lunch: 3, deliver: true, addr: 'ул. Уйчи, 5', lat: 41.01, lng: 71.66 });
+  assert.equal(o.status, 200);
+  assert.equal((await owner('GET', '/api/state')).body.orders.find((x) => x.id === o.body.id).lat, 41.01);
+  assert.equal((await courier('POST', '/api/geo', { kind: 'order', id: o.body.id, lat: 41.02, lng: 71.67 })).status, 200);
+  // ссылки из карт и координаты
+  const g = await owner('POST', '/api/geo/parse', { text: 'https://maps.google.com/maps?q=41.0005%2C71.6726&z=17' });
+  assert.equal(g.status, 200); assert.equal(g.body.lat, 41.0005); assert.equal(g.body.far, false);
+  const y = await courier('POST', '/api/geo/parse', { text: 'https://yandex.uz/maps/?whatshere%5Bpoint%5D=71.672611%2C41.000522&z=17' });
+  assert.equal(y.body.lng, 71.672611);
+  assert.equal((await owner('POST', '/api/geo/parse', { text: 'ул. Навои, 27' })).status, 400);
+  assert.equal((await cook('POST', '/api/geo/parse', { text: '41.0, 71.6' })).status, 403);
+});
+
 test('неверный пароль и ограничение попыток', async () => {
   const x = client();
   for (let i = 0; i < 8; i++) assert.equal((await x('POST', '/api/auth/login', { phone: '+998 99 000 00 00', password: 'nopenope' })).status, 401);
@@ -182,8 +215,11 @@ test('страница и статика отдаются с защитными 
   const r = await fetch(base + '/');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.match(r.headers.get('content-security-policy'), /img-src 'self' data: https:\/\/tile\.openstreetmap\.org/);
+  assert.match(r.headers.get('permissions-policy'), /geolocation=\(self\)/);
   const html = await r.text();
   assert.match(html, /app\.js\?v=[0-9a-f]{12}/);
+  assert.match(html, /vendor\/leaflet\/leaflet\.js\?v=[0-9a-f]{12}/);
   const css = await (await fetch(base + '/style.css')).text();
   assert.match(css, /onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}/);
   assert.equal((await fetch(base + '/api/health')).status, 200);
