@@ -7,22 +7,23 @@ const auth = require('./auth');
 const geo = require('./geo');
 const MENU = require('./menu.json');
 
-const PLANS = ['lite', 'bal', 'sport', 'max', 'ou', 'brk'];
+const PLANS = ['mini', 'lite', 'bal', 'bal2', 'sport', 'max', 'mass', 'ou', 'brk'];
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
 /** Направления подписки (программы по цели) и рацион по умолчанию, если в форме его не выбрали. */
 const SUB_GOALS = ['lose', 'keep', 'gain', 'sport'];
-const GOAL_PLAN = { lite: 'lose', bal: 'keep', sport: 'sport', max: 'gain', ou: 'keep', brk: 'keep' };
+const GOAL_PLAN = { mini: 'lose', lite: 'lose', bal: 'keep', bal2: 'keep', sport: 'sport', max: 'gain', mass: 'gain', ou: 'keep', brk: 'keep' };
 const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
 const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 const DEF_CFG = {
   brand: 'Ritmo',
-  prices: { lite: 75000, bal: 89000, sport: 109000, max: 125000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
+  prices: { mini: 65000, lite: 75000, bal: 89000, bal2: 99000, sport: 109000, max: 125000, mass: 145000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 7, 24: 12 },
   trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
-  // по техкартам: Баланс ~1520, Lite без полдника ×0,9, Спорт ×1,33, Спорт+ ×1,53; Обед + ужин и Завтрак (с перекусом) — порции Баланса
-  kcal: { lite: 1230, bal: 1520, sport: 2020, max: 2320, ou: 820, brk: 550 },
+  // по техкартам: Баланс ~1520; без полдника: Мини ×0,75, Lite ×0,9; Баланс+ ×1,18, Спорт ×1,33, Спорт+ ×1,53, Макс ×1,78;
+  // Обед + ужин и Завтрак (с перекусом) — порции Баланса
+  kcal: { mini: 1020, lite: 1230, bal: 1520, bal2: 1790, sport: 2020, max: 2320, mass: 2700, ou: 820, brk: 550 },
   menuStart: '2027-01-18',
   workdays: [1, 2, 3, 4, 5, 6],
   delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],

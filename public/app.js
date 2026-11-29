@@ -140,10 +140,13 @@ async function reload() {
 /* Рационы готовятся по одному меню. k — множитель порции к «Балансу»; skip — приёмы, которых нет; only — только эти приёмы;
    load — сколько полного рациона по загрузке кухни (для подсказки о найме). */
 const PL = {
+  mini: { n: 'Мини', k: 0.75, skip: ['Полдник'], full: 1, load: 1 },
   lite: { n: 'Lite', k: 0.9, skip: ['Полдник'], full: 1, load: 1 },
   bal: { n: 'Баланс', k: 1, full: 1, load: 1 },
+  bal2: { n: 'Баланс+', k: 1.18, full: 1, load: 1 },
   sport: { n: 'Спорт', k: 1.33, full: 1, load: 1 },
   max: { n: 'Спорт+', k: 1.53, full: 1, load: 1 },
+  mass: { n: 'Макс', k: 1.78, full: 1, load: 1 },
   ou: { n: 'Обед + ужин', k: 1, only: ['Обед', 'Ужин'], load: 0.6 },
   brk: { n: 'Завтрак', k: 1, only: ['Завтрак', 'Перекус'], load: 0.3 },
 };
@@ -154,13 +157,13 @@ const plCol = (p) => (PL[p].k === 1 ? PL[p].n : `${PL[p].n} ×${kx(PL[p].k)}`);
 /* Направления подписки — программы по цели. plans — подходящие рационы (первый — по умолчанию),
    calc — цель для расчёта калорий. Цена зависит только от рациона. */
 const DIR = {
-  lose: { n: 'Похудение', plans: ['lite', 'bal', 'ou'], calc: 'lose', d: 'Дефицит около 20% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
-  keep: { n: 'Поддержание', plans: ['bal', 'lite', 'ou', 'brk'], calc: 'keep', d: 'Калории по норме: правильное питание без подсчётов.' },
-  gain: { n: 'Набор массы', plans: ['max', 'sport'], calc: 'gain', d: 'Профицит около 12% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
-  sport: { n: 'Спорт', plans: ['sport', 'max', 'bal'], calc: 'keep', d: 'Регулярные тренировки: калории по норме с учётом нагрузки, 5 приёмов, больше белка.' },
+  lose: { n: 'Похудение', plans: ['mini', 'lite', 'bal', 'ou'], calc: 'lose', d: 'Дефицит около 20% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
+  keep: { n: 'Поддержание', plans: ['bal', 'lite', 'bal2', 'ou', 'brk'], calc: 'keep', d: 'Калории по норме: правильное питание без подсчётов.' },
+  gain: { n: 'Набор массы', plans: ['max', 'mass', 'sport'], calc: 'gain', d: 'Профицит около 12% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
+  sport: { n: 'Спорт', plans: ['sport', 'bal2', 'max'], calc: 'keep', d: 'Регулярные тренировки: калории по норме с учётом нагрузки, 5 приёмов, больше белка.' },
 };
 const DK = Object.keys(DIR);
-const GOAL_PLAN = { lite: 'lose', bal: 'keep', sport: 'sport', max: 'gain', ou: 'keep', brk: 'keep' };
+const GOAL_PLAN = { mini: 'lose', lite: 'lose', bal: 'keep', bal2: 'keep', sport: 'sport', max: 'gain', mass: 'gain', ou: 'keep', brk: 'keep' };
 const dirOf = (s) => (s && DIR[s.goal] ? s.goal : GOAL_PLAN[s && s.plan] || 'keep');
 const subName = (s) => (DIR[dirOf(s)].n === PL[s.plan].n ? PL[s.plan].n : `${DIR[dirOf(s)].n} · ${PL[s.plan].n}`);
 const backupOf = (meal) => (S.data.menu.backup || []).find((m) => m[0] === meal);
@@ -831,7 +834,7 @@ function orderHint() { const f = $('[data-form=order]'); if (!f) return; const p
 
 /* ================= Кухня ================= */
 function kNote(u) {
-  const L = u.filter((p) => p !== 'bal').map((p) => (p === 'lite' ? 'Lite ×0,9 (без полдника)' : PL[p].only ? `«${PL[p].n}» — только ${PL[p].only.join(' и ').toLowerCase()}` : `${PL[p].n} ×${kx(PL[p].k)}`));
+  const L = u.filter((p) => p !== 'bal').map((p) => (PL[p].only ? `«${PL[p].n}» — только ${PL[p].only.join(' и ').toLowerCase()}` : `${PL[p].n} ×${kx(PL[p].k)}${PL[p].skip ? ' (без ' + PL[p].skip.join(', ').toLowerCase() + 'а)' : ''}`));
   return 'Порции пересчитаны в «Баланс»' + (L.length ? ': ' + L.join(', ') + '.' : '.');
 }
 function vKitchen() {
@@ -993,7 +996,7 @@ function vSettings() {
     <p class="wide hint">Чем длиннее подписка, тем дешевле день — так клиенты берут месяц, а не неделю. Если месячная скидка не даёт больше продлений за 2–3 месяца, верните прежние 3/5/8%.</p>
     <header class="wide"><h2>Калорийность рационов, ккал в день</h2></header>
     ${PK.map((k) => `<label class="f">${esc(PL[k].n)}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
-    <p class="wide hint">По техкартам: Баланс ~1 520, Lite (без полдника, ×0,9) ~1 230, Спорт (×1,33) ~2 020, Спорт+ (×1,53) ~2 320, Обед + ужин ~820, Завтрак с перекусом ~550. Рацион в карточке клиента подбирается из четырёх рационов на весь день.</p>
+    <p class="wide hint">По техкартам: Мини (без полдника, ×0,75) ~1 020, Lite (без полдника, ×0,9) ~1 230, Баланс ~1 520, Баланс+ (×1,18) ~1 790, Спорт (×1,33) ~2 020, Спорт+ (×1,53) ~2 320, Макс (×1,78) ~2 700, Обед + ужин ~820, Завтрак с перекусом ~550. Рацион в карточке клиента подбирается из рационов на весь день.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>

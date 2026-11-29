@@ -202,7 +202,7 @@ test('калории: данные клиента, вес в заметках, �
 
 test('график доставки: каждый день питания ровно в одной доставке', async () => {
   const c = (await owner('GET', '/api/state')).body.cfg;
-  assert.deepEqual(c.kcal, { lite: 1230, bal: 1520, sport: 2020, max: 2320, ou: 820, brk: 550 });
+  assert.deepEqual(c.kcal, { mini: 1020, lite: 1230, bal: 1520, bal2: 1790, sport: 2020, max: 2320, mass: 2700, ou: 820, brk: 550 });
   const put = (delivery, extra = {}) => owner('PUT', '/api/settings', { ...c, delivery, ...extra });
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }])).status, 400); // понедельник без доставки
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 2, days: [3, 4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // среда дважды
@@ -219,19 +219,22 @@ test('рационы, скидки за срок и пробные дни', asyn
   assert.deepEqual(c.disc, { 6: 3, 12: 7, 24: 12 });
   assert.equal(c.trialPct, 22);
   assert.equal(c.prices.max, 125000); assert.equal(c.prices.ou, 49000); assert.equal(c.prices.brk, 32000);
-  for (const plan of ['max', 'ou', 'brk']) {
+  assert.equal(c.prices.mini, 65000); assert.equal(c.prices.bal2, 99000); assert.equal(c.prices.mass, 145000);
+  for (const plan of ['mini', 'bal2', 'max', 'mass', 'ou', 'brk']) {
     const r = await owner('POST', '/api/subs', { client_id: clientId, plan, days: 2, start: '2027-03-01', price: 100000, trial: true });
     assert.equal(r.status, 200, plan);
     await owner('POST', `/api/subs/${r.body.id}/delete`);
   }
-  assert.equal((await owner('POST', '/api/subs', { client_id: clientId, plan: 'mass', days: 6, start: '2027-03-01', price: 1 })).status, 400);
+  assert.equal((await owner('POST', '/api/subs', { client_id: clientId, plan: 'giga', days: 6, start: '2027-03-01', price: 1 })).status, 400);
   // направление подписки: своё, по рациону по умолчанию, неизвестное — ошибка
   const g1 = await owner('POST', '/api/subs', { client_id: clientId, plan: 'bal', goal: 'lose', days: 6, start: '2027-03-01', price: 1 });
   const g2 = await owner('POST', '/api/subs', { client_id: clientId, plan: 'max', days: 6, start: '2027-03-01', price: 1 });
+  const g3 = await owner('POST', '/api/subs', { client_id: clientId, plan: 'mini', days: 6, start: '2027-03-01', price: 1 });
   assert.equal((await owner('POST', '/api/subs', { client_id: clientId, plan: 'bal', goal: 'detox', days: 6, start: '2027-03-01', price: 1 })).status, 400);
   let gs = (await owner('GET', '/api/state')).body.subs;
   assert.equal(gs.find((x) => x.id === g1.body.id).goal, 'lose');
   assert.equal(gs.find((x) => x.id === g2.body.id).goal, 'gain');
+  assert.equal(gs.find((x) => x.id === g3.body.id).goal, 'lose');
   assert.equal((await owner('PUT', `/api/subs/${g1.body.id}`, { client_id: clientId, plan: 'sport', goal: 'sport', days: 6, start: '2027-03-01', price: 1 })).status, 200);
   assert.equal((await owner('PUT', `/api/subs/${g2.body.id}`, { client_id: clientId, plan: 'sport', days: 6, start: '2027-03-01', price: 1 })).status, 200);
   gs = (await owner('GET', '/api/state')).body.subs;
@@ -239,7 +242,7 @@ test('рационы, скидки за срок и пробные дни', asyn
   assert.equal(gs.find((x) => x.id === g2.body.id).goal, 'gain'); // без goal направление не теряется
   const ck = (await cook('GET', '/api/state')).body.subs.find((x) => x.id === g1.body.id);
   if (ck) assert.equal(ck.goal, undefined); // повару направление не нужно
-  for (const x of [g1, g2]) await owner('POST', `/api/subs/${x.body.id}/delete`);
+  for (const x of [g1, g2, g3]) await owner('POST', `/api/subs/${x.body.id}/delete`);
   // старые скидки 3/5/8%, которые никто не менял, переходят на новую лесенку; свои скидки остаются
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify({ disc: { 6: 3, 12: 5, 24: 8 } }));
   assert.deepEqual((await owner('GET', '/api/state')).body.cfg.disc, { 6: 3, 12: 7, 24: 12 });
