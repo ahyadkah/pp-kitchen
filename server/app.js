@@ -43,6 +43,20 @@ function loadAssets() {
   if (css) css.body = Buffer.from(css.body.toString('utf8').replace(/url\((\/fonts\/[^)]+)\)/g, (_, p) => `url(${p}?v=${assets.get(p) ? assets.get(p).hash : '0'})`), 'utf8');
 }
 const version = () => ({ version: PKG.version, build: BUILD });
+/** «Что нового»: версии из CHANGELOG.md — «## X.Y.Z — дата» и пункты «- …». */
+function readChangelog(file = path.join(__dirname, '..', 'CHANGELOG.md')) {
+  let md = '';
+  try { md = fs.readFileSync(file, 'utf8'); } catch { return []; }
+  const out = [];
+  for (const line of md.split('\n')) {
+    const h = line.match(/^## (\d+\.\d+\.\d+)\s+—\s+(.+)$/);
+    if (h) { out.push({ version: h[1], date: h[2].trim(), items: [] }); continue; }
+    const it = line.match(/^- (.+)$/);
+    if (it && out.length) out[out.length - 1].items.push(it[1].trim());
+  }
+  return out;
+}
+const CHANGELOG = readChangelog();
 
 // ---------- Маршруты ----------
 const routes = [];
@@ -56,6 +70,7 @@ const ALLOW_TEMP = { allowTemp: true };
 
 route('GET', '/api/health', () => ({ ok: true, ...version(), time: time.nowIso() }), PUBLIC_ROUTE);
 route('GET', '/api/version', () => version(), PUBLIC_ROUTE);
+route('GET', '/api/changelog', () => ({ ...version(), versions: CHANGELOG }));
 route('GET', '/api/setup/status', () => ({ needed: auth.setupNeeded() }), PUBLIC_ROUTE);
 route('POST', '/api/setup', async (c) => { const r = await auth.performSetup(c.body); c.setCookie(r.token); return { ok: true }; }, PUBLIC_ROUTE);
 route('POST', '/api/auth/login', async (c) => { const r = await auth.login(c.body); c.setCookie(r.token); return { ok: true, must_change_password: !!r.staff.must_change_password }; }, PUBLIC_ROUTE);
@@ -267,4 +282,4 @@ function createServer() {
   });
 }
 
-module.exports = { init, createServer, startScheduler, stopScheduler, handle, version };
+module.exports = { init, createServer, startScheduler, stopScheduler, handle, version, readChangelog };

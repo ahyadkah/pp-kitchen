@@ -3,7 +3,7 @@ FROM node:22-slim
 ENV NODE_ENV=production \
     PORT=3000
 WORKDIR /app
-COPY package.json ./
+COPY package.json CHANGELOG.md ./
 COPY server ./server
 COPY public ./public
 EXPOSE 3000

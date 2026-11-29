@@ -126,6 +126,11 @@ async function reload() {
   const d = await api('GET', '/api/state');
   index(d);
   if (d.build && S.build && d.build !== S.build) S.newVersion = true;
+  // после обновления — один раз сказать, до какой версии обновились (первый вход ничего не показывает)
+  if (d.version && !S.verChecked) {
+    S.verChecked = true;
+    try { const was = localStorage.getItem('pp-ver'); if (was !== d.version) { localStorage.setItem('pp-ver', d.version); if (was) S.updated = true; } } catch (_) { /* приватный режим */ }
+  }
   render();
 }
 
@@ -325,9 +330,11 @@ function render(force) {
   $('.datebar .d input').value = S.date;
   $('.fab').hidden = !isOwner();
   const up = $('.update');
-  up.hidden = !(S.newVersion || S.offline);
+  up.hidden = !(S.newVersion || S.offline || S.updated);
   up.className = 'update' + (S.offline ? ' offline' : '');
-  up.innerHTML = S.offline ? 'Нет связи с сервером — показаны последние загруженные данные.' : `Вышла новая версия программы.<span class="sp"></span><button class="btn sm pri" data-act="reloadpage">Обновить</button>`;
+  up.innerHTML = S.offline ? 'Нет связи с сервером — показаны последние загруженные данные.'
+    : S.newVersion ? `Вышла новая версия программы${S.nextVersion && S.nextVersion !== S.data.version ? ' — ' + esc(S.nextVersion) : ''}.<span class="sp"></span><button class="btn sm pri" data-act="reloadpage">Обновить</button>`
+    : `Программа обновлена до версии ${esc(S.data.version)}.<span class="sp"></span><button class="btn sm" data-act="changelog">Что нового</button><button class="btn sm pri" data-act="updok">Понятно</button>`;
   // не перерисовываем экран, пока человек печатает
   const a = document.activeElement, view = $('.content');
   const typing = a && view.contains(a) && (!a.dataset.act || S.tif) && ((a.tagName === 'INPUT' && !['checkbox', 'button', 'submit', 'search'].includes(a.type)) || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
@@ -1005,7 +1012,17 @@ function vSettings() {
     <div class="row mt"><a class="btn" href="/api/export.json" download>${ic('download', 's')}Все данные в JSON</a></div>
     <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Для копии вне сервера включите Backups у тома в Railway.</p></section>
   <section class="card"><header><h2>Пример данных</h2></header><p class="mute">Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает.</p><div class="row"><button class="btn" data-act="demoload">Загрузить пример</button><button class="btn danger" data-act="democlear">Удалить пример</button></div></section>
-  <p class="ver">Ritmo ${esc(S.data.version)} · ${esc(S.data.build)}</p>`;
+  ${verLine()}`;
+}
+/** Строка версии: номер, ссылка «Что нового», сборка для разработчика. */
+function verLine(extra = '') { return `<p class="ver${extra}">Ritmo, версия ${esc(S.data.version)} · <button class="linkbtn" data-act="changelog">Что нового</button><br><span class="small">сборка ${esc(S.data.build)}</span></p>`; }
+let chlogCache = null;
+/** «Что нового»: все версии из CHANGELOG.md, сверху — текущая. */
+async function changelogSheet() {
+  const head = `<div class="sh"><div><h2 id="sh-title">Что нового</h2><div class="sub">Сейчас — версия ${esc(S.data.version)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>`;
+  if (!chlogCache) { sheet(head + '<p class="mute">Загружаю…</p>'); try { chlogCache = await api('GET', '/api/changelog'); } catch (e) { sheet(head + '<p class="err">Не удалось загрузить список изменений.</p>'); return; } }
+  const vs = chlogCache.versions || [];
+  sheet(head + (vs.length ? `<div class="stack">${vs.map((v) => `<section class="card chlog"><header><h2>${esc(v.version)}${v.version === S.data.version ? ' <span class="pill ok">сейчас</span>' : ''}</h2><span class="mute small">${esc(v.date)}</span></header><ul>${v.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="mute">Список изменений пуст.</p>'));
 }
 function staffForm(id) {
   const s = id ? staffCache.find((x) => x.id === id) : { role: 'cook', is_active: true };
@@ -1331,7 +1348,7 @@ function moreSheet() {
   const nav = navFor(), bk = BOTTOM[S.me.role] || [];
   sheet(`<div class="sh"><div><h2 id="sh-title">${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <div class="stack">${nav.filter(([k]) => !bk.includes(k)).map(([k, n]) => `<a class="btn block" href="#${k}">${ic(k, 's')}${n}</a>`).join('')}
-  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div><p class="ver mt">Ritmo ${esc(S.data.version)} · ${esc(S.data.build)}</p>`);
+  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div>${verLine(' mt')}`);
 }
 function quickSheet() {
   sheet(`<div class="sh"><h2 id="sh-title">Добавить</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -1393,6 +1410,8 @@ document.addEventListener('click', async (e) => {
     case 'remind': { const s = S.subs.get(id); if (!s) break; await share(msgText(k, id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: k === 'trial' ? 'trial' : 'renew', ref_id: id }); break; }
     case 'askweek': await share(weekText(id)); await act('POST', '/api/reminders', { client_id: id, kind: 'week' }); if (sheetCtx.client === id) openClient(id, true); break;
     case 'checkin': checkinForm(id, sheetCtx.client === id); break;
+    case 'changelog': S.updated = false; render(); changelogSheet(); break;
+    case 'updok': S.updated = false; render(); break;
     case 'skiprenew': { const s = S.subs.get(id); if (s && await ask('Клиент не продлевает?', `${(S.clients.get(s.client_id) || {}).name || 'Клиент'} пропадёт из напоминаний о продлении, пока не оформите новую подписку.`, { okText: 'Не продлевает' }) && await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'skip', ref_id: id }, 'Убрали из напоминаний')) openClient(s.client_id, true); break; }
     case 'unskip': if (await act('POST', '/api/reminders/clear', { client_id: id, kind: 'skip' }, 'Снова в напоминаниях')) openClient(id, true); break;
     case 'cfgo': S.ui.cf = k; S.ui.q = ''; location.hash = '#clients'; break;
@@ -1576,7 +1595,7 @@ async function check() {
   try {
     const r = await api('GET', '/api/rev');
     if (S.offline) { S.offline = false; render(); }
-    if (r.build && S.build && r.build !== S.build && !S.newVersion) { S.newVersion = true; render(); }
+    if (r.build && S.build && r.build !== S.build && !S.newVersion) { S.newVersion = true; S.nextVersion = r.version; render(); }
     if (r.rev !== S.rev) await reload();
   } catch (e) {
     if (e.status === 401) { clearInterval(poll); boot(); return; }

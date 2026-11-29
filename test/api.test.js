@@ -343,3 +343,22 @@ test('страница и статика отдаются с защитными 
   assert.match(css, /onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}/);
   assert.equal((await fetch(base + '/api/health')).status, 200);
 });
+
+test('CHANGELOG.md совпадает с версией', async () => {
+  // при каждом обновлении программы: версия в package.json и запись в CHANGELOG.md (см. CLAUDE.md)
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const vs = app.readChangelog();
+  assert.ok(vs.length > 0, 'в CHANGELOG.md нет версий');
+  assert.equal(vs[0].version, pkg.version, 'верхняя запись CHANGELOG.md должна быть про версию из package.json');
+  const num = (v) => v.split('.').map(Number);
+  for (let i = 0; i < vs.length; i++) {
+    assert.ok(vs[i].items.length > 0 && vs[i].date, `у версии ${vs[i].version} нет даты или пунктов`);
+    if (i) { const [a, b] = [num(vs[i - 1].version), num(vs[i].version)]; assert.ok(a[0] > b[0] || (a[0] === b[0] && (a[1] > b[1] || (a[1] === b[1] && a[2] > b[2]))), `версии идут не по убыванию: ${vs[i - 1].version} → ${vs[i].version}`); }
+  }
+  const r = await owner('GET', '/api/changelog');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.version, pkg.version);
+  assert.equal(r.body.versions[0].version, pkg.version);
+  assert.equal((await client()('GET', '/api/changelog')).status, 401);
+  assert.equal((await owner('GET', '/api/health')).body.version, pkg.version);
+});
