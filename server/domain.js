@@ -118,6 +118,7 @@ function state(me) {
   if (isO || me.role === 'cook') out.marks = db.all('SELECT date, type, key FROM kitchen_marks WHERE date BETWEEN ? AND ?', from, to);
   if (isO) {
     out.notes = db.all('SELECT id, client_id, date, text FROM client_notes ORDER BY created_at');
+    out.reminders = db.all('SELECT client_id, kind, ref_id, date FROM reminders WHERE date >= ? ORDER BY date', time.addDays(T, -120));
     out.payments = db.all('SELECT id, date, amount, method, kind, ref_id, who, cancelled_at, cancel_reason, demo FROM payments WHERE date >= ?', time.addDays(T, -800));
     out.expenses = db.all('SELECT id, date, cat, amount, note, cancelled_at, cancel_reason, demo FROM expenses WHERE date >= ?', time.addDays(T, -800));
   }
@@ -173,6 +174,53 @@ function addNote(me, id, body) {
     db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
     bump(); return { ok: true };
   });
+}
+
+/** Еженедельный опрос: вес и (или) самочувствие одной записью в заметках клиента. */
+function checkin(me, id, body) {
+  owner(me);
+  const c = client(id);
+  const raw = body.weight_kg;
+  let w = null;
+  if (raw !== undefined && raw !== null && raw !== '') {
+    w = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\s*\d{2,3}([.,]\d+)?\s*$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
+    if (!Number.isFinite(w) || w < 30 || w > 300) throw err.validation('Вес: от 30 до 300 кг', { weight_kg: 'range' });
+    w = Math.round(w * 10) / 10;
+  }
+  const text = str(body, 'text', 'Самочувствие', 500);
+  if (w === null && !text) throw err.validation('Запишите вес или самочувствие', { text: 'required' });
+  const parts = [];
+  if (w !== null) {
+    if (c.weight_kg == null) parts.push(`Вес: ${kg(w)} кг`);
+    else { const d = w - c.weight_kg; parts.push(Math.abs(d) < 0.05 ? `Вес: ${kg(w)} кг, без изменений` : `Вес: ${kg(c.weight_kg)} → ${kg(w)} кг (${d > 0 ? '+' : '−'}${kg(Math.abs(d))})`); }
+  }
+  if (text) parts.push(text);
+  return db.tx(() => {
+    if (w !== null) db.run('UPDATE clients SET weight_kg = ?, updated_at = ? WHERE id = ?', w, now(), id);
+    db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), parts.join(' · '), me.id, now());
+    bump(); auth.audit(me.id, 'client_checkin', 'client', id, 'ok');
+    return { ok: true };
+  });
+}
+/** Отметка «написали клиенту»: опрос, продление, после пробных дней; skip — «не продлевает», больше не напоминать. */
+function remind(me, body) {
+  owner(me);
+  const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
+  const kind = V.oneOf(body, 'kind', ['week', 'renew', 'trial', 'skip'], { label: 'Напоминание' });
+  let ref = null;
+  if (kind !== 'week') { const s = sub(V.id(body, 'ref_id', { label: 'Подписка' })); if (s.client_id !== c.id) throw err.validation('Подписка другого клиента'); ref = s.id; }
+  const T = time.today();
+  return db.tx(() => {
+    const dup = db.get('SELECT id FROM reminders WHERE client_id = ? AND kind = ? AND date = ? AND (ref_id IS ? OR ref_id = ?)', c.id, kind, T, ref, ref);
+    if (!dup) db.run('INSERT INTO reminders(id, client_id, kind, ref_id, date, staff_id, demo, created_at) VALUES (?,?,?,?,?,?,?,?)', uuid(), c.id, kind, ref, T, me.id, c.demo ? 1 : 0, now());
+    bump(); return { ok: true };
+  });
+}
+function unremind(me, body) {
+  owner(me);
+  const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
+  const kind = V.oneOf(body, 'kind', ['skip'], { label: 'Напоминание' });
+  return db.tx(() => { db.run('DELETE FROM reminders WHERE client_id = ? AND kind = ?', c.id, kind); bump(); return { ok: true }; });
 }
 
 const ACTS = ['min', 'low', 'mid', 'high', 'max'];
@@ -633,6 +681,7 @@ function clearDemo(me) {
     db.run('DELETE FROM subs WHERE demo = 1');
     db.run('DELETE FROM orders WHERE demo = 1');
     db.run('DELETE FROM client_notes WHERE client_id IN (SELECT id FROM clients WHERE demo = 1)');
+    db.run('DELETE FROM reminders WHERE client_id IN (SELECT id FROM clients WHERE demo = 1)');
     db.run('DELETE FROM clients WHERE demo = 1');
     db.run('DELETE FROM payments WHERE demo = 1');
     db.run('DELETE FROM expenses WHERE demo = 1');
@@ -662,13 +711,13 @@ function moneyCsv(me, q) {
 }
 function exportJson(me) {
   owner(me);
-  const tables = ['clients', 'client_notes', 'subs', 'sub_pauses', 'orders', 'payments', 'expenses', 'deliveries', 'kitchen_marks', 'pool_days', 'settings'];
+  const tables = ['clients', 'client_notes', 'reminders', 'subs', 'sub_pauses', 'orders', 'payments', 'expenses', 'deliveries', 'kitchen_marks', 'pool_days', 'settings'];
   return { exported_at: now(), app: 'pp-kitchen', data: Object.fromEntries(tables.map((t) => [t, db.all(`SELECT * FROM ${t}`)])) };
 }
 
 module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
-  saveSwaps, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   METHODS, ECAT,
 };

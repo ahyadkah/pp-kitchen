@@ -117,6 +117,7 @@ function index(d) {
   S.pays = (d.payments || []).filter((p) => !p.cancelled_at);
   S.exps = (d.expenses || []).filter((e) => !e.cancelled_at);
   S.notes = d.notes || [];
+  S.rems = d.reminders || [];
   idxCache.clear(); daysCache.clear();
   if (!S.date) S.date = d.today;
   if (!S.ui.month) S.ui.month = d.today.slice(0, 7);
@@ -295,7 +296,10 @@ function render(force) {
   const nav = navFor();
   if (!nav.some(([k]) => k === S.view)) S.view = nav[0][0];
   const title = (nav.find(([k]) => k === S.view) || [])[1] || '';
-  $('.nav').innerHTML = nav.map(([k, n]) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${n}</span>${k === 'today' && alertCount() ? `<span class="badge">${alertCount()}</span>` : ''}</a>`).join('');
+  const ac = alertCount();
+  $('.nav').innerHTML = nav.map(([k, n]) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${n}</span>${k === 'today' && ac ? `<span class="badge">${ac}</span>` : ''}</a>`).join('');
+  // цифра на иконке приложения на телефоне (если установлено на экран «Домой» и браузер умеет)
+  try { if (navigator.setAppBadge) { if (ac) navigator.setAppBadge(ac).catch(() => {}); else navigator.clearAppBadge().catch(() => {}); } } catch (_) { /* не поддерживается */ }
   const bk = BOTTOM[S.me.role] || BOTTOM.cook;
   $('.bottom').innerHTML = bk.map((k) => `<a href="#${k}"${k === S.view ? ' aria-current="page"' : ''}>${ic(k)}<span>${(nav.find((x) => x[0] === k) || [])[1]}</span></a>`).join('')
     + `<a href="#more" data-act="more"${bk.includes(S.view) ? '' : ' aria-current="page"'}>${ic('more')}<span>Ещё</span></a>`;
@@ -358,7 +362,7 @@ function brandWm() { const b = String(C().brand || 'Ritmo').trim(); return `${es
 function alertCount() {
   if (!isOwner()) return 0;
   const T = S.date; let n = 0;
-  for (const s of live()) { const st = subState(s, T); if (!s.trial && st.k === 'on' && st.left <= 2 && !clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''))) n++; }
+  n += renewList(T).filter((x) => !x.wait).length + weeklyList(T).filter((x) => !x.wait).length;
   for (const [k, v] of S.dlv) if (v.kind === 'ev' && v.cash > 0 && !v.cash_accepted && k.startsWith(T)) n++;
   return n;
 }
@@ -367,6 +371,73 @@ function toast(t) { const el = $('#toast'); if (!el) return; el.textContent = t;
 /** Две колонки карточек: на компьютере рядом, на телефоне друг под другом. */
 const cols = (L, R) => (!L.length && !R.length ? '' : !L.length || !R.length ? `<div class="stack">${[...L, ...R].join('')}</div>` : `<div class="cols"><div class="stack">${L.join('')}</div><div class="stack">${R.join('')}</div></div>`);
 const card = (title, body, extra = '') => `<section class="card"><header><h2>${esc(title)}</h2>${extra}</header>${body}</section>`;
+
+/* ================= напоминания: еженедельный опрос и продления ================= */
+const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const agoTxt = (n) => (n === 0 ? 'сегодня' : n === 1 ? 'вчера' : `${n} ${plural(n, 'день', 'дня', 'дней')} назад`);
+function lastNote(cid) { let d = null; for (const n of S.notes) if (n.client_id === cid && (!d || n.date > d)) d = n.date; return d; }
+function lastRem(cid, kinds, ref) { let d = null; for (const r of S.rems) if (r.client_id === cid && kinds.includes(r.kind) && (ref === undefined || r.ref_id === ref) && (!d || r.date > d)) d = r.date; return d; }
+/** Кому пора спросить вес и самочувствие: подписка идёт, а последней записи в «Контактах и самочувствии» 7 дней и больше
+    (или записей нет, а питается неделю). Кого спросили за последние 2 дня — внизу списка, ждём ответ. */
+function weeklyList(T) {
+  const out = [];
+  for (const c of S.clients.values()) {
+    const ss = clientSubs(c.id).filter((s) => !s.trial);
+    const cur = ss.find((s) => subState(s, T).k === 'on'); if (!cur) continue;
+    const first = ss.map((s) => eatDays(s)[0]).filter(Boolean).sort()[0];
+    const last = lastNote(c.id), since = last || first; if (!since) continue;
+    const ago = dayDiff(since, T); if (ago < 7) continue;
+    const asked = lastRem(c.id, ['week']), fresh = asked && asked > (last || '') ? asked : null;
+    out.push({ c, s: cur, last, ago, asked: fresh, wait: !!fresh && dayDiff(fresh, T) < 2 });
+  }
+  return out.sort((a, b) => a.wait - b.wait || b.ago - a.ago);
+}
+/** Кому напомнить о продлении: последняя подписка заканчивается в ближайшие 3 дня или закончилась за 14 дней, а новой нет.
+    «Не продлевает» убирает клиента из списка до новой подписки. Кому напомнили за последние 2 дня — внизу списка. */
+function renewList(T) {
+  const out = [];
+  for (const c of S.clients.values()) {
+    const s = clientSubs(c.id)[0]; if (!s) continue;
+    const st = subState(s, T);
+    let kind = null;
+    if (st.k === 'on' && st.left <= (s.trial ? 1 : 3)) kind = s.trial ? 'trial' : 'soon';
+    else if (st.k === 'end' && st.last && st.last >= addD(T, -14)) kind = s.trial ? 'trial' : 'ended';
+    if (!kind || lastRem(c.id, ['skip'], s.id)) continue;
+    const r = lastRem(c.id, ['renew', 'trial'], s.id);
+    const text = kind === 'soon' ? `${PL[s.plan].n} · ${st.left === 1 ? 'последний день' : 'осталось ' + st.left + ' ' + plural(st.left, 'день', 'дня', 'дней') + ', до'} ${fds(st.last)}`
+      : kind === 'ended' ? `${PL[s.plan].n} · ${s.stop_at ? 'остановлена' : 'закончилась'} ${fds(st.last)}`
+      : st.k === 'on' ? `пробные дни до ${fds(st.last)}` : `пробовал ${fds(st.last)}`;
+    out.push({ c, s, st, kind, text, rem: r, wait: !!r && dayDiff(r, T) < 2 });
+  }
+  const ord = { soon: 0, trial: 1, ended: 2 };
+  return out.sort((a, b) => a.wait - b.wait || ord[a.kind] - ord[b.kind] || (a.kind === 'ended' ? b.st.last.localeCompare(a.st.last) : a.st.last.localeCompare(b.st.last)));
+}
+const remPill = (d, T, verb = 'написали') => (d ? `<span class="pill info">${verb} ${d === T ? 'сегодня' : fds(d)}</span>` : '');
+function renewRow(x, T) {
+  const mk = x.kind === 'trial' ? 'trial' : x.kind === 'ended' ? 'back' : 'renew';
+  return `<li><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${esc(x.text)}</span> ${remPill(x.rem, T)}</span><span class="row nw"><button class="btn sm" data-act="remind" data-k="${mk}" data-id="${x.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="renew" data-id="${x.s.id}">${x.kind === 'trial' ? 'Подписка' : 'Продлить'}</button></span></li>`;
+}
+function weekRow(x, T) {
+  return `<li><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${x.last ? 'последняя запись ' + esc(agoTxt(x.ago)) : 'ещё не спрашивали'}</span> ${remPill(x.asked, T, 'спросили')}</span><span class="row nw"><button class="btn sm" data-act="askweek" data-id="${x.c.id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${x.c.id}">Записать</button></span></li>`;
+}
+function remTile(title, list, row, f, empty, T) {
+  const top = list.slice(0, 5), n = list.filter((x) => !x.wait).length;
+  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">${esc(title)}${list.length ? ` · ${list.length}` : ''}</span>${list.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${list.length} →</button>` : ''}</div>
+    ${top.length ? `<ul class="list">${top.map((x) => row(x, T)).join('')}</ul>${n < list.length ? `<p class="small mute">Кому уже написали за последние 2 дня — внизу списка, ждём ответ.</p>` : ''}` : `<p class="mute">${esc(empty)}</p>`}</div>`;
+}
+/** Еженедельный опрос: вес и самочувствие одной записью. */
+function checkinForm(cid, back) {
+  const c = S.clients.get(cid) || {}, last = lastNote(cid);
+  sheet(`<div class="sh"><div><h2 id="sh-title">Еженедельный опрос</h2><div class="sub">${esc(c.name)}${last ? ' · прошлая запись ' + esc(fds(last)) : ''}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="checkin" data-id="${cid}"${back ? ' data-back="1"' : ''}>
+    <label class="f">Вес сегодня, кг<input name="weight_kg" inputmode="decimal" autocomplete="off" placeholder="${c.weight_kg ? esc(kgf(c.weight_kg)) : 'например, 68,5'}"><span class="hint">${c.weight_kg ? 'Было ' + esc(kgf(c.weight_kg)) + ' кг — изменение запишется в заметки' : 'Можно оставить пустым'}</span></label>
+    <label class="f wide">Самочувствие и пожелания<textarea name="text" placeholder="Например: бодрее, наедается; просит меньше гречки"></textarea><span class="hint">Если какое-то блюдо не нравится — отметьте его в «Замене блюд»</span></label>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Записать</button></div></form>`);
+}
+function weekText(cid) {
+  const c = S.clients.get(cid) || {}, name = (c.name || '').split(' ')[0];
+  return `Здравствуйте, ${name}! Это ${C().brand}. Как самочувствие на этой неделе? Напишите, пожалуйста, ваш вес сегодня утром — отметим, как идёт. И если какое-то блюдо не понравилось, скажите: заменим его на другое.`;
+}
 
 /* ================= Сегодня ================= */
 function vToday() {
@@ -410,18 +481,8 @@ function vToday() {
   }
   if (own) {
     tiles.push(`<div class="tile"><div class="lbl">Вечером доставка</div><div class="big">${dl.items.length}<small> ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}</small></div><a class="more" href="#delivery">Открыть маршрут →</a></div>`);
-    const ending = [], trials = [];
-    for (const s of live()) {
-      const st = subState(s, T), cl = S.clients.get(s.client_id); if (!cl) continue;
-      if (clientSubs(s.client_id).some((o) => o.id !== s.id && o.start > (st.last || ''))) continue;
-      if (s.trial) { if (st.last && st.last <= T && st.last >= addD(T, -2)) trials.push({ s, cl, st }); } else if (st.k === 'on' && st.left <= 3) ending.push({ s, cl, st });
-    }
-    const e0 = ending[0];
-    tiles.push(`<div class="tile m2"><div class="lbl">Продлить подписку${ending.length > 1 ? ` · ${ending.length}` : ''}</div>${e0 ? `
-      <div class="row"><span class="ava">${esc(initials(e0.cl.name))}</span><span class="sp"><span class="t">${esc(e0.cl.name)}</span><br><span class="small mute">${PL[e0.s.plan].n} · последний день ${esc(fds(e0.st.last))}</span></span></div>
-      <div class="row bottom-line"><button class="btn sm" data-act="msg" data-k="renew" data-id="${e0.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="renew" data-id="${e0.s.id}">Продлить</button></div>
-      ${ending.length > 1 ? `<div class="small mute">Ещё: ${esc(ending.slice(1).map((x) => x.cl.name).join(', '))}</div>` : ''}` : '<p class="mute">Ни у кого подписка не заканчивается в ближайшие 3 дня.</p>'}</div>`);
-    if (trials.length) tiles.push(`<div class="tile s2"><div class="lbl">Пробные дни прошли — предложите подписку</div><ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul></div>`);
+    tiles.push(remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T));
+    tiles.push(remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T));
     const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
     if (cash.length) tiles.push(`<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>`);
     const ds = debts();
@@ -449,12 +510,13 @@ function hireTile() {
 /* ================= Клиенты ================= */
 function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
+  const rn = new Map(renewList(T).map((x) => [x.c.id, x])), wk = new Map(weeklyList(T).map((x) => [x.c.id, x]));
   const rows = [...S.clients.values()].map((c) => { const ss = clientSubs(c.id); const cur = ss.find((s) => ['on', 'soon'].includes(subState(s, T).k)) || ss[0]; return { c, cur, st: cur ? subState(cur, T) : null }; })
     .filter((r) => !q || [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' ').toLowerCase().includes(q))
-    .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'ending' && r.st && r.st.k === 'on' && r.st.left <= 3) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0) || (f === 'nogeo' && !hasGeo(r.c)))
+    .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'renew' && rn.has(r.c.id)) || (f === 'week' && wk.has(r.c.id)) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0) || (f === 'nogeo' && !hasGeo(r.c)))
     .sort((a, b) => a.c.name.localeCompare(b.c.name, 'ru'));
   const active = live().filter((s) => ['on', 'soon'].includes(subState(s, T).k)).length;
-  const fl = [['all', 'Все'], ['active', 'С подпиской'], ['ending', 'Заканчиваются'], ['none', 'Без подписки'], ['unpaid', 'Не оплачено'], ['nogeo', 'Без точки']];
+  const fl = [['all', 'Все'], ['active', 'С подпиской'], ['renew', `Продлить${rn.size ? ' ' + rn.size : ''}`], ['week', `Опрос${wk.size ? ' ' + wk.size : ''}`], ['none', 'Без подписки'], ['unpaid', 'Не оплачено'], ['nogeo', 'Без точки']];
   let h = `<div class="head"><div><h1>Клиенты</h1><div class="sub">${S.clients.size} в базе · ${active} ${plural(active, 'активная подписка', 'активные подписки', 'активных подписок')}</div></div><button class="btn pri" data-act="client">${ic('plus', 's')}Клиент</button></div>
   <div class="tools"><input id="csearch" type="search" placeholder="Имя, телефон или адрес" value="${esc(S.ui.q)}" autocomplete="off"><div class="seg">${fl.map(([k, n]) => `<button class="btn sm${k === f ? ' on' : ''}" data-act="cf" data-k="${k}">${n}</button>`).join('')}</div></div>`;
   if (!rows.length) return h + `<div class="empty">${S.clients.size ? 'Никто не подходит под фильтр.' : 'Клиентов пока нет. Добавьте первого — например, коллегу из Ocean.'}${!S.clients.size ? `<div class="row"><button class="btn pri" data-act="client">${ic('plus', 's')}Добавить клиента</button><button class="btn" data-act="demoload">Загрузить пример</button></div>` : ''}</div>`;
@@ -462,7 +524,7 @@ function vClients() {
     const s = r.cur;
     const stp = r.st ? `<span class="pill ${r.st.k === 'on' ? (r.st.left <= 3 ? 'warn' : 'ok') : r.st.k === 'soon' ? 'info' : ''}">${esc(r.st.t)}</span>` : '<span class="pill">нет подписки</span>';
     const pay = s ? (s.paid ? '' : s.collect ? '<span class="pill warn">курьеру наличными</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : '') : '';
-    return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${PL[s.plan].n}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
+    return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${PL[s.plan].n}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${rn.has(r.c.id) ? `<span class="pill warn">продлить${rn.get(r.c.id).rem ? ' · написали ' + esc(fds(rn.get(r.c.id).rem)) : ''}</span>` : ''}${wk.has(r.c.id) ? `<span class="pill info">опрос${wk.get(r.c.id).last ? ': ' + esc(agoTxt(wk.get(r.c.id).ago)) : ''}</span>` : ''}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
   }).join('')}</div>`;
 }
 /* ================= калории и подбор рациона ================= */
@@ -549,13 +611,27 @@ function openClient(id, quiet) {
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${PL[s.plan].n}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
-    <div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
+    ${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
-  <section class="card"><header><h2>Контакты и самочувствие</h2></header><p class="small mute">Раз в неделю спрашивайте вес и самочувствие, за 3 дня до конца — про продление.</p>
-  <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Например: −1,5 кг, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
+  <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
+  <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Заметка: например, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
   ${notes.length ? `<ul class="list">${notes.map((n) => `<li><span class="sp">${esc(n.text)}</span><span class="small mute nw">${esc(fds(n.date))}</span></li>`).join('')}</ul>` : ''}</section>
   <div class="row"><span class="sp"></span><button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
+}
+/** В карточке клиента у последней подписки: напоминали ли о продлении, отмечено ли «не продлевает». */
+function renewNote(s, T) {
+  if (clientSubs(s.client_id)[0] !== s) return '';
+  if (lastRem(s.client_id, ['skip'], s.id)) return `<div class="small"><span class="pill">не продлевает</span> <button class="linkbtn" data-act="unskip" data-id="${s.client_id}">Вернуть в напоминания</button></div>`;
+  const x = renewList(T).find((r) => r.s.id === s.id);
+  if (!x) return '';
+  return `<div class="small"><span class="pill warn">пора продлить</span> ${x.rem ? 'Написали ' + esc(fds(x.rem)) + '. ' : ''}<button class="linkbtn" data-act="skiprenew" data-id="${s.id}">Не продлевает</button></div>`;
+}
+/** Под заголовком «Контакты и самочувствие»: когда была последняя запись и пора ли опрос. */
+function weekStatus(cid) {
+  const T = S.date, x = weeklyList(T).find((w) => w.c.id === cid), last = lastNote(cid);
+  if (x) return `<p class="small"><span class="pill warn">пора опрос</span> ${x.last ? 'Последняя запись ' + esc(agoTxt(x.ago)) : 'Записей ещё не было'}${x.asked ? ' · спросили ' + esc(fds(x.asked)) + ', ждём ответ' : ''}.</p>`;
+  return `<p class="small mute">Раз в неделю спрашивайте вес и самочувствие — программа напомнит.${last ? ' Последняя запись ' + esc(agoTxt(dayDiff(last, T))) + '.' : ''}</p>`;
 }
 function swapSection(c) {
   const sw = c.swaps || [];
@@ -1049,6 +1125,7 @@ function routeText(P) {
 function msgText(kind, sid) {
   const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, c = C(), st = subState(s, S.date), name = (cl.name || '').split(' ')[0];
   const per = (d) => nf(Math.round(subPrice(s.plan, d) / d / 100) * 100);
+  if (kind === 'back') return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» закончилась ${fds(st.last)}. Продолжим? Можем снова привозить с ${fds(nextStart(S.data.today).D)}: 12 дней — ${nf(subPrice(s.plan, 12))} сум, 24 дня — ${nf(subPrice(s.plan, 24))} сум (${per(24)} сум за день).`;
   if (kind === 'trial') return `Здравствуйте, ${name}! Это ${c.brand}. Как вам пробные дни? Если понравилось, предлагаю подписку: чем дольше, тем выгоднее — 6 дней со скидкой ${kx(c.disc['6'])}%, 12 дней — ${kx(c.disc['12'])}%, 24 дня — ${kx(c.disc['24'])}%. «${PL[s.plan].n}» на 24 дня — ${nf(subPrice(s.plan, 24))} сум, это ${per(24)} сум за день. Начнём с ${fds(nextStart(S.data.today).D)}?`;
   return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${kx(c.disc['12'])}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${kx(c.disc['24'])}%, ${per(24)} сум за день).`;
 }
@@ -1260,6 +1337,12 @@ document.addEventListener('click', async (e) => {
     case 'cancelpay': { const r = await ask('Отменить поступление?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/payments/${id}/cancel`, { reason: r }, 'Поступление отменено'); break; }
     case 'cancelexp': { const r = await ask('Отменить расход?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/expenses/${id}/cancel`, { reason: r }, 'Расход отменён'); break; }
     case 'msg': share(msgText(k, id)); break;
+    case 'remind': { const s = S.subs.get(id); if (!s) break; await share(msgText(k, id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: k === 'trial' ? 'trial' : 'renew', ref_id: id }); break; }
+    case 'askweek': await share(weekText(id)); await act('POST', '/api/reminders', { client_id: id, kind: 'week' }); if (sheetCtx.client === id) openClient(id, true); break;
+    case 'checkin': checkinForm(id, sheetCtx.client === id); break;
+    case 'skiprenew': { const s = S.subs.get(id); if (s && await ask('Клиент не продлевает?', `${(S.clients.get(s.client_id) || {}).name || 'Клиент'} пропадёт из напоминаний о продлении, пока не оформите новую подписку.`, { okText: 'Не продлевает' }) && await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'skip', ref_id: id }, 'Убрали из напоминаний')) openClient(s.client_id, true); break; }
+    case 'unskip': if (await act('POST', '/api/reminders/clear', { client_id: id, kind: 'skip' }, 'Снова в напоминаниях')) openClient(id, true); break;
+    case 'cfgo': S.ui.cf = k; S.ui.q = ''; location.hash = '#clients'; break;
     case 'print': window.print(); break;
     case 'copykitchen': share(kitchenText(S.date)); break;
     case 'copyroute': share(routeText(S.date)); break;
@@ -1353,6 +1436,10 @@ document.addEventListener('submit', async (e) => {
       if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
       const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
       if (r) openClient(cid);
+    }
+    if (kind === 'checkin') {
+      const r = await act('POST', `/api/clients/${id}/checkin`, { weight_kg: String(fdat.weight_kg || '').trim(), text: fdat.text || '' }, 'Опрос записан');
+      if (r) { if (f.dataset.back) openClient(id); else closeSheet(); }
     }
     if (kind === 'swaps') {
       const r = await act('PUT', `/api/clients/${id}/swaps`, { swaps: new FormData(f).getAll('sw') }, 'Замены сохранены');

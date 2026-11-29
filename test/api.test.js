@@ -238,6 +238,33 @@ test('рационы, скидки за срок и пробные дни', asyn
   assert.equal((await owner('PUT', '/api/settings', c)).status, 200);
 });
 
+test('еженедельный опрос и напоминания о продлении', async () => {
+  const before = (await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId).weight_kg;
+  assert.equal((await owner('POST', `/api/clients/${clientId}/checkin`, {})).status, 400);
+  assert.equal((await owner('POST', `/api/clients/${clientId}/checkin`, { weight_kg: '12' })).status, 400);
+  assert.equal((await owner('POST', `/api/clients/${clientId}/checkin`, { weight_kg: '70,4', text: 'бодрее' })).status, 200);
+  let st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.clients.find((x) => x.id === clientId).weight_kg, 70.4);
+  assert.ok(st.notes.some((n) => n.client_id === clientId && n.text.startsWith(`Вес: ${String(before).replace('.', ',')} → 70,4 кг`) && n.text.endsWith(' · бодрее')));
+  assert.equal((await owner('POST', `/api/clients/${clientId}/checkin`, { text: 'всё хорошо' })).status, 200);
+  assert.equal((await cook('POST', `/api/clients/${clientId}/checkin`, { text: 'x' })).status, 403);
+  // напоминания: опрос без подписки, продление — только со своей подпиской, повтор за день не дублируется
+  const sid = st.subs.find((x) => x.client_id === clientId).id;
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'week' })).status, 200);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'week' })).status, 200);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'renew' })).status, 400);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'renew', ref_id: sid })).status, 200);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'call', ref_id: sid })).status, 400);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'skip', ref_id: sid })).status, 200);
+  st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.reminders.filter((r) => r.kind === 'week').length, 1);
+  assert.ok(st.reminders.some((r) => r.kind === 'skip' && r.ref_id === sid));
+  assert.equal((await owner('POST', '/api/reminders/clear', { client_id: clientId, kind: 'skip' })).status, 200);
+  assert.ok(!(await owner('GET', '/api/state')).body.reminders.some((r) => r.kind === 'skip'));
+  assert.equal((await courier('GET', '/api/state')).body.reminders, undefined);
+  assert.equal((await courier('POST', '/api/reminders', { client_id: clientId, kind: 'week' })).status, 403);
+});
+
 test('замена нелюбимых блюд', async () => {
   const st = (await owner('GET', '/api/state')).body;
   assert.equal(st.menu.backup.length, 5);
