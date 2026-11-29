@@ -9,6 +9,9 @@ const MENU = require('./menu.json');
 
 const PLANS = ['lite', 'bal', 'sport', 'max', 'ou', 'brk'];
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
+/** Направления подписки (программы по цели) и рацион по умолчанию, если в форме его не выбрали. */
+const SUB_GOALS = ['lose', 'keep', 'gain', 'sport'];
+const GOAL_PLAN = { lite: 'lose', bal: 'keep', sport: 'sport', max: 'gain', ou: 'keep', brk: 'keep' };
 const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
 const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
@@ -90,7 +93,7 @@ function state(me) {
   const subRows = isO ? db.all('SELECT * FROM subs WHERE deleted_at IS NULL') : db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND start >= ?', time.addDays(T, -70));
   const subs = subRows.map((s) => {
     const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, pauses: pz.get(s.id) || [] };
-    if (isO) Object.assign(o, { price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo });
+    if (isO) Object.assign(o, { goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo });
     else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
     return o;
   });
@@ -279,6 +282,7 @@ function subFields(body) {
     price: V.int(body, 'price', { min: 0, max: 100000000, label: 'Цена' }),
     note: str(body, 'note', 'Заметка', 500),
     trial: V.bool(body, 'trial', false),
+    goal: V.oneOf(body, 'goal', SUB_GOALS, { label: 'Направление', def: '' }),
   };
 }
 function createSub(me, body) {
@@ -290,8 +294,8 @@ function createSub(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const paid = pay === 'now' && f.price > 0;
-    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, t, t);
+    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], t, t);
     if (paid) syncPayment(me, 'sub', id, true, f.price, method, c.name);
     bump(); auth.audit(me.id, 'sub_create', 'sub', id, 'ok', { plan: f.plan, days: f.days, price: f.price, pay });
     return { id };
@@ -302,8 +306,8 @@ function updateSub(me, id, body) {
   const s = sub(id);
   const f = subFields(body);
   return db.tx(() => {
-    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, collect=?, updated_at=? WHERE id=?',
-      f.plan, f.days, f.start, b(f.trial), f.price, f.note, s.collect > 0 && !s.paid ? f.price : s.collect, now(), id);
+    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, updated_at=? WHERE id=?',
+      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, now(), id);
     if (s.paid) syncPayment(me, 'sub', id, true, f.price, s.pay_method || 'наличные', client(s.client_id).name, null, 'цена подписки изменена');
     bump(); return { id };
   });
@@ -652,8 +656,8 @@ function loadDemo(me) {
       const id = uuid();
       db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, swaps, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, JSON.stringify(swaps || []), '', t, t);
       const sid = uuid(); const trial = days0 < 0; const days = trial ? 2 : days0; const pr = price(plan, days, trial);
-      db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
-        sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', t, t);
+      db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
+        sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', GOAL_PLAN[plan], t, t);
       if (pay === 'now') db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'Click','sub',?,?,?,1,?)", uuid(), off < 0 ? d(off) : T, pr, sid, name, me.id, t);
     }
     const o1 = uuid(); const o2 = uuid();

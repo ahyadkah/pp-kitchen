@@ -144,6 +144,18 @@ const PK = Object.keys(PL);
 const inPlan = (p, meal) => { const x = PL[p]; return x.only ? x.only.includes(meal) : !(x.skip || []).includes(meal); };
 const kx = (k) => String(k).replace('.', ',');
 const plCol = (p) => (PL[p].k === 1 ? PL[p].n : `${PL[p].n} ×${kx(PL[p].k)}`);
+/* Направления подписки — программы по цели. plans — подходящие рационы (первый — по умолчанию),
+   calc — цель для расчёта калорий. Цена зависит только от рациона. */
+const DIR = {
+  lose: { n: 'Похудение', plans: ['lite', 'bal', 'ou'], calc: 'lose', d: 'Дефицит около 20% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
+  keep: { n: 'Поддержание', plans: ['bal', 'lite', 'ou', 'brk'], calc: 'keep', d: 'Калории по норме: правильное питание без подсчётов.' },
+  gain: { n: 'Набор массы', plans: ['max', 'sport'], calc: 'gain', d: 'Профицит около 12% к норме, белок 1,6 г на кг, вес — раз в неделю.' },
+  sport: { n: 'Спорт', plans: ['sport', 'max', 'bal'], calc: 'keep', d: 'Регулярные тренировки: калории по норме с учётом нагрузки, 5 приёмов, больше белка.' },
+};
+const DK = Object.keys(DIR);
+const GOAL_PLAN = { lite: 'lose', bal: 'keep', sport: 'sport', max: 'gain', ou: 'keep', brk: 'keep' };
+const dirOf = (s) => (s && DIR[s.goal] ? s.goal : GOAL_PLAN[s && s.plan] || 'keep');
+const subName = (s) => (DIR[dirOf(s)].n === PL[s.plan].n ? PL[s.plan].n : `${DIR[dirOf(s)].n} · ${PL[s.plan].n}`);
 const backupOf = (meal) => (S.data.menu.backup || []).find((m) => m[0] === meal);
 const MEALS = ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'];
 const CH = { office: 'Офис', ocean: 'Ocean, предзаказ', uzum: 'Uzum Tezkor', direct: 'Частный заказ', iftar: 'Ифтар' };
@@ -425,6 +437,12 @@ function remTile(title, list, row, f, empty, T) {
   return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">${esc(title)}${list.length ? ` · ${list.length}` : ''}</span>${list.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${list.length} →</button>` : ''}</div>
     ${top.length ? `<ul class="list">${top.map((x) => row(x, T)).join('')}</ul>${n < list.length ? `<p class="small mute">Кому уже написали за последние 2 дня — внизу списка, ждём ответ.</p>` : ''}` : `<p class="mute">${esc(empty)}</p>`}</div>`;
 }
+/** Плитка «Направления»: сколько активных подписок по каждой программе. */
+function dirTile(T) {
+  const on = live().filter((s) => subState(s, T).k === 'on' && !s.trial), n = on.length;
+  const cnt = Object.fromEntries(DK.map((d) => [d, on.filter((s) => dirOf(s) === d).length]));
+  return `<div class="tile"><div class="lbl">Направления</div>${n ? `<ul class="dirl">${DK.map((d) => `<li><span>${esc(DIR[d].n)}</span><b class="num">${cnt[d]}</b><i class="bar"><i data-w="${cnt[d] / n * 100}"></i></i></li>`).join('')}</ul>` : '<p class="mute">Активных подписок пока нет.</p>'}</div>`;
+}
 /** Еженедельный опрос: вес и самочувствие одной записью. */
 function checkinForm(cid, back) {
   const c = S.clients.get(cid) || {}, last = lastNote(cid);
@@ -481,6 +499,7 @@ function vToday() {
   }
   if (own) {
     tiles.push(`<div class="tile"><div class="lbl">Вечером доставка</div><div class="big">${dl.items.length}<small> ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}</small></div><a class="more" href="#delivery">Открыть маршрут →</a></div>`);
+    tiles.push(dirTile(T));
     tiles.push(remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T));
     tiles.push(remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T));
     const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
@@ -524,7 +543,7 @@ function vClients() {
     const s = r.cur;
     const stp = r.st ? `<span class="pill ${r.st.k === 'on' ? (r.st.left <= 3 ? 'warn' : 'ok') : r.st.k === 'soon' ? 'info' : ''}">${esc(r.st.t)}</span>` : '<span class="pill">нет подписки</span>';
     const pay = s ? (s.paid ? '' : s.collect ? '<span class="pill warn">курьеру наличными</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : '') : '';
-    return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${PL[s.plan].n}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${rn.has(r.c.id) ? `<span class="pill warn">продлить${rn.get(r.c.id).rem ? ' · написали ' + esc(fds(rn.get(r.c.id).rem)) : ''}</span>` : ''}${wk.has(r.c.id) ? `<span class="pill info">опрос${wk.get(r.c.id).last ? ': ' + esc(agoTxt(wk.get(r.c.id).ago)) : ''}</span>` : ''}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
+    return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${esc(subName(s))}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${rn.has(r.c.id) ? `<span class="pill warn">продлить${rn.get(r.c.id).rem ? ' · написали ' + esc(fds(rn.get(r.c.id).rem)) : ''}</span>` : ''}${wk.has(r.c.id) ? `<span class="pill info">опрос${wk.get(r.c.id).last ? ': ' + esc(agoTxt(wk.get(r.c.id).ago)) : ''}</span>` : ''}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
   }).join('')}</div>`;
 }
 /* ================= калории и подбор рациона ================= */
@@ -547,12 +566,31 @@ function calc(c) {
   const protein = Math.round(pw * (goal === 'keep' ? 1.3 : 1.6) / 5) * 5;
   const K = C().kcal || {};
   const plans = PK.filter((k) => PL[k].full && +K[k] > 0).map((k) => ({ k, kcal: +K[k], diff: +K[k] - target })).sort((a, b) => a.kcal - b.kcal);
-  // похудение — самый сытный рацион, который не выше нормы; набор — самый лёгкий, который не ниже; поддержание — ближайший
-  const near = plans.reduce((a, b) => (Math.abs(b.diff) < Math.abs(a.diff) ? b : a));
-  const under = plans.filter((p) => p.diff <= 50), over = plans.filter((p) => p.diff >= -50);
-  const best = goal === 'lose' ? (under.length ? under[under.length - 1] : plans[0]) : goal === 'gain' ? (over.length ? over[0] : plans[plans.length - 1]) : near;
+  const best = pickPlan(plans, goal);
   return { age, tdee: Math.round(tdee / 10) * 10, bmi, target, protein, plans, best, pace: (target - tdee) * 7 / 7700, warn, goal };
 }
+/** Похудение — самый сытный рацион, который не выше нормы; набор — самый лёгкий, который не ниже; поддержание — ближайший. */
+function pickPlan(plans, goal) {
+  const near = plans.reduce((a, b) => (Math.abs(b.diff) < Math.abs(a.diff) ? b : a));
+  const under = plans.filter((p) => p.diff <= 50), over = plans.filter((p) => p.diff >= -50);
+  return goal === 'lose' ? (under.length ? under[under.length - 1] : plans[0]) : goal === 'gain' ? (over.length ? over[0] : plans[plans.length - 1]) : near;
+}
+/** Направление по умолчанию: цель из расчёта калорий (при высокой нагрузке и цели «держать вес» — «Спорт»), иначе как в прошлой подписке. */
+function dirDefault(cl) {
+  if (!cl) return 'keep';
+  if (cl.goal === 'lose' || cl.goal === 'gain') return cl.goal;
+  if (cl.goal === 'keep') return ['high', 'max'].includes(cl.activity) ? 'sport' : 'keep';
+  const last = clientSubs(cl.id)[0];
+  return last ? dirOf(last) : 'keep';
+}
+/** Рацион для направления: по калориям клиента с целью направления (крупному мужчине для похудения может подойти и «Спорт»),
+    без расчёта — первый подходящий для направления. */
+function dirPlan(cl, d) {
+  const D = DIR[d], kc = cl && cl.id ? calc({ ...cl, goal: D.calc }) : null;
+  if (kc) return { k: kc.best.k, p: kc.best, kc };
+  return { k: D.plans[0] };
+}
+const dirFits = (d, k, r) => DIR[d].plans.includes(k) || (r && r.k === k);
 function kcRec(r) {
   const p = r.best;
   let t = `Рекомендуем «${PL[p.k].n}»: ~${nf(p.kcal)} ккал при норме ${nf(r.target)}.`;
@@ -610,7 +648,7 @@ function openClient(id, quiet) {
   ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
-    <div class="row"><b>${PL[s.plan].n}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
+    <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
     ${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
@@ -670,17 +708,21 @@ function clientForm(id) {
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
 function subForm(cid, sid, renewFrom, planPref) {
-  const c = C(), s = sid ? S.subs.get(sid) : null, kc = calc(S.clients.get(cid) || {});
-  let v = s || { plan: PL[planPref] ? planPref : kc ? kc.best.k : 'bal', days: 12, start: nextStart(S.data.today).D, trial: false };
+  const c = C(), s = sid ? S.subs.get(sid) : null, cl = S.clients.get(cid) || {};
+  const dd = dirDefault(cl);
+  const dir = s ? dirOf(s) : renewFrom ? dirOf(renewFrom) : PL[planPref] ? (DIR[dd].plans.includes(planPref) ? dd : GOAL_PLAN[planPref]) : dd;
+  let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextStart(S.data.today).D, trial: false };
   const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
   if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
   const hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
   const dayOpts = [['t', 'Пробные 2 дня'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
   const isStd = dayOpts.some(([d]) => d === sel0(v));
-  const plBtn = (k, p) => `<label class="btn${k === v.plan ? ' on' : ''}"><input type="radio" name="plan" value="${k}"${k === v.plan ? ' checked' : ''} class="vh">${p.n}${c.kcal[k] ? `<span class="hint nw">~${nf(c.kcal[k])} ккал</span>` : ''}<span class="hint nw">${nf(c.prices[k])}/день</span></label>`;
+  const r0 = dirPlan(cl, dir);
+  const plBtn = (k, p) => `<label class="btn${k === v.plan ? ' on' : ''}${dirFits(dir, k, r0) ? '' : ' dim'}"><input type="radio" name="plan" value="${k}"${k === v.plan ? ' checked' : ''} class="vh">${p.n}${c.kcal[k] ? `<span class="hint nw">~${nf(c.kcal[k])} ккал</span>` : ''}<span class="hint nw">${nf(c.prices[k])}/день</span></label>`;
   sheet(`<div class="sh"><div><h2 id="sh-title">${sid ? 'Изменить подписку' : renewFrom ? 'Продление' : 'Новая подписка'}</h2><div class="sub">${esc((S.clients.get(cid) || {}).name)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <form class="form" data-form="sub" data-id="${sid || ''}" data-cid="${cid}">
-    <div class="f wide">Рацион на весь день<div class="seg plans" role="radiogroup">${PK.filter((k) => PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div><span class="hint">Часть дня</span><div class="seg plans" role="radiogroup">${PK.filter((k) => !PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div>${kc ? `<span class="hint">По расчёту калорий подходит «${PL[kc.best.k].n}»: ~${nf(kc.best.kcal)} ккал при норме ${nf(kc.target)}</span>` : ''}</div>
+    <div class="f wide">Направление<div class="seg dirs" role="radiogroup">${DK.map((d) => `<label class="btn${d === dir ? ' on' : ''}"><input type="radio" name="goal" value="${d}"${d === dir ? ' checked' : ''} class="vh">${DIR[d].n}</label>`).join('')}</div><span class="hint" id="d-hint"></span></div>
+    <div class="f wide">Рацион на весь день<div class="seg plans" role="radiogroup">${PK.filter((k) => PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div><span class="hint">Часть дня</span><div class="seg plans" role="radiogroup">${PK.filter((k) => !PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div><span class="hint" id="k-hint"></span></div>
     <div class="f wide">Дней питания<div class="seg" role="radiogroup">${dayOpts.map(([d, n]) => { const pc = d === 't' ? +c.trialPct : +c.disc[d]; return `<label class="btn${sel0(v) === d ? ' on' : ''}"><input type="radio" name="days" value="${d}"${sel0(v) === d ? ' checked' : ''} class="vh">${n}${pc ? `<span class="hint">−${kx(pc)}%</span>` : ''}</label>`; }).join('')}<label class="btn${isStd ? '' : ' on'}"><input type="radio" name="days" value="other"${isStd ? '' : ' checked'} class="vh">Другое</label></div></div>
     <label class="f" data-other${isStd ? ' hidden' : ''}>Сколько дней<input name="days_other" inputmode="numeric" value="${isStd ? '' : esc(v.days)}"></label>
     <label class="f">Первый день питания<input type="date" name="start" value="${esc(v.start)}" required></label>
@@ -690,7 +732,18 @@ function subForm(cid, sid, renewFrom, planPref) {
     <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option>${m}</option>`).join('')}</select></label>`}
     <label class="f wide">Заметка<input name="note" value="${esc(v.note)}"></label>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
+  dirRefresh($('[data-form=sub]'), false);
   subHint();
+}
+/** Форма подписки: подсказка о направлении, подходящие рационы ярче; pick — выбрать рекомендуемый рацион. */
+function dirRefresh(f, pick) {
+  if (!f || !f.goal) return;
+  const d = f.goal.value, D = DIR[d], r = dirPlan(S.clients.get(f.dataset.cid), d), radios = [...f.querySelectorAll('input[name=plan]')];
+  for (const i of radios) i.closest('label').classList.toggle('dim', !dirFits(d, i.value, r));
+  if (pick) { for (const i of radios) i.checked = i.value === r.k; for (const i of radios) i.closest('label').classList.toggle('on', i.checked); }
+  $('#d-hint', f).textContent = `${D.d} Обычно берут: ${D.plans.map((k) => '«' + PL[k].n + '»').join(', ')}.`;
+  const cur = f.plan.value;
+  $('#k-hint', f).textContent = r.kc ? `По расчёту калорий для «${D.n}» подходит «${PL[r.k].n}»: ~${nf(r.p.kcal)} ккал при норме ${nf(r.kc.target)}.` + (r.p.diff < -300 ? ` До нормы не хватает ~${nf(-r.p.diff)} ккал — можно добавить ланч-бокс или перекус.` : '') + (cur !== r.k && PL[cur] ? ` Выбран «${PL[cur].n}».` : '') : '';
 }
 /** Выбор срока в форме подписки: «t» — пробные 2 дня, «other» — своё число. */
 function subDays(f) { const v = f.days.value; if (v === 't') return { days: 2, trial: true, other: false }; if (v === 'other') return { days: num(f.days_other.value), trial: false, other: true }; return { days: +v, trial: false, other: false }; }
@@ -1125,9 +1178,9 @@ function routeText(P) {
 function msgText(kind, sid) {
   const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, c = C(), st = subState(s, S.date), name = (cl.name || '').split(' ')[0];
   const per = (d) => nf(Math.round(subPrice(s.plan, d) / d / 100) * 100);
-  if (kind === 'back') return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» закончилась ${fds(st.last)}. Продолжим? Можем снова привозить с ${fds(nextStart(S.data.today).D)}: 12 дней — ${nf(subPrice(s.plan, 12))} сум, 24 дня — ${nf(subPrice(s.plan, 24))} сум (${per(24)} сум за день).`;
+  if (kind === 'back') return `Здравствуйте, ${name}! Это ${c.brand}. Ваша программа «${DIR[dirOf(s)].n}» (рацион «${PL[s.plan].n}») закончилась ${fds(st.last)}. Продолжим? Можем снова привозить с ${fds(nextStart(S.data.today).D)}: 12 дней — ${nf(subPrice(s.plan, 12))} сум, 24 дня — ${nf(subPrice(s.plan, 24))} сум (${per(24)} сум за день).`;
   if (kind === 'trial') return `Здравствуйте, ${name}! Это ${c.brand}. Как вам пробные дни? Если понравилось, предлагаю подписку: чем дольше, тем выгоднее — 6 дней со скидкой ${kx(c.disc['6'])}%, 12 дней — ${kx(c.disc['12'])}%, 24 дня — ${kx(c.disc['24'])}%. «${PL[s.plan].n}» на 24 дня — ${nf(subPrice(s.plan, 24))} сум, это ${per(24)} сум за день. Начнём с ${fds(nextStart(S.data.today).D)}?`;
-  return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${kx(c.disc['12'])}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${kx(c.disc['24'])}%, ${per(24)} сум за день).`;
+  return `Здравствуйте, ${name}! Это ${c.brand}. Ваша программа «${DIR[dirOf(s)].n}» (рацион «${PL[s.plan].n}») заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${kx(c.disc['12'])}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${kx(c.disc['24'])}%, ${per(24)} сум за день).`;
 }
 
 /* ================= выпадающие списки =================
@@ -1401,7 +1454,9 @@ document.addEventListener('input', (e) => {
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
-  if (f && ['plan', 'days', 'days_other'].includes(t.name)) {
+  if (f && t.name === 'goal') { for (const r of f.querySelectorAll('input[name=goal]')) r.closest('label').classList.toggle('on', r.checked); dirRefresh(f, true); }
+  if (f && t.name === 'plan') setTimeout(() => dirRefresh(f, false), 0);
+  if (f && ['plan', 'days', 'days_other', 'goal'].includes(t.name)) {
     const d = subDays(f); $('[data-other]', f).hidden = !d.other;
     if (d.days > 0) f.price.value = nf(subPrice(f.plan.value, d.days, d.trial));
     priceHint(f);
@@ -1432,7 +1487,7 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'sub') {
       const d = subDays(f), cid = f.dataset.cid, old = id ? S.subs.get(id) : null;
-      const body = { client_id: cid, plan: fdat.plan, days: d.days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: d.trial || (d.other && !!(old && old.trial)) };
+      const body = { client_id: cid, plan: fdat.plan, goal: fdat.goal || '', days: d.days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: d.trial || (d.other && !!(old && old.trial)) };
       if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
       const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
       if (r) openClient(cid);

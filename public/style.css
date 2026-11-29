@@ -447,3 +447,11 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .ktbl tr.zam td{background:var(--amber-soft)}
 @media (min-width:641px){.kc-plans{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:640px){.kc-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Направления подписки */
+.seg.plans .btn.dim:not(.on){opacity:.5}
+.seg.dirs .btn{flex:1 1 0;min-width:120px}
+.dirl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
+.dirl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;font-size:14.5px}
+.dirl li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dirl .bar{grid-column:1/-1;height:6px;display:block}
