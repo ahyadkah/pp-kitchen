@@ -898,7 +898,8 @@ function openMap(start, title) {
       document.body.appendChild(ov);
       const map = L.map(ov.querySelector('.map-el'), { zoomControl: true }).setView(start ? [start.lat, start.lng] : [41.0006, 71.6726], start ? 18 : 13);
       map.attributionControl.setPrefix(false);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+      // OpenStreetMap требует адрес сайта в запросе картинки (Referer); у остальных запросов приложения он не уходит
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
       const llEl = ov.querySelector('[data-m-ll]');
       const upd = () => { const c = map.getCenter(); llEl.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`; };
       map.on('move', upd); upd();
