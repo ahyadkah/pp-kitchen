@@ -15,6 +15,7 @@ const WDS = ['воскресенье', 'понедельник', 'вторник
 const W7 = [1, 2, 3, 4, 5, 6, 0];
 const WDF = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONP = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
 const MONS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const dd = (d) => +d.slice(8, 10);
@@ -58,6 +59,7 @@ const P = {
   kitchen: '<path d="M4 10h16v5a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M2 10h20"/><path d="M9 6.5c0-1.2 1-1.6 1-2.8M14 6.5c0-1.2 1-1.6 1-2.8"/>',
   delivery: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   pool: '<path d="M2 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+  subs: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15l2.4 2.4 4.6-4.6"/>',
   money: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
   more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
@@ -302,11 +304,11 @@ function debts() {
 
 /* ================= каркас ================= */
 const NAV = {
-  owner: [['today', 'Сегодня'], ['clients', 'Клиенты'], ['orders', 'Заказы'], ['kitchen', 'Кухня'], ['delivery', 'Доставка'], ['pool', 'Ocean'], ['money', 'Деньги'], ['settings', 'Настройки']],
+  owner: [['today', 'Сегодня'], ['clients', 'Клиенты'], ['subs', 'Подписки'], ['orders', 'Заказы'], ['kitchen', 'Кухня'], ['delivery', 'Доставка'], ['pool', 'Ocean'], ['money', 'Деньги'], ['settings', 'Настройки']],
   cook: [['today', 'Сегодня'], ['kitchen', 'Кухня'], ['pool', 'Ocean']],
   courier: [['today', 'Сегодня'], ['delivery', 'Доставка'], ['pool', 'Ocean']],
 };
-const BOTTOM = { owner: ['today', 'clients', 'kitchen', 'money'], cook: ['today', 'kitchen', 'pool'], courier: ['today', 'delivery', 'pool'] };
+const BOTTOM = { owner: ['today', 'clients', 'subs', 'money'], cook: ['today', 'kitchen', 'pool'], courier: ['today', 'delivery', 'pool'] };
 const ROLE = { owner: 'владелец', cook: 'повар', courier: 'курьер' };
 const navFor = () => NAV[S.me.role] || NAV.cook;
 const DATED = ['today', 'kitchen', 'delivery', 'pool'];
@@ -346,11 +348,15 @@ function render(force) {
   const key = S.view + '|' + S.date;
   if (!force && (typing || S.dirty) && key === lastKey) return;
   if (DD.open) { if (!force) return; ddClose(); }
-  const searchFocused = a && a.id === 'csearch', pos = searchFocused ? a.selectionStart : null;
+  const searchFocused = a && ['csearch', 'ssearch'].includes(a.id) ? a.id : null, pos = searchFocused ? a.selectionStart : null;
   lastKey = key; S.dirty = false;
-  view.innerHTML = (VIEWS[S.view] || VIEWS.today)();
-  paint(view);
-  if (searchFocused) { const el = $('#csearch'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ } } }
+  // замена разметки снимает фокус с поля поиска (focusout); без флага это запускало бы перерисовку по кругу
+  S.painting = true;
+  try {
+    view.innerHTML = (VIEWS[S.view] || VIEWS.today)();
+    paint(view);
+    if (searchFocused) { const el = $('#' + searchFocused); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ } } }
+  } finally { S.painting = false; }
 }
 /** CSP запрещает инлайн-стили: ширины полос выставляем из data-атрибутов. */
 function paint(root) {
@@ -538,6 +544,80 @@ function hireTile() {
   return `<div class="lbl">Когда нанимать</div><div class="big">${avg.toFixed(1).replace('.', ',')}${next ? `<small> / ${next[0]}</small>` : ''}</div>
     ${next ? `<div class="bar"><i data-w="${(avg / next[0] * 100).toFixed(0)}"></i></div><div class="small mute">рационов в день до найма: ${esc(next[1])}</div>` : '<div class="small mute">Все шаги найма по плану пройдены.</div>'}`;
 }
+/* ================= Подписки: сроки и оплата ================= */
+const subPayment = (s) => S.pays.filter((p) => p.kind === 'sub' && p.ref_id === s.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+/** Подписки с состоянием на выбранную дату и оплатой; фильтр и поиск — как в разделе «Подписки». */
+function subRows(T, f, q) {
+  const rows = live().map((s) => { const st = subState(s, T), cl = S.clients.get(s.client_id) || {}; return { s, st, cl, pay: s.paid ? subPayment(s) : null, latest: clientSubs(s.client_id)[0] === s }; })
+    .filter((r) => r.cl.id);
+  const owes = (r) => !r.s.paid && r.s.price > 0;
+  const F = {
+    active: (r) => ['on', 'soon'].includes(r.st.k),
+    unpaid: owes,
+    ending: (r) => r.st.k === 'on' && r.st.left <= 3,
+    ended: (r) => r.st.k === 'end' && r.st.last >= addD(T, -30),
+    all: () => true,
+  };
+  const out = rows.filter(F[f] || F.active).filter((r) => !q || [r.cl.name, r.cl.phone].join(' ').toLowerCase().includes(q));
+  const by = { active: (a, b) => (a.st.k === b.st.k ? (a.st.last || '').localeCompare(b.st.last || '') : a.st.k === 'on' ? -1 : 1), unpaid: (a, b) => a.s.start.localeCompare(b.s.start), ending: (a, b) => a.st.last.localeCompare(b.st.last), ended: (a, b) => b.st.last.localeCompare(a.st.last), all: (a, b) => b.s.start.localeCompare(a.s.start) };
+  return { out: out.sort(by[f] || by.active), rows, owes };
+}
+function vSubs() {
+  const T = S.date, f = S.ui.sf || 'active', q = (S.ui.sq || '').trim().toLowerCase(), M = T.slice(0, 7);
+  const { out, rows, owes } = subRows(T, f, q);
+  const on = rows.filter((r) => r.st.k === 'on'), soon = rows.filter((r) => r.st.k === 'soon'), debt = rows.filter(owes), end3 = rows.filter((r) => r.st.k === 'on' && r.st.left <= 3);
+  const paidM = S.pays.filter((p) => p.kind === 'sub' && p.date.slice(0, 7) === M);
+  const big = (n) => (n >= 1e6 ? mln(n) : `<span class="nw">${nf(n)}${NB}сум</span>`);
+  const card = (k, lbl, val, sub, cls = '') => `<button class="tile sstat${cls}${f === k ? ' on' : ''}" data-act="sf" data-k="${k}"><span class="lbl">${lbl}</span><span class="big">${val}</span><span class="small">${sub}</span></button>`;
+  const fl = [['active', 'Идут и скоро'], ['unpaid', 'Не оплачены'], ['ending', 'Заканчиваются'], ['ended', 'Закончились'], ['all', 'Все']];
+  let h = `<div class="head"><div><h1>Подписки</h1><div class="sub">Сроки и оплата всех подписок · на ${esc(fds(T))}</div></div><button class="btn" data-act="subcsv">${ic('download', 's')}CSV</button></div>
+  <div class="sstats">
+    ${card('active', 'Идут сейчас', on.length, soon.length ? `и ${soon.length} начнутся` : 'новых пока нет')}
+    ${card('unpaid', 'Не оплачено', big(sum(debt, (r) => r.s.price)), `${debt.length} ${plural(debt.length, 'подписка', 'подписки', 'подписок')}${debt.some((r) => r.s.collect) ? ', часть — курьеру' : ''}`, debt.length ? ' warnt' : '')}
+    ${card('all', 'Оплачено в ' + MONP[+M.slice(5) - 1], big(sum(paidM, (p) => p.amount)), `${paidM.length} ${plural(paidM.length, 'оплата', 'оплаты', 'оплат')}`)}
+    ${card('ending', 'Заканчиваются', end3.length, 'за 3 дня')}
+  </div>
+  <div class="tools"><input id="ssearch" type="search" placeholder="Имя или телефон" value="${esc(S.ui.sq || '')}" autocomplete="off"><div class="seg">${fl.map(([k, n]) => `<button class="btn sm${k === f ? ' on' : ''}" data-act="sf" data-k="${k}">${n}</button>`).join('')}</div></div>`;
+  if (!out.length) return h + `<div class="empty">${rows.length ? 'Под этот фильтр подписок нет.' : 'Подписок пока нет. Оформите первую в карточке клиента.'}</div>`;
+  const tot = sum(out, (r) => r.s.price), paidT = sum(out.filter((r) => r.s.paid), (r) => r.s.price);
+  h += `<div class="card"><ul class="list subl">${out.map((r) => subRow(r, T)).join('')}</ul>
+    <p class="note"><b>${out.length} ${plural(out.length, 'подписка', 'подписки', 'подписок')} на ${money(tot)}</b> · оплачено ${money(paidT)} · не оплачено ${money(tot - paidT)}</p></div>`;
+  return h;
+}
+function subRow(r, T) {
+  const { s, st, cl } = r;
+  const stc = st.k === 'on' ? (st.left <= 3 ? 'warn' : 'ok') : st.k === 'soon' ? 'info' : '';
+  const pz = st.k === 'on' && (s.pauses || []).includes(T) ? '<span class="pill">пауза сегодня</span>' : '';
+  const pay = s.price <= 0 ? '<span class="pill">бесплатно</span>' : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
+  const span = st.first ? `${fds(st.first)} – ${fds(st.last)}` : fds(s.start);
+  const renew = r.latest && (st.k === 'end' || (st.k === 'on' && st.left <= 3));
+  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${pay}</span>
+    <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
+}
+/** Отметить оплату из раздела «Подписки»: способ оплаты, сумма — цена подписки. */
+function subPayForm(sid) {
+  const s = S.subs.get(sid); if (!s) return;
+  const cl = S.clients.get(s.client_id) || {}, m0 = s.pay_method || 'наличные';
+  sheet(`<div class="sh"><div><h2 id="sh-title">Оплата подписки</h2><div class="sub">${esc(cl.name)} · ${esc(subName(s))}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="subpay" data-id="${sid}"><p class="wide"><b class="num">${money(s.price)}</b> — запишется в «Деньги» сегодняшним днём.</p>
+    <div class="f wide">Способ оплаты<div class="seg" role="radiogroup">${METHODS.map((m) => `<label class="btn${m === m0 ? ' on' : ''}"><input type="radio" class="vh" name="method" value="${esc(m)}"${m === m0 ? ' checked' : ''}>${esc(m)}</label>`).join('')}</div></div>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Оплачено</button></div></form>`);
+}
+function payNoteText(sid) {
+  const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, st = subState(s, S.data.today), name = (cl.name || '').split(' ')[0];
+  return `Здравствуйте, ${name}! Это ${C().brand}. Напоминаем об оплате подписки «${subName(s)}» на ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}${st.first ? ` (${fds(st.first)} – ${fds(st.last)})` : ''} — ${nf(s.price)} сум. Оплатить можно через Click или Payme, переводом или наличными курьеру. Спасибо!`;
+}
+/** CSV для Excel: точка с запятой, BOM, текущий фильтр раздела «Подписки». */
+function subsCsv() {
+  const T = S.date, { out } = subRows(T, S.ui.sf || 'active', (S.ui.sq || '').trim().toLowerCase());
+  const cell = (v) => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const head = ['Клиент', 'Телефон', 'Направление', 'Рацион', 'Дней', 'Первый день', 'Последний день', 'Состояние', 'Сумма', 'Оплата', 'Способ', 'Дата оплаты'];
+  const lines = out.map((r) => [r.cl.name, r.cl.phone, DIR[dirOf(r.s)].n, PL[r.s.plan].n, r.s.days, r.st.first || r.s.start, r.st.last || '', r.st.t, r.s.price, r.s.price <= 0 ? 'бесплатно' : r.s.paid ? 'оплачено' : r.s.collect ? 'курьеру наличными' : 'не оплачено', r.s.paid ? r.s.pay_method : '', r.pay ? r.pay.date : ''].map(cell).join(';'));
+  const blob = new Blob(['\ufeff' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ritmo-podpiski-${T}.csv`; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
 /* ================= Клиенты ================= */
 function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
@@ -1345,7 +1425,7 @@ window.addEventListener('resize', ddPlace);
 document.addEventListener('scroll', (e) => { if (DD.open && e.target !== DD.el) ddPlace(); }, true);
 
 /* ================= события ================= */
-const VIEWS = { today: vToday, clients: vClients, orders: vOrders, kitchen: vKitchen, delivery: vDelivery, pool: vPool, money: vMoney, settings: vSettings };
+const VIEWS = { today: vToday, clients: vClients, subs: vSubs, orders: vOrders, kitchen: vKitchen, delivery: vDelivery, pool: vPool, money: vMoney, settings: vSettings };
 function go() { const h = location.hash.slice(1); if (h === 'more') return; S.view = VIEWS[h] ? h : 'today'; closeSheet(); render(true); window.scrollTo(0, 0); }
 function setDate(d) { if (!d) return; S.date = d; render(true); }
 const pending = {}; const ptimers = {};
@@ -1377,6 +1457,10 @@ document.addEventListener('click', async (e) => {
     case 'logout': try { await api('POST', '/api/auth/logout'); } catch (_) { /* уже вышли */ } location.hash = ''; location.reload(); break;
     case 'password': pwScreen(false); break;
     case 'cf': S.ui.cf = k; render(true); break;
+    case 'sf': S.ui.sf = k; render(true); break;
+    case 'subpay': subPayForm(id); break;
+    case 'paynote': share(payNoteText(id)); break;
+    case 'subcsv': subsCsv(); break;
     case 'omode': S.ui.omode = k; render(true); break;
     case 'kdays': S.ui.kdays = +k; render(true); break;
     case 'mshift': { let y = +S.ui.month.slice(0, 4), m = +S.ui.month.slice(5, 7) + +el.dataset.n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.ui.month = y + '-' + pad(m); render(true); break; }
@@ -1471,10 +1555,11 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('focusin', () => { S.tif = false; });
 document.addEventListener('paste', (e) => { const t = e.target; if (t.matches && t.matches('[data-geo-paste]')) setTimeout(() => geoParse(t.closest('[data-geo]'), t), 0); });
 document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
-document.addEventListener('focusout', (e) => { if ($('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
+document.addEventListener('focusout', (e) => { if (!S.painting && $('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
+  if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
@@ -1515,6 +1600,13 @@ document.addEventListener('submit', async (e) => {
       if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
       const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
       if (r) openClient(cid);
+    }
+    if (kind === 'subpay') {
+      const s = S.subs.get(id), cl = s && S.clients.get(s.client_id) || {};
+      if (s && await act('POST', `/api/subs/${id}/pay`, { paid: true, method: fdat.method || 'наличные' }, 'Оплата записана')) {
+        closeSheet();
+        if (cl.promo && !clientSubs(s.client_id).some((o) => o.id !== id && o.paid && !o.trial)) toast(`Тренеру ${cl.promo}: 10% = ${nf(s.price * 0.1)} сум — добавьте в расходы`);
+      }
     }
     if (kind === 'checkin') {
       const r = await act('POST', `/api/clients/${id}/checkin`, { weight_kg: String(fdat.weight_kg || '').trim(), text: fdat.text || '' }, 'Опрос записан');

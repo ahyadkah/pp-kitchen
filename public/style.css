@@ -461,3 +461,21 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .chlog li{line-height:1.45}
 .ver .linkbtn{font-size:inherit}
 .update{flex-wrap:wrap}
+
+/* Раздел «Подписки» */
+.sstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.tile.sstat{border:2px solid transparent;font:inherit;text-align:left;cursor:pointer;padding:16px 18px;gap:6px}
+.tile.sstat .big{font-size:30px;letter-spacing:-.03em}
+.tile.sstat .big .nw{font-size:inherit}
+.tile.sstat.on{border-color:var(--brand)}
+.tile.sstat.warnt{background:var(--amber-soft)}
+.subl>li{flex-wrap:wrap;align-items:center}
+.subl>li>.sp{min-width:min(100%,320px)}
+.subl .pill{margin:4px 6px 0 0}
+.subl .linkbtn.t{font-weight:700;font-size:16px;color:var(--ink);text-decoration:none}
+@media (max-width:640px){
+  .sstats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile.sstat{padding:14px}
+  .tile.sstat .big{font-size:24px}
+  .subl>li>.row{width:100%;justify-content:flex-end}
+}
