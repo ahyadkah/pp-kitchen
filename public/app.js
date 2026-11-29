@@ -1586,8 +1586,22 @@ document.addEventListener('focusin', () => { S.tif = false; });
 document.addEventListener('paste', (e) => { const t = e.target; if (t.matches && t.matches('[data-geo-paste]')) setTimeout(() => geoParse(t.closest('[data-geo]'), t), 0); });
 document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
 document.addEventListener('focusout', (e) => { if (!S.painting && $('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
+/** Поля сумм и чисел с тысячами: пробелы между разрядами ставятся сами, курсор остаётся после той же цифры. */
+const GROUPED = /^(amount|price|total|courierRate|p_.+|ing_.+|k_.+)$/;
+function groupDigits(el) {
+  const v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
+  const before = v.slice(0, pos).replace(/\D/g, '').length;
+  const d = v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12);
+  const out = d ? nf(+d) : '';
+  if (out === v) return;
+  el.value = out;
+  let i = 0, seen = 0;
+  while (i < out.length && seen < before) { if (/\d/.test(out[i])) seen++; i++; }
+  try { el.setSelectionRange(i, i); } catch (_) { /* поле без курсора */ }
+}
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.tagName === 'INPUT' && t.getAttribute('inputmode') === 'numeric' && GROUPED.test(t.name)) groupDigits(t);
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
