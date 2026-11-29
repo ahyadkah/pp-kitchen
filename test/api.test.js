@@ -202,7 +202,7 @@ test('калории: данные клиента, вес в заметках, �
 
 test('график доставки: каждый день питания ровно в одной доставке', async () => {
   const c = (await owner('GET', '/api/state')).body.cfg;
-  assert.deepEqual(c.kcal, { lite: 1230, bal: 1520, sport: 2020 });
+  assert.deepEqual(c.kcal, { lite: 1230, bal: 1520, sport: 2020, max: 2320, ou: 820, brk: 550 });
   const put = (delivery, extra = {}) => owner('PUT', '/api/settings', { ...c, delivery, ...extra });
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }])).status, 400); // понедельник без доставки
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 2, days: [3, 4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // среда дважды
@@ -212,6 +212,46 @@ test('график доставки: каждый день питания ров
   const c2 = (await owner('GET', '/api/state')).body.cfg;
   assert.equal(c2.delivery.length, 6); assert.equal(c2.kcal.bal, 1500);
   assert.equal((await put(c.delivery, { kcal: c.kcal })).status, 200);
+});
+
+test('рационы, скидки за срок и пробные дни', async () => {
+  const c = (await owner('GET', '/api/state')).body.cfg;
+  assert.deepEqual(c.disc, { 6: 3, 12: 7, 24: 12 });
+  assert.equal(c.trialPct, 22);
+  assert.equal(c.prices.max, 125000); assert.equal(c.prices.ou, 49000); assert.equal(c.prices.brk, 32000);
+  for (const plan of ['max', 'ou', 'brk']) {
+    const r = await owner('POST', '/api/subs', { client_id: clientId, plan, days: 2, start: '2027-03-01', price: 100000, trial: true });
+    assert.equal(r.status, 200, plan);
+    await owner('POST', `/api/subs/${r.body.id}/delete`);
+  }
+  assert.equal((await owner('POST', '/api/subs', { client_id: clientId, plan: 'mass', days: 6, start: '2027-03-01', price: 1 })).status, 400);
+  // старые скидки 3/5/8%, которые никто не менял, переходят на новую лесенку; свои скидки остаются
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify({ disc: { 6: 3, 12: 5, 24: 8 } }));
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.disc, { 6: 3, 12: 7, 24: 12 });
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify({ disc: { 6: 2, 12: 5, 24: 8 } }));
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.disc, { 6: 2, 12: 5, 24: 8 });
+  const r = await owner('PUT', '/api/settings', { ...c, disc: { 6: 3, 12: 5, 24: 8 }, trialPct: 25, kcal: { ...c.kcal, brk: 560 } });
+  assert.equal(r.status, 200);
+  const c2 = (await owner('GET', '/api/state')).body.cfg; // сохранённые вручную 3/5/8% уже не трогаем
+  assert.deepEqual(c2.disc, { 6: 3, 12: 5, 24: 8 }); assert.equal(c2.trialPct, 25); assert.equal(c2.kcal.brk, 560);
+  assert.equal((await owner('PUT', '/api/settings', { ...c, trialPct: 80 })).status, 400);
+  assert.equal((await owner('PUT', '/api/settings', c)).status, 200);
+});
+
+test('замена нелюбимых блюд', async () => {
+  const st = (await owner('GET', '/api/state')).body;
+  assert.equal(st.menu.backup.length, 5);
+  const dish = st.menu.days[0].find((m) => m[0] === 'Ужин')[1];
+  const key = 'Ужин|' + dish;
+  const r = await owner('PUT', `/api/clients/${clientId}/swaps`, { swaps: [key, key] });
+  assert.equal(r.status, 200); assert.deepEqual(r.body.swaps, [key]);
+  assert.deepEqual((await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId).swaps, [key]);
+  assert.equal((await owner('PUT', `/api/clients/${clientId}/swaps`, { swaps: ['Ужин|Пицца'] })).status, 400);
+  assert.equal((await owner('PUT', `/api/clients/${clientId}/swaps`, {})).status, 400);
+  assert.equal((await cook('PUT', `/api/clients/${clientId}/swaps`, { swaps: [] })).status, 403);
+  const ck = (await cook('GET', '/api/state')).body.clients.find((x) => x.id === clientId);
+  if (ck) assert.deepEqual(ck.swaps, [key]); // повар видит замены, чтобы положить запасное блюдо
+  assert.equal((await owner('PUT', `/api/clients/${clientId}/swaps`, { swaps: [] })).status, 200);
 });
 
 test('неверный пароль и ограничение попыток', async () => {
@@ -231,7 +271,11 @@ test('настройки, пример данных и резервная коп
   assert.equal((await owner('POST', '/api/demo/load')).status, 200);
   assert.equal((await owner('POST', '/api/demo/load')).status, 409);
   const st3 = (await owner('GET', '/api/state')).body;
-  assert.equal(st3.clients.filter((x) => x.demo).length, 5);
+  assert.equal(st3.clients.filter((x) => x.demo).length, 7);
+  assert.ok(st3.subs.some((x) => x.demo && x.plan === 'ou') && st3.subs.some((x) => x.demo && x.plan === 'max'));
+  const tr = st3.subs.find((x) => x.demo && x.trial);
+  assert.equal(tr.days, 2); assert.equal(tr.price, 144000); // Баланс 92 000 × 2 − 22%, до тысячи
+  assert.ok(st3.clients.some((x) => x.demo && x.swaps.length === 1));
   assert.equal((await owner('POST', '/api/demo/clear')).status, 200);
   const st4 = (await owner('GET', '/api/state')).body;
   assert.equal(st4.clients.filter((x) => x.demo).length, 0);

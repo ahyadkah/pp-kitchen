@@ -118,10 +118,19 @@ function migrate({ backupFn } = {}) {
   if (hasData && backupFn) backupFn('pre-migration');
   for (const m of pending) {
     const sql = fs.readFileSync(path.join(migrationsDir(), m.name), 'utf8');
-    tx(() => {
-      db.exec(sql);
-      run('INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)', m.version, m.name, time.nowIso());
-    });
+    // Пересборка таблицы (новое ограничение CHECK) — с выключенными внешними ключами, как велит документация SQLite;
+    // переключить их можно только вне транзакции, а перед фиксацией проверяем, что ни одна ссылка не порвалась.
+    const noFk = /^--\s*pp:foreign-keys-off/m.test(sql);
+    if (noFk) db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      tx(() => {
+        db.exec(sql);
+        if (noFk && all('PRAGMA foreign_key_check').length) throw new Error(`Миграция ${m.name}: нарушены внешние ключи`);
+        run('INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)', m.version, m.name, time.nowIso());
+      });
+    } finally {
+      if (noFk) db.exec('PRAGMA foreign_keys = ON');
+    }
   }
   return pending.map((m) => m.name);
 }

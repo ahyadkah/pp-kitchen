@@ -7,16 +7,19 @@ const auth = require('./auth');
 const geo = require('./geo');
 const MENU = require('./menu.json');
 
-const PLANS = ['lite', 'bal', 'sport'];
+const PLANS = ['lite', 'bal', 'sport', 'max', 'ou', 'brk'];
+const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
 const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
 const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 const DEF_CFG = {
   brand: 'Ritmo',
-  prices: { lite: 75000, bal: 89000, sport: 109000, trial: 69000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
-  disc: { 6: 3, 12: 5, 24: 8 },
-  kcal: { lite: 1230, bal: 1520, sport: 2020 }, // по техкартам: Баланс ~1520, Lite без полдника ×0,9, Спорт ×1,33
+  prices: { lite: 75000, bal: 89000, sport: 109000, max: 125000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
+  disc: { 6: 3, 12: 7, 24: 12 },
+  trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
+  // по техкартам: Баланс ~1520, Lite без полдника ×0,9, Спорт ×1,33, Спорт+ ×1,53; Обед + ужин и Завтрак (с перекусом) — порции Баланса
+  kcal: { lite: 1230, bal: 1520, sport: 2020, max: 2320, ou: 820, brk: 550 },
   menuStart: '2027-01-18',
   workdays: [1, 2, 3, 4, 5, 6],
   delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
@@ -36,11 +39,13 @@ const now = () => time.nowIso();
 function cfg() {
   const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
   const d = r ? JSON.parse(r.value) : {};
+  // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
+  if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
   return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) } };
 }
 function menu() {
   const c = cfg();
-  return { days: MENU.days, prices: { ...MENU.prices, ...c.ingPrices } };
+  return { days: MENU.days, backup: MENU.backup, backupKcal: MENU.backupKcal, prices: { ...MENU.prices, ...c.ingPrices } };
 }
 function client(id) {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Клиент не найден');
@@ -91,8 +96,8 @@ function state(me) {
   });
   const needed = new Set(subs.map((s) => s.client_id));
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
-    const o = { id: c.id, name: c.name, excl: c.excl, district: c.district };
+    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
+    const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     return o;
   });
@@ -195,6 +200,25 @@ function saveBody(me, id, body) {
     if (text) db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
     bump(); auth.audit(me.id, 'client_body', 'client', id, 'ok');
     return { ok: true };
+  });
+}
+
+// ---------- замена блюд ----------
+const SWAP_KEYS = new Set(MENU.days.flatMap((d) => d.map(([meal, dish]) => meal + '|' + dish)));
+function swapsOf(c) { try { const a = JSON.parse(c.swaps || '[]'); return Array.isArray(a) ? a.filter((k) => SWAP_KEYS.has(k)) : []; } catch { return []; } }
+function saveSwaps(me, id, body) {
+  owner(me);
+  const c = client(id);
+  const list = Array.isArray(body.swaps) ? body.swaps : null;
+  if (!list) throw err.validation('Список блюд не передан', { swaps: 'required' });
+  if (list.length > 40) throw err.validation('Не больше 40 блюд на замену', { swaps: 'max' });
+  const bad = list.find((k) => typeof k !== 'string' || !SWAP_KEYS.has(k));
+  if (bad !== undefined) throw err.validation('Такого блюда нет в меню', { swaps: 'unknown' });
+  const keys = [...new Set(list)].sort();
+  return db.tx(() => {
+    db.run('UPDATE clients SET swaps = ?, updated_at = ? WHERE id = ?', JSON.stringify(keys), now(), c.id);
+    bump(); auth.audit(me.id, 'client_swaps', 'client', c.id, 'ok', { n: keys.length });
+    return { ok: true, swaps: keys };
   });
 }
 
@@ -474,14 +498,15 @@ function saveSettings(me, body) {
     menuStart: V.date(body, 'menuStart', { label: 'Начало цикла меню' }),
     prices: Object.fromEntries(Object.keys(DEF_CFG.prices).map((k) => [k, Math.round(num(p[k], 0, 10000000, 'Цена'))])),
     disc: Object.fromEntries(['6', '12', '24'].map((k) => [k, num(d[k], 0, 50, 'Скидка')])),
-    kcal: Object.fromEntries(Object.keys(DEF_CFG.kcal).map((k) => [k, Math.round(num((body.kcal || {})[k] ?? DEF_CFG.kcal[k], 600, 6000, 'Калорийность рациона'))])),
+    trialPct: num(body.trialPct ?? DEF_CFG.trialPct, 0, 60, 'Скидка на пробные дни'),
+    kcal: Object.fromEntries(Object.keys(DEF_CFG.kcal).map((k) => [k, Math.round(num((body.kcal || {})[k] ?? DEF_CFG.kcal[k], 300, 6000, 'Калорийность рациона'))])),
     workdays: [...new Set(ints(body.workdays))].sort(),
     delivery: (Array.isArray(body.delivery) ? body.delivery : []).map((r) => ({ eve: Number(r && r.eve), days: [...new Set(ints(r && r.days))].sort() }))
       .filter((r) => Number.isInteger(r.eve) && r.eve >= 0 && r.eve <= 6 && r.days.length),
     courierRate: Math.round(num(body.courierRate, 0, 1000000, 'Курьеру за адрес')),
     poolPct: num(body.poolPct, 0, 50, 'Процент бассейну'),
     taxLow: num(body.taxLow, 0, 30, 'Налог'), taxHigh: num(body.taxHigh, 0, 30, 'Налог'),
-    taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr,
+    taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr, ver: 2,
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');
@@ -558,23 +583,27 @@ async function resetPassword(me, id, body) {
 }
 
 // ---------- пример данных ----------
+/** Пробные 2 дня: цена рациона ×2 со скидкой trialPct, округлённо до тысячи. */
+const trialPrice = (c, plan) => Math.round(c.prices[plan] * 2 * (1 - c.trialPct / 100) / 1000) * 1000;
 function loadDemo(me) {
   owner(me);
   const T = time.today(); const d = (n) => time.addDays(T, n); const t = now(); const c = cfg();
-  const price = (plan, days, trial) => (trial ? c.prices.trial : Math.round(c.prices[plan] * days * (1 - (c.disc[days] || 0) / 100) / 100) * 100);
+  const price = (plan, days, trial) => (trial ? trialPrice(c, plan) : Math.round(c.prices[plan] * days * (1 - (c.disc[days] || 0) / 100) / 100) * 100);
   return db.tx(() => {
     if (db.get('SELECT count(*) AS n FROM clients WHERE demo = 1').n) throw err.conflict('demo_exists', 'Пример уже загружен');
     const cl = [
       ['Нигора Каримова', '+998 90 111 22 33', 'Давлатобод', '5-й квартал, дом 14, кв. 8', 'Возле магазина «Гулистон»', 'Ocean', '', '', 'bal', 12, -6, 'now', [41.0207, 71.6052]],
       ['Азиз Турсунов', '+998 91 222 33 44', 'Центр', 'ул. Навои, 27', 'Вход со двора', 'Тренер (промокод)', 'RUSTAM', '', 'sport', 24, -12, 'now', [41.0003, 71.6684]],
       ['Малика Юсупова', '+998 93 333 44 55', 'Чорсу', 'ул. Уйчи, 40, кв. 3', 'Третий подъезд', 'Instagram', '', 'рыба', 'lite', 6, -4, 'now', [40.9951, 71.6593]],
-      ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', 1, 1, 'later', [41.0232, 71.6086]],
-      ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier', null],
+      ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', -2, 1, 'later', [41.0232, 71.6086]],
+      ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier', null, ['Ужин|Хек, запечённый с кабачком и перцем']],
+      ['Бобур Исмоилов', '+998 99 666 77 88', 'Центр', 'ул. Навои, 61', 'Офис на 3-м этаже', 'Тренер (промокод)', 'RUSTAM', '', 'max', 24, -3, 'now', [41.0012, 71.6655]],
+      ['Феруза Каримова', '+998 90 888 99 00', 'Чорсу', 'ул. Уйчи, 18', '', 'Instagram', '', '', 'ou', 12, -1, 'now', [40.9968, 71.6611]],
     ];
-    for (const [name, phone, district, addr, mark, src, promo, excl, plan, days, off, pay, ll] of cl) {
+    for (const [name, phone, district, addr, mark, src, promo, excl, plan, days0, off, pay, ll, swaps] of cl) {
       const id = uuid();
-      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, '', t, t);
-      const sid = uuid(); const trial = days === 1; const pr = price(plan, days, trial);
+      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, swaps, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, JSON.stringify(swaps || []), '', t, t);
+      const sid = uuid(); const trial = days0 < 0; const days = trial ? 2 : days0; const pr = price(plan, days, trial);
       db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
         sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', t, t);
       if (pay === 'now') db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'Click','sub',?,?,?,1,?)", uuid(), off < 0 ? d(off) : T, pr, sid, name, me.id, t);
@@ -640,6 +669,6 @@ function exportJson(me) {
 module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
-  saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  saveSwaps, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   METHODS, ECAT,
 };

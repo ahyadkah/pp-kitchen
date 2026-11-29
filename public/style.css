@@ -432,3 +432,18 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 @media (max-width:640px){.sheet{max-height:min(92vh,calc(100vh - env(safe-area-inset-top,0px) - 12px))}}
 @media print{body::before{display:none}}
 @media (max-width:900px){.top{background:color-mix(in srgb,var(--bg) 97%,transparent)}}
+
+/* Подписка: рационы на весь день и на часть дня; замена блюд */
+.seg.plans .btn{flex:1 1 0;min-width:130px;flex-direction:column;gap:0;line-height:1.25;padding:8px 10px;min-height:58px}
+.seg.plans .btn .hint{font-size:12px;font-weight:500}
+.seg.plans+.hint{margin-top:4px}
+.swg{border:0;margin:0 0 14px;padding:0}
+.swg legend{font-weight:700;font-size:16px;padding:0;margin-bottom:2px}
+.swg>.hint{margin:0 0 6px}
+.swi{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;font-size:15px;line-height:1.35}
+.swi>span{display:grid;gap:2px}
+.swi input{margin-top:1px}
+.swi:has(input:disabled){opacity:.55;cursor:default}
+.ktbl tr.zam td{background:var(--amber-soft)}
+@media (min-width:641px){.kc-plans{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:640px){.kc-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -69,6 +69,7 @@ route('POST', '/api/clients', (c) => dom.createClient(c.me, c.body));
 route('PUT', '/api/clients/:id', (c) => dom.updateClient(c.me, c.params.id, c.body));
 route('POST', '/api/clients/:id/delete', (c) => dom.deleteClient(c.me, c.params.id));
 route('PUT', '/api/clients/:id/body', (c) => dom.saveBody(c.me, c.params.id, c.body));
+route('PUT', '/api/clients/:id/swaps', (c) => dom.saveSwaps(c.me, c.params.id, c.body));
 route('POST', '/api/clients/:id/notes', (c) => dom.addNote(c.me, c.params.id, c.body));
 route('POST', '/api/subs', (c) => dom.createSub(c.me, c.body));
 route('PUT', '/api/subs/:id', (c) => dom.updateSub(c.me, c.params.id, c.body));

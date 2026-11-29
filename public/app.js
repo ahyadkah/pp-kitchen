@@ -129,15 +129,31 @@ async function reload() {
 }
 
 /* ================= календарь, кухня, доставка ================= */
-const PL = { lite: { n: 'Lite', k: 0.9 }, bal: { n: 'Баланс', k: 1 }, sport: { n: 'Спорт', k: 1.33 } };
+/* Рационы готовятся по одному меню. k — множитель порции к «Балансу»; skip — приёмы, которых нет; only — только эти приёмы;
+   load — сколько полного рациона по загрузке кухни (для подсказки о найме). */
+const PL = {
+  lite: { n: 'Lite', k: 0.9, skip: ['Полдник'], full: 1, load: 1 },
+  bal: { n: 'Баланс', k: 1, full: 1, load: 1 },
+  sport: { n: 'Спорт', k: 1.33, full: 1, load: 1 },
+  max: { n: 'Спорт+', k: 1.53, full: 1, load: 1 },
+  ou: { n: 'Обед + ужин', k: 1, only: ['Обед', 'Ужин'], load: 0.6 },
+  brk: { n: 'Завтрак', k: 1, only: ['Завтрак', 'Перекус'], load: 0.3 },
+};
+const PK = Object.keys(PL);
+const inPlan = (p, meal) => { const x = PL[p]; return x.only ? x.only.includes(meal) : !(x.skip || []).includes(meal); };
+const kx = (k) => String(k).replace('.', ',');
+const plCol = (p) => (PL[p].k === 1 ? PL[p].n : `${PL[p].n} ×${kx(PL[p].k)}`);
+const backupOf = (meal) => (S.data.menu.backup || []).find((m) => m[0] === meal);
+const MEALS = ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'];
 const CH = { office: 'Офис', ocean: 'Ocean, предзаказ', uzum: 'Uzum Tezkor', direct: 'Частный заказ', iftar: 'Ифтар' };
 const SRC = ['Ocean', 'Instagram', 'Telegram', 'Тренер (промокод)', 'Сарафанное радио', 'Офис', 'Uzum Tezkor', 'Другое'];
 const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOLITEMS = [['snack', 'Перекус'], ['lunch', 'Ланч-бокс'], ['kids', 'Детский перекус']];
 const TARGET = {
-  A: { rev: [13.0, 41.2, 72.3, 113.9, 152.6, 182.0, 197.3, 203.5, 216.4, 223.8, 229.7, 234.8], profit: [-5.9, -9.8, -1.3, 8.5, 19.4, 30.7, 36.1, 38.2, 30.9, 32.4, 34.1, 35.6] },
-  B: { rev: [10.6, 30.2, 50.3, 71.1, 89.8, 104.6, 115.4, 118.5, 122.4, 124.9, 126.3, 127.7], profit: [-4.0, -3.3, -1.6, 5.3, 11.5, 16.9, 20.6, 21.5, 22.5, 23.1, 23.4, 21.0] },
+  // план 2027 после разбора Grow Food: Спорт+, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
+  A: { rev: [13.1, 41.6, 77.0, 121.2, 162.3, 193.7, 209.9, 216.6, 230.5, 238.4, 244.8, 250.3], profit: [-6.0, -10.2, -1.1, 8.9, 20.4, 31.9, 31.7, 32.8, 31.2, 33.4, 35.2, 36.7] },
+  B: { rev: [10.7, 30.5, 53.6, 75.7, 95.7, 111.4, 123.0, 126.3, 130.7, 133.4, 135.1, 136.7], profit: [-4.1, -3.7, -1.5, 5.5, 11.8, 17.2, 20.9, 21.9, 22.8, 23.5, 23.0, 20.1] },
 };
 const HIRE = { A: [[10, 'повара-заготовщика'], [25, 'фасовщика-мойщика'], [35, 'курьера на оклад'], [55, 'второго повара']], B: [[12, 'помощника-фасовщика']] };
 const isWork = (d) => C().workdays.includes(wd(d));
@@ -165,8 +181,10 @@ function eatDays(s) {
   daysCache.set(key, out); return out;
 }
 const live = () => [...S.subs.values()];
-function rationsOn(D) { const r = { lite: [], bal: [], sport: [] }; for (const s of live()) if (r[s.plan] && eatDays(s).includes(D)) r[s.plan].push(s); return r; }
-const rcount = (r) => r.lite.length + r.bal.length + r.sport.length;
+function rationsOn(D) { const r = Object.fromEntries(PK.map((k) => [k, []])); for (const s of live()) if (r[s.plan] && eatDays(s).includes(D)) r[s.plan].push(s); return r; }
+const rcount = (r) => sum(PK, (k) => r[k].length);
+const rload = (r) => sum(PK, (k) => r[k].length * PL[k].load);
+const rcnt = (r) => Object.fromEntries(PK.map((k) => [k, r[k].length]));
 function subState(s, T) {
   const ds = eatDays(s); if (!ds.length) return { k: 'none', t: 'нет дней', left: 0 };
   const first = ds[0], last = ds[ds.length - 1], left = ds.filter((d) => d >= T).length;
@@ -176,15 +194,31 @@ function subState(s, T) {
   return { k: 'on', t: `осталось ${left} ${plural(left, 'день', 'дня', 'дней')}, до ${fds(last)}`, left, first, last };
 }
 const clientSubs = (cid) => live().filter((s) => s.client_id === cid).sort((a, b) => b.start.localeCompare(a.start));
-function subPrice(plan, days, trial) { const c = C(); if (trial) return c.prices.trial; const d = +(c.disc[String(days)] || 0); return Math.round(c.prices[plan] * days * (1 - d / 100) / 100) * 100; }
+/** Пробные 2 дня — цена рациона ×2 со скидкой из настроек, до тысячи; подписка — по прайсу со скидкой за срок, до сотни. */
+function subPrice(plan, days, trial) { const c = C(), p = +c.prices[plan] || 0; if (trial) return Math.round(p * 2 * (1 - (+c.trialPct || 0) / 100) / 1000) * 1000; const d = +(c.disc[String(days)] || 0); return Math.round(p * days * (1 - d / 100) / 100) * 100; }
 const mealOf = (idx, name) => S.data.menu.days[idx].find((m) => m[0] === name);
 function kitchenFor(P) {
   const dates = eveDates(P), blocks = [];
   for (const D of dates) {
-    const r = rationsOn(D), idx = menuIdx(D);
-    const meals = S.data.menu.days[idx].map(([meal, dish, ing]) => { const lite = meal === 'Полдник' ? 0 : r.lite.length; return { meal, dish, ing, lite, bal: r.bal.length, sport: r.sport.length, eq: lite * 0.9 + r.bal.length + r.sport.length * 1.33 }; });
-    const excl = [...r.lite, ...r.bal, ...r.sport].map((s) => { const c = S.clients.get(s.client_id) || {}; return c.excl ? { name: c.name, plan: PL[s.plan].n, excl: c.excl } : null; }).filter(Boolean);
-    blocks.push({ D, r, idx, meals, excl });
+    const r = rationsOn(D), idx = menuIdx(D), all = PK.flatMap((p) => r[p]), meals = [];
+    const sw = (s) => (S.clients.get(s.client_id) || {}).swaps || [];
+    for (const [meal, dish, ing] of S.data.menu.days[idx]) {
+      // нелюбимое блюдо уходит из основной строки в строку запасного блюда того же приёма
+      const key = meal + '|' + dish, bm = backupOf(meal), n = {}, z = {}; let eq = 0, zeq = 0;
+      for (const p of PK) {
+        n[p] = 0; z[p] = 0; if (!inPlan(p, meal)) continue;
+        for (const s of r[p]) { if (bm && sw(s).includes(key)) { z[p]++; zeq += PL[p].k; } else { n[p]++; eq += PL[p].k; } }
+      }
+      if (eq > 0) meals.push({ meal, dish, ing, n, eq, key: D + '|' + meal });
+      if (zeq > 0) meals.push({ meal, dish: bm[1], ing: bm[2], n: z, eq: zeq, zam: dish, key: D + '|' + meal + '|zam' });
+    }
+    const dayKeys = new Set(S.data.menu.days[idx].map(([m, d]) => m + '|' + d));
+    const excl = all.map((s) => {
+      const c = S.clients.get(s.client_id) || {};
+      const zam = (c.swaps || []).filter((k) => dayKeys.has(k) && inPlan(s.plan, k.split('|')[0]) && backupOf(k.split('|')[0])).map((k) => k.split('|')[0].toLowerCase());
+      return c.excl || zam.length ? { name: c.name, plan: PL[s.plan].n, excl: c.excl || '', zam } : null;
+    }).filter(Boolean);
+    blocks.push({ D, r, idx, meals, excl, used: PK.filter((p) => r[p].length) });
   }
   const ords = [...S.orders.values()].filter((o) => o.date === P);
   const L = sum(ords, (o) => o.lunch), Sn = sum(ords, (o) => o.snack), I = sum(ords, (o) => o.iftar);
@@ -346,15 +380,15 @@ function vToday() {
     <div class="sub">${T === S.data.today ? esc(WDF[wd(T)]) + ', ' + esc(fdl(T)) + ' · ' : ''}${isWork(T) ? 'рабочий день' : 'выходной по графику'}${inRamadan(T) ? ' · Рамадан: наборы для ифтара, реклама на минимуме' : ''}</div></div></div>`;
   const tiles = [];
   const go = (href, label) => `<a class="go" href="${href}" aria-label="${esc(label)}">${ic('arrow')}</a>`;
-  const chips = (r, on) => `<div class="chips"><span class="chip${on === 'lite' ? ' on' : ''}">Lite ${r.lite}</span><span class="chip${on === 'bal' ? ' on' : ''}">Баланс ${r.bal}</span><span class="chip${on === 'sport' ? ' on' : ''}">Спорт ${r.sport}</span></div>`;
-  const cnt = (r) => ({ lite: r.lite.length, bal: r.bal.length, sport: r.sport.length });
-  const cookToday = k.blocks.reduce((acc, b2) => ({ lite: acc.lite + b2.r.lite.length, bal: acc.bal + b2.r.bal.length, sport: acc.sport + b2.r.sport.length }), { lite: 0, bal: 0, sport: 0 });
+  const chips = (r, on) => { const ks = PK.filter((p) => r[p]); return `<div class="chips">${(ks.length ? ks : ['lite', 'bal', 'sport']).map((p) => `<span class="chip${on === p ? ' on' : ''}">${esc(PL[p].n)} ${r[p] || 0}</span>`).join('')}</div>`; };
+  const cnt = rcnt;
+  const cookToday = Object.fromEntries(PK.map((p) => [p, sum(k.blocks, (b2) => b2.r[p].length)]));
   const collect = sum(dl.items, (x) => x.s.collect || 0);
   const okN = dl.items.filter((x) => dget(T, 'ev', x.s.id).status === 'ok').length;
 
   // главная плитка
   if (role === 'cook') {
-    const n = cookToday.lite + cookToday.bal + cookToday.sport;
+    const n = sum(PK, (p) => cookToday[p]);
     tiles.push(`<div class="tile green s2 r2"><div class="lbl">Готовим сегодня</div><div class="sub">${ev.length ? 'на ' + esc(ev.map(fd).join(' и ')) : 'по графику вечером не везём'}</div>${go('#kitchen', 'Открыть задание кухни')}<div class="huge">${n}<i>.</i></div>${chips(cookToday, 'bal')}</div>`);
   } else if (role === 'courier') {
     tiles.push(`<div class="tile green s2 r2"><div class="lbl">Вечером адресов</div><div class="sub">${ev.length ? '19:00–22:00, питание на ' + esc(ev.map(fds).join(' и ')) : 'сегодня вечером доставки нет'}</div>${go('#delivery', 'Открыть маршрут')}<div class="huge">${dl.items.length}<i>.</i></div><div class="chips"><span class="chip on">доставлено ${okN} из ${dl.items.length}</span></div></div>`);
@@ -387,7 +421,7 @@ function vToday() {
       <div class="row"><span class="ava">${esc(initials(e0.cl.name))}</span><span class="sp"><span class="t">${esc(e0.cl.name)}</span><br><span class="small mute">${PL[e0.s.plan].n} · последний день ${esc(fds(e0.st.last))}</span></span></div>
       <div class="row bottom-line"><button class="btn sm" data-act="msg" data-k="renew" data-id="${e0.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="renew" data-id="${e0.s.id}">Продлить</button></div>
       ${ending.length > 1 ? `<div class="small mute">Ещё: ${esc(ending.slice(1).map((x) => x.cl.name).join(', '))}</div>` : ''}` : '<p class="mute">Ни у кого подписка не заканчивается в ближайшие 3 дня.</p>'}</div>`);
-    if (trials.length) tiles.push(`<div class="tile s2"><div class="lbl">Пробный день прошёл — предложите подписку</div><ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul></div>`);
+    if (trials.length) tiles.push(`<div class="tile s2"><div class="lbl">Пробные дни прошли — предложите подписку</div><ul class="list">${trials.map((x) => `<li><span class="sp"><span class="t">${esc(x.cl.name)}</span> <span class="mute">· пробовал ${esc(fds(x.st.last))}</span></span><button class="btn sm" data-act="msg" data-k="trial" data-id="${x.s.id}">${ic('send', 's')}Написать</button></li>`).join('')}</ul></div>`);
     const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
     if (cash.length) tiles.push(`<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>`);
     const ds = debts();
@@ -397,16 +431,17 @@ function vToday() {
     tiles.push(`<a class="tile s2" href="#pool"><div class="lbl">Витрина в Ocean</div><div class="sub">Отметьте, сколько привезли и продали — кнопками «−» и «+»</div><span class="more">Открыть витрину →</span></a>`);
   } else {
     const excl = k.blocks.flatMap((b2) => b2.excl.map((x) => ({ ...x, D: b2.D })));
-    tiles.push(`<div class="tile amber ${role === 'cook' ? 's2' : 'm2'}"><div class="lbl">Исключения в готовке</div>${excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="small">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><b>без: ${esc(x.excl)}</b></li>`).join('')}</ul>` : '<p>Сегодня никому не нужно убирать продукты из блюд.</p>'}</div>`);
+    tiles.push(`<div class="tile amber ${role === 'cook' ? 's2' : 'm2'}"><div class="lbl">Исключения и замены</div>${excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="small">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><b>${esc(exclTxt(x))}</b></li>`).join('')}</ul>` : '<p>Сегодня никому не нужно убирать продукты или менять блюда.</p>'}</div>`);
   }
   if (role === 'cook') tiles.push(`<a class="tile s2" href="#kitchen"><div class="lbl">Закупка</div><div class="sub">Список продуктов на 1, 3 или 6 дней с запасом 5%</div><span class="more">Открыть список →</span></a>`);
   if (own) tiles.push(`<div class="tile">${hireTile()}</div>`);
   return head + `<div class="bento">${tiles.join('')}</div>`;
 }
+const exclTxt = (x) => [x.excl ? 'без: ' + x.excl : '', x.zam.length ? 'замена: ' + x.zam.join(', ') : ''].filter(Boolean).join(' · ');
 function hireTile() {
   const v = C().variant, days = []; let d = S.date, g = 0;
   while (days.length < 12 && g++ < 30) { if (isWork(d)) days.push(d); d = addD(d, -1); }
-  const avg = days.length ? sum(days, (x) => rcount(rationsOn(x))) / days.length : 0;
+  const avg = days.length ? sum(days, (x) => rload(rationsOn(x))) / days.length : 0;
   const steps = HIRE[v] || HIRE.A, next = steps.find(([n]) => avg < n);
   return `<div class="lbl">Когда нанимать</div><div class="big">${avg.toFixed(1).replace('.', ',')}${next ? `<small> / ${next[0]}</small>` : ''}</div>
     ${next ? `<div class="bar"><i data-w="${(avg / next[0] * 100).toFixed(0)}"></i></div><div class="small mute">рационов в день до найма: ${esc(next[1])}</div>` : '<div class="small mute">Все шаги найма по плану пройдены.</div>'}`;
@@ -448,8 +483,8 @@ function calc(c) {
   const target = Math.round((goal === 'lose' ? Math.max(tdee * 0.8, floor) : goal === 'gain' ? tdee * 1.12 : tdee) / 10) * 10;
   const pw = bmi > 30 ? 25 * (h / 100) ** 2 : w; // при ожирении белок считаем от веса при ИМТ 25
   const protein = Math.round(pw * (goal === 'keep' ? 1.3 : 1.6) / 5) * 5;
-  const K = C().kcal || { lite: 1230, bal: 1520, sport: 2020 };
-  const plans = Object.keys(PL).map((k) => ({ k, kcal: +K[k], diff: +K[k] - target }));
+  const K = C().kcal || {};
+  const plans = PK.filter((k) => PL[k].full && +K[k] > 0).map((k) => ({ k, kcal: +K[k], diff: +K[k] - target })).sort((a, b) => a.kcal - b.kcal);
   // похудение — самый сытный рацион, который не выше нормы; набор — самый лёгкий, который не ниже; поддержание — ближайший
   const near = plans.reduce((a, b) => (Math.abs(b.diff) < Math.abs(a.diff) ? b : a));
   const under = plans.filter((p) => p.diff <= 50), over = plans.filter((p) => p.diff >= -50);
@@ -510,9 +545,10 @@ function openClient(id, quiet) {
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
     ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}</dl>
   ${kcSection(c)}
+  ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
-    <div class="row"><b>${PL[s.plan].n}${s.trial ? ' · пробный день' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
+    <div class="row"><b>${PL[s.plan].n}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
     <div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
@@ -520,6 +556,25 @@ function openClient(id, quiet) {
   <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Например: −1,5 кг, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
   ${notes.length ? `<ul class="list">${notes.map((n) => `<li><span class="sp">${esc(n.text)}</span><span class="small mute nw">${esc(fds(n.date))}</span></li>`).join('')}</ul>` : ''}</section>
   <div class="row"><span class="sp"></span><button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
+}
+function swapSection(c) {
+  const sw = c.swaps || [];
+  return `<section class="card"><header><h2>Замена блюд</h2><button class="btn sm" data-act="swaps" data-id="${c.id}">${sw.length ? 'Изменить' : 'Выбрать блюда'}</button></header>
+  ${sw.length ? `<ul class="list">${sw.map((k) => { const [meal, dish] = k.split('|'), bm = backupOf(meal); return `<li><span class="sp"><span class="small mute">${esc(meal)}:</span> ${esc(dish)}</span><span class="small mute">→ ${esc(bm ? bm[1] : 'без замены')}</span></li>`; }).join('')}</ul>` : '<p class="small mute">Если клиент не ест какое-то блюдо из меню, отметьте его: в эти дни повар положит запасное блюдо того же приёма.</p>'}</section>`;
+}
+/** Выбор нелюбимых блюд: все блюда 14-дневного меню по приёмам, под каждым приёмом — его запасное блюдо. */
+function swapForm(id) {
+  const c = S.clients.get(id) || {}, on = new Set(c.swaps || []), days = S.data.menu.days;
+  const groups = MEALS.map((meal) => {
+    const dishes = new Map();
+    days.forEach((d, i) => { for (const [m, dish] of d) if (m === meal) { if (!dishes.has(dish)) dishes.set(dish, []); dishes.get(dish).push(i + 1); } });
+    const bm = backupOf(meal);
+    return `<fieldset class="swg"><legend>${esc(meal)}</legend><p class="hint">Замена: ${esc(bm ? bm[1] : 'нет запасного блюда')}</p>${[...dishes].map(([dish, ds]) => { const k = meal + '|' + dish; return `<label class="swi"><input type="checkbox" name="sw" value="${esc(k)}"${on.has(k) ? ' checked' : ''}${bm ? '' : ' disabled'}><span>${esc(dish)}<span class="hint">день ${ds.join(', ')}</span></span></label>`; }).join('')}</fieldset>`;
+  }).join('');
+  sheet(`<div class="sh"><div><h2 id="sh-title">Замена блюд</h2><div class="sub">${esc(c.name)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="swaps" data-id="${id}"><p class="wide hint">Отметьте блюда, которые клиент не ест. В эти дни вместо них повар положит запасное блюдо того же приёма — оно указано под названием приёма. Аллергии и продукты, которые нельзя, пишите в «Исключить из блюд».</p>
+    <div class="wide">${groups}</div>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
 function clientForm(id) {
   const c = id ? S.clients.get(id) : { src: 'Ocean' };
@@ -541,29 +596,36 @@ function clientForm(id) {
 function subForm(cid, sid, renewFrom, planPref) {
   const c = C(), s = sid ? S.subs.get(sid) : null, kc = calc(S.clients.get(cid) || {});
   let v = s || { plan: PL[planPref] ? planPref : kc ? kc.best.k : 'bal', days: 12, start: nextStart(S.data.today).D, trial: false };
+  const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
   if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
   const hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
-  const dayOpts = [[1, 'Пробный'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
-  const isStd = dayOpts.some(([d]) => d === (v.trial ? 1 : v.days));
+  const dayOpts = [['t', 'Пробные 2 дня'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
+  const isStd = dayOpts.some(([d]) => d === sel0(v));
+  const plBtn = (k, p) => `<label class="btn${k === v.plan ? ' on' : ''}"><input type="radio" name="plan" value="${k}"${k === v.plan ? ' checked' : ''} class="vh">${p.n}${c.kcal[k] ? `<span class="hint nw">~${nf(c.kcal[k])} ккал</span>` : ''}<span class="hint nw">${nf(c.prices[k])}/день</span></label>`;
   sheet(`<div class="sh"><div><h2 id="sh-title">${sid ? 'Изменить подписку' : renewFrom ? 'Продление' : 'Новая подписка'}</h2><div class="sub">${esc((S.clients.get(cid) || {}).name)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <form class="form" data-form="sub" data-id="${sid || ''}" data-cid="${cid}">
-    <div class="f wide">Рацион<div class="seg" role="radiogroup">${Object.entries(PL).map(([k, p]) => `<label class="btn${k === v.plan ? ' on' : ''}"><input type="radio" name="plan" value="${k}"${k === v.plan ? ' checked' : ''} class="vh">${p.n}<span class="hint nw">${nf(c.prices[k])}/день</span></label>`).join('')}</div>${kc ? `<span class="hint">По расчёту калорий подходит «${PL[kc.best.k].n}»: ~${nf(kc.best.kcal)} ккал при норме ${nf(kc.target)}</span>` : ''}</div>
-    <div class="f wide">Дней питания<div class="seg" role="radiogroup">${dayOpts.map(([d, n]) => `<label class="btn${(v.trial ? 1 : v.days) === d ? ' on' : ''}"><input type="radio" name="days" value="${d}"${(v.trial ? 1 : v.days) === d ? ' checked' : ''} class="vh">${n}${c.disc[d] ? `<span class="hint">−${c.disc[d]}%</span>` : ''}</label>`).join('')}<label class="btn${isStd ? '' : ' on'}"><input type="radio" name="days" value="other"${isStd ? '' : ' checked'} class="vh">Другое</label></div></div>
+    <div class="f wide">Рацион на весь день<div class="seg plans" role="radiogroup">${PK.filter((k) => PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div><span class="hint">Часть дня</span><div class="seg plans" role="radiogroup">${PK.filter((k) => !PL[k].full).map((k) => plBtn(k, PL[k])).join('')}</div>${kc ? `<span class="hint">По расчёту калорий подходит «${PL[kc.best.k].n}»: ~${nf(kc.best.kcal)} ккал при норме ${nf(kc.target)}</span>` : ''}</div>
+    <div class="f wide">Дней питания<div class="seg" role="radiogroup">${dayOpts.map(([d, n]) => { const pc = d === 't' ? +c.trialPct : +c.disc[d]; return `<label class="btn${sel0(v) === d ? ' on' : ''}"><input type="radio" name="days" value="${d}"${sel0(v) === d ? ' checked' : ''} class="vh">${n}${pc ? `<span class="hint">−${kx(pc)}%</span>` : ''}</label>`; }).join('')}<label class="btn${isStd ? '' : ' on'}"><input type="radio" name="days" value="other"${isStd ? '' : ' checked'} class="vh">Другое</label></div></div>
     <label class="f" data-other${isStd ? ' hidden' : ''}>Сколько дней<input name="days_other" inputmode="numeric" value="${isStd ? '' : esc(v.days)}"></label>
     <label class="f">Первый день питания<input type="date" name="start" value="${esc(v.start)}" required></label>
-    <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint">Считается по прайсу и скидке, можно поправить</span></label>
-    <div class="wide sub-hint" id="s-hint" data-pauses="${esc((s && s.pauses || []).join(','))}"></div>${hadTrial ? '<p class="wide hint">У клиента уже был пробный день: второй раз по цене пробного не даём.</p>' : ''}
+    <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint" id="p-hint"></span></label>
+    <div class="wide sub-hint" id="s-hint" data-pauses="${esc((s && s.pauses || []).join(','))}"></div>${hadTrial ? '<p class="wide hint">У клиента уже были пробные дни: второй раз по цене пробных не даём.</p>' : ''}
     ${sid ? '' : `<div class="f wide">Оплата<div class="seg" role="radiogroup">${[['now', 'Оплачено сейчас'], ['courier', 'Наличными курьеру'], ['later', 'Позже']].map(([k, n], i) => `<label class="btn${i === 0 ? ' on' : ''}"><input type="radio" name="pay" value="${k}"${i === 0 ? ' checked' : ''} class="vh">${n}</label>`).join('')}</div></div>
     <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option>${m}</option>`).join('')}</select></label>`}
     <label class="f wide">Заметка<input name="note" value="${esc(v.note)}"></label>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
   subHint();
 }
+/** Выбор срока в форме подписки: «t» — пробные 2 дня, «other» — своё число. */
+function subDays(f) { const v = f.days.value; if (v === 't') return { days: 2, trial: true, other: false }; if (v === 'other') return { days: num(f.days_other.value), trial: false, other: true }; return { days: +v, trial: false, other: false }; }
+/** Под ценой — сколько выходит за день питания. */
+function priceHint(f) { const el = $('#p-hint', f); if (!el) return; const { days } = subDays(f), p = num(f.price.value); el.textContent = days > 0 && p > 0 ? `≈ ${nf(Math.round(p / days / 100) * 100)} сум за день · считается по прайсу и скидке, можно поправить` : 'Считается по прайсу и скидке, можно поправить'; }
 /** Подсказка в форме подписки: от выбранного первого дня — когда первая доставка, сколько выездов, последний день. */
 function subHint() {
   const f = $('[data-form=sub]'), el = f && $('#s-hint', f); if (!el) return;
   const T = S.data.today, ns = nextStart(T), start = f.start.value;
-  const other = f.days.value === 'other', days = other ? num(f.days_other.value) : +f.days.value;
+  const { days } = subDays(f);
+  priceHint(f);
   if (!start || !(days > 0)) { el.innerHTML = `<p class="hint">Ближайшая доставка — ${esc(fd(ns.E))} вечером, первый день питания ${esc(fd(ns.D))}.</p>`; return; }
   const ds = eatDays({ start, days, pauses: (el.dataset.pauses || '').split(',').filter(Boolean), stop_at: null });
   if (!ds.length) { el.innerHTML = '<p class="hint warn-t">Не нашлось рабочих дней — проверьте дату.</p>'; return; }
@@ -630,6 +692,10 @@ function orderForm(id) {
 function orderHint() { const f = $('[data-form=order]'); if (!f) return; const p = C().prices; const t = num(f.lunch.value) * p.lunch + num(f.snack.value) * p.snack + num(f.iftar.value) * p.iftar; $('#o-hint').textContent = 'По прайсу: ' + nf(t) + ' сум'; }
 
 /* ================= Кухня ================= */
+function kNote(u) {
+  const L = u.filter((p) => p !== 'bal').map((p) => (p === 'lite' ? 'Lite ×0,9 (без полдника)' : PL[p].only ? `«${PL[p].n}» — только ${PL[p].only.join(' и ').toLowerCase()}` : `${PL[p].n} ×${kx(PL[p].k)}`));
+  return 'Порции пересчитаны в «Баланс»' + (L.length ? ': ' + L.join(', ') + '.' : '.');
+}
 function vKitchen() {
   const P = S.date, k = kitchenFor(P);
   const tick = (key) => { const kk = skey(key); return `<input type="checkbox" data-act="kdone" data-k="${esc(kk)}"${S.marks.has(`${P}|done|${kk}`) ? ' checked' : ''} aria-label="Готово">`; };
@@ -637,15 +703,18 @@ function vKitchen() {
     <div class="row noprint"><button class="btn" data-act="print">${ic('print', 's')}Печать</button><button class="btn" data-act="copykitchen">${ic('copy', 's')}Текст для Telegram</button></div></div>`;
   if (k.morning.length) h += `<section class="card"><header><h2>Утро, до 11:30: заказы на сегодня</h2></header><table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num">Штук</th><th class="c">Готово</th></tr></thead><tbody>${k.morning.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num big">${m.qty}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">Ланч-бокс — обед дня ×1,3 и салат или фрукт.</p></section>`;
   for (const b of k.blocks) {
-    h += `<section class="card"><header><div><h2>Питание на ${esc(fd(b.D))}</h2><div class="small mute">День меню ${b.idx + 1} из 14</div></div><div class="row"><span class="pill">Lite ${b.r.lite.length}</span><span class="pill">Баланс ${b.r.bal.length}</span><span class="pill">Спорт ${b.r.sport.length}</span></div></header>
-    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num hm">Lite ×0,9</th><th class="num hm">Баланс</th><th class="num hm">Спорт ×1,33</th><th class="num">Порций<span class="hm"> «Баланс»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num hm">${m.lite}</td><td class="num hm">${m.bal}</td><td class="num hm">${m.sport}</td><td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(b.D + '|' + m.meal)}</td></tr>`).join('')}</tbody></table><p class="note">Порции пересчитаны в «Баланс»: Lite ×0,9 (без полдника), Спорт ×1,33. Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
-    ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — без: ${esc(x.excl)}`).join('<br>')}</div>` : ''}</section>`;
+    const u = b.used.length ? b.used : ['bal'];
+    h += `<section class="card"><header><div><h2>Питание на ${esc(fd(b.D))}</h2><div class="small mute">День меню ${b.idx + 1} из 14</div></div><div class="row">${u.map((p) => `<span class="pill">${esc(PL[p].n)} ${b.r[p].length}</span>`).join('')}</div></header>
+    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th>${u.map((p) => `<th class="num hm">${esc(plCol(p))}</th>`).join('')}<th class="num">Порций<span class="hm"> «Баланс»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr${m.zam ? ' class="zam"' : ''}><td><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><br>${esc(m.dish)}${m.zam ? `<br><span class="small mute">вместо «${esc(m.zam)}»</span>` : ''}</td>${u.map((p) => `<td class="num hm">${inPlan(p, m.meal) ? m.n[p] : '—'}</td>`).join('')}<td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">${esc(kNote(u))} Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
+    ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — ${esc(exclTxt(x))}`).join('<br>')}</div>` : ''}</section>`;
   }
   if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
   const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
   h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
   ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму</td><td class="hm"></td><td class="num">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
-  h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «Баланс»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}</details>`;
+  const bk = S.data.menu.backup || [];
+  h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «Баланс»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
+  ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;
   return h;
 }
 
@@ -779,11 +848,14 @@ function vSettings() {
     <label class="f">Вариант плана для сравнения<select name="variant"><option value="A"${c.variant === 'A' ? ' selected' : ''}>A — цех, 120 млн</option><option value="B"${c.variant === 'B' ? ' selected' : ''}>B — кухня, 78 млн</option></select></label>
     <label class="f">Первый день цикла меню<input type="date" name="menuStart" value="${esc(c.menuStart)}"></label>
     <header class="wide"><h2>Цены, сум</h2></header>
-    ${[['lite', 'Lite, день'], ['bal', 'Баланс, день'], ['sport', 'Спорт, день'], ['trial', 'Пробный день'], ['lunch', 'Ланч-бокс'], ['snack', 'Перекус'], ['kids', 'Детский перекус'], ['iftar', 'Набор для ифтара']].map(([k, n]) => `<label class="f">${n}<input name="p_${k}" inputmode="numeric" value="${esc(nf(c.prices[k]))}"></label>`).join('')}
-    ${['6', '12', '24'].map((d) => `<label class="f">Скидка за ${d} дней, %<input name="d_${d}" inputmode="decimal" value="${c.disc[d]}"></label>`).join('')}
+    ${[...PK.map((k) => [k, PL[k].n + ', день']), ['lunch', 'Ланч-бокс'], ['snack', 'Перекус'], ['kids', 'Детский перекус'], ['iftar', 'Набор для ифтара']].map(([k, n]) => `<label class="f">${esc(n)}<input name="p_${k}" inputmode="numeric" value="${esc(nf(c.prices[k]))}"></label>`).join('')}
+    <header class="wide"><h2>Скидки за срок</h2></header>
+    <label class="f">Пробные 2 дня, %<input name="trialPct" inputmode="decimal" value="${esc(kx(c.trialPct))}"><span class="hint">Один раз на клиента. Сейчас «Баланс» — ${esc(nf(subPrice('bal', 2, true)))} сум за 2 дня</span></label>
+    ${['6', '12', '24'].map((d) => `<label class="f">Скидка за ${d} ${plural(+d, 'день', 'дня', 'дней')}, %<input name="d_${d}" inputmode="decimal" value="${esc(kx(c.disc[d]))}"><span class="hint">«Баланс» — ${esc(nf(Math.round(subPrice('bal', +d) / +d / 100) * 100))} сум за день</span></label>`).join('')}
+    <p class="wide hint">Чем длиннее подписка, тем дешевле день — так клиенты берут месяц, а не неделю. Если месячная скидка не даёт больше продлений за 2–3 месяца, верните прежние 3/5/8%.</p>
     <header class="wide"><h2>Калорийность рационов, ккал в день</h2></header>
-    ${Object.entries(PL).map(([k, p]) => `<label class="f">${p.n}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
-    <p class="wide hint">По техкартам: Баланс ~1 520, Lite (без полдника, ×0,9) ~1 230, Спорт (×1,33) ~2 020. По этим цифрам подбирается рацион в карточке клиента.</p>
+    ${PK.map((k) => `<label class="f">${esc(PL[k].n)}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
+    <p class="wide hint">По техкартам: Баланс ~1 520, Lite (без полдника, ×0,9) ~1 230, Спорт (×1,33) ~2 020, Спорт+ (×1,53) ~2 320, Обед + ужин ~820, Завтрак с перекусом ~550. Рацион в карточке клиента подбирается из четырёх рационов на весь день.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
@@ -962,7 +1034,11 @@ function handleErr(e) {
 function kitchenText(P) {
   const k = kitchenFor(P), L = [`Кухня, ${fd(P)}`];
   for (const m of k.morning) L.push(`Утро: ${m.meal} — ${m.dish}: ${m.qty} шт`);
-  for (const b of k.blocks) { L.push('', `Питание на ${fd(b.D)} (день меню ${b.idx + 1}): Lite ${b.r.lite.length}, Баланс ${b.r.bal.length}, Спорт ${b.r.sport.length}`); for (const m of b.meals) L.push(`• ${m.meal}: ${m.dish} — ${m.eq.toFixed(1).replace('.', ',')} порц.`); for (const x of b.excl) L.push(`  ! ${x.name} (${x.plan}): без ${x.excl}`); }
+  for (const b of k.blocks) {
+    L.push('', `Питание на ${fd(b.D)} (день меню ${b.idx + 1}): ${(b.used.length ? b.used : ['bal']).map((p) => PL[p].n + ' ' + b.r[p].length).join(', ')}`);
+    for (const m of b.meals) L.push(`• ${m.meal}${m.zam ? ' (замена вместо «' + m.zam + '»)' : ''}: ${m.dish} — ${m.eq.toFixed(1).replace('.', ',')} порц.`);
+    for (const x of b.excl) L.push(`  ! ${x.name} (${x.plan}): ${exclTxt(x)}`);
+  }
   return L.join('\n');
 }
 function routeText(P) {
@@ -972,8 +1048,9 @@ function routeText(P) {
 }
 function msgText(kind, sid) {
   const s = S.subs.get(sid), cl = S.clients.get(s.client_id) || {}, c = C(), st = subState(s, S.date), name = (cl.name || '').split(' ')[0];
-  if (kind === 'trial') return `Здравствуйте, ${name}! Это ${c.brand}. Как вам пробный день? Если понравилось, предлагаю подписку: 6 дней со скидкой ${c.disc['6']}%, 12 дней — ${c.disc['12']}%, 24 дня — ${c.disc['24']}%. «${PL[s.plan].n}» на 12 дней — ${nf(subPrice(s.plan, 12))} сум. Начнём с ${fds(nextStart(S.data.today).D)}?`;
-  return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${c.disc['12']}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${c.disc['24']}%).`;
+  const per = (d) => nf(Math.round(subPrice(s.plan, d) / d / 100) * 100);
+  if (kind === 'trial') return `Здравствуйте, ${name}! Это ${c.brand}. Как вам пробные дни? Если понравилось, предлагаю подписку: чем дольше, тем выгоднее — 6 дней со скидкой ${kx(c.disc['6'])}%, 12 дней — ${kx(c.disc['12'])}%, 24 дня — ${kx(c.disc['24'])}%. «${PL[s.plan].n}» на 24 дня — ${nf(subPrice(s.plan, 24))} сум, это ${per(24)} сум за день. Начнём с ${fds(nextStart(S.data.today).D)}?`;
+  return `Здравствуйте, ${name}! Это ${c.brand}. Ваша подписка «${PL[s.plan].n}» заканчивается ${fds(st.last)}. Продлим? 12 дней — ${nf(subPrice(s.plan, 12))} сум (скидка ${kx(c.disc['12'])}%), 24 дня — ${nf(subPrice(s.plan, 24))} сум (скидка ${kx(c.disc['24'])}%, ${per(24)} сум за день).`;
 }
 
 /* ================= выпадающие списки =================
@@ -1155,6 +1232,7 @@ document.addEventListener('click', async (e) => {
     case 'openclient': openClient(id); break;
     case 'sub': subForm(el.dataset.cid, id, null, el.dataset.plan); break;
     case 'body': bodyForm(id); break;
+    case 'swaps': swapForm(id); break;
     case 'dlvpreset': { const f = el.closest('form'); S.dirty = true; dlvRefresh(f, k); toast('График заполнен — проверьте и сохраните'); break; }
     case 'setstart': { const f = el.closest('form'); if (f && f.start) { f.start.value = k; subHint(); } break; }
     case 'renew': { const s = S.subs.get(id); if (s) subForm(s.client_id, null, s); break; }
@@ -1241,9 +1319,11 @@ document.addEventListener('input', (e) => {
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
   if (f && ['plan', 'days', 'days_other'].includes(t.name)) {
-    const other = f.days.value === 'other'; $('[data-other]', f).hidden = !other;
-    const days = other ? num(f.days_other.value) : +f.days.value; if (days > 0) f.price.value = nf(subPrice(f.plan.value, days, days === 1 && !other));
+    const d = subDays(f); $('[data-other]', f).hidden = !d.other;
+    if (d.days > 0) f.price.value = nf(subPrice(f.plan.value, d.days, d.trial));
+    priceHint(f);
   }
+  if (f && t.name === 'price') priceHint(f);
   if (f && ['days', 'days_other', 'start'].includes(t.name)) subHint();
   if (t.closest('[data-form=body]')) bodyLive();
   if (t.type === 'radio' && t.closest('form')) { for (const r of t.closest('form').querySelectorAll(`input[name="${t.name}"]`)) r.closest('label').classList.toggle('on', r.checked); }
@@ -1268,11 +1348,15 @@ document.addEventListener('submit', async (e) => {
       if (r) openClient(id || r.id);
     }
     if (kind === 'sub') {
-      const other = fdat.days === 'other', days = other ? num(fdat.days_other) : +fdat.days, cid = f.dataset.cid;
-      const body = { client_id: cid, plan: fdat.plan, days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: days === 1 && !other };
+      const d = subDays(f), cid = f.dataset.cid, old = id ? S.subs.get(id) : null;
+      const body = { client_id: cid, plan: fdat.plan, days: d.days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: d.trial || (d.other && !!(old && old.trial)) };
       if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
       const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
       if (r) openClient(cid);
+    }
+    if (kind === 'swaps') {
+      const r = await act('PUT', `/api/clients/${id}/swaps`, { swaps: new FormData(f).getAll('sw') }, 'Замены сохранены');
+      if (r) openClient(id);
     }
     if (kind === 'pause') {
       const mode = e.submitter && e.submitter.value, s = S.subs.get(id);
@@ -1302,9 +1386,11 @@ document.addEventListener('submit', async (e) => {
       const c = C(), prices = {}, disc = {}, ingPrices = {};
       for (const k2 of Object.keys(c.prices)) prices[k2] = num(fdat['p_' + k2]) || c.prices[k2];
       for (const d of ['6', '12', '24']) disc[d] = +String(fdat['d_' + d]).replace(',', '.') || 0;
+      delete prices.trial;
       for (const n of Object.keys(S.data.menu.prices)) { const v = num(fdat['ing_' + n]); if (v && v !== S.data.menu.prices[n]) ingPrices[n] = v; else if (c.ingPrices[n]) ingPrices[n] = c.ingPrices[n]; }
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
-        workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: { lite: num(fdat.k_lite) || c.kcal.lite, bal: num(fdat.k_bal) || c.kcal.bal, sport: num(fdat.k_sport) || c.kcal.sport } };
+        workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
+        trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0 };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
       render(true);
