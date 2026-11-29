@@ -359,7 +359,14 @@ function render(force) {
   } finally { S.painting = false; }
 }
 /** CSP запрещает инлайн-стили: ширины полос выставляем из data-атрибутов. */
+/** Типографика: тире не начинает строку — неразрывный пробел перед « — » в тексте экрана (поля ввода не трогаем). */
+function dashes(root) {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data.includes(' —') && !n.parentElement.closest('textarea, script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+  const list = []; let n; while ((n = w.nextNode())) list.push(n);
+  for (const t of list) t.data = t.data.replace(/ —/g, '\u00a0—');
+}
 function paint(root) {
+  dashes(root);
   for (const el of root.querySelectorAll('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w)) + '%';
   for (const el of root.querySelectorAll('[data-h]')) el.style.height = Math.max(0, Math.min(100, +el.dataset.h)) + '%';
   for (const el of root.querySelectorAll('[data-n]')) el.style.setProperty('--n', el.dataset.n);
@@ -567,7 +574,7 @@ function vSubs() {
   const { out, rows, owes } = subRows(T, f, q);
   const on = rows.filter((r) => r.st.k === 'on'), soon = rows.filter((r) => r.st.k === 'soon'), debt = rows.filter(owes), end3 = rows.filter((r) => r.st.k === 'on' && r.st.left <= 3);
   const paidM = S.pays.filter((p) => p.kind === 'sub' && p.date.slice(0, 7) === M);
-  const big = (n) => (n >= 1e6 ? mln(n) : `<span class="nw">${nf(n)}${NB}сум</span>`);
+  const big = (n) => (n >= 1e6 ? mln(n) : `<span class="nw">${nf(n)}</span> <small>сум</small>`);
   const card = (k, lbl, val, sub, cls = '') => `<button class="tile sstat${cls}${f === k ? ' on' : ''}" data-act="sf" data-k="${k}"><span class="lbl">${lbl}</span><span class="big">${val}</span><span class="small">${sub}</span></button>`;
   const fl = [['active', 'Идут и скоро'], ['unpaid', 'Не оплачены'], ['ending', 'Заканчиваются'], ['ended', 'Закончились'], ['all', 'Все']];
   let h = `<div class="head"><div><h1>Подписки</h1><div class="sub">Сроки и оплата всех подписок · на ${esc(fds(T))}</div></div><button class="btn" data-act="subcsv">${ic('download', 's')}CSV</button></div>
@@ -715,7 +722,7 @@ function kcSection(c) {
 }
 function bodyForm(id) {
   const c = S.clients.get(id) || {}, age = c.birth_year ? +S.data.today.slice(0, 4) - c.birth_year : '';
-  const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, n, h]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}>${n}${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div>`;
+  const seg = (name, opts, cur) => `<div class="seg${opts.some((o) => o[2]) ? ' wraps' : ''}" role="radiogroup">${opts.map(([v, n, h]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}>${n}${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div>`;
   sheet(`<div class="sh"><div><h2 id="sh-title">Данные для расчёта калорий</h2><div class="sub">${esc(c.name)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <form class="form" data-form="body" data-id="${id}">
     <div class="f wide">Пол${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], c.sex)}</div>
@@ -952,7 +959,7 @@ function vKitchen() {
   if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
   const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
   h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
-  ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму</td><td class="hm"></td><td class="num">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
+  ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num hm">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num hm">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму<span class="only-m"> ${money(total)}</span></td><td class="hm"></td><td class="num hm">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
   const bk = S.data.menu.backup || [];
   h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «Баланс»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
   ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;

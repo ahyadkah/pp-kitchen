@@ -458,7 +458,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .seg.dirs .btn{flex:1 1 0;min-width:120px}
 .dirl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
 .dirl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;font-size:14.5px}
-.dirl li>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dirl li>span{overflow-wrap:anywhere;hyphens:auto}
 .dirl .bar{grid-column:1/-1;height:6px;display:block}
 
 /* Что нового */
@@ -484,3 +484,28 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
   .tile.sstat .big{font-size:24px}
   .subl>li>.row{width:100%;justify-content:flex-end}
 }
+
+/* Вёрстка без вылезаний (1.10.1): переносы, узкие телефоны, iPhone */
+p,.hint,.small,.note,.sub,.warnbox,.sub-hint,.list>li>.sp,dd,.empty,label.f{text-wrap:pretty}
+h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
+.pill{max-width:100%;white-space:normal;text-wrap:balance}
+.kc-plan>.small{white-space:nowrap}
+.sheet{overflow-x:hidden;overscroll-behavior-x:none}
+.f>input,.f>select,.f>textarea{min-width:0;max-width:100%}
+@supports (-webkit-touch-callout:none){
+  /* Safari на iPhone даёт полю даты свою ширину и раздвигает окно вбок */
+  input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+}
+.seg.wraps .btn{flex-direction:column;white-space:normal;text-align:center;gap:2px;line-height:1.25;padding:8px 14px}
+.seg.wraps .btn .hint{font-size:12.5px}
+.info-grid dd .num,.info-grid dd a{white-space:normal;overflow-wrap:anywhere}
+.tile.sstat .big small{font-size:.5em;font-weight:700;letter-spacing:0}
+.only-m{display:none}
+@media (max-width:640px){.only-m{display:inline}}
+/* Узкие телефоны: в списке клиентов метки занимают всю ширину под аватаркой */
+@media (max-width:400px){
+  .item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center}
+  .item .body{display:contents}
+  .item .meta{grid-column:1/-1}
+}
+.kc-grid .pill{font-size:12px;padding:2px 8px}
