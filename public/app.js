@@ -594,13 +594,22 @@ function subRow(r, T) {
   return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${pay}</span>
     <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
 }
-/** Отметить оплату из раздела «Подписки»: способ оплаты, сумма — цена подписки. */
-function subPayForm(sid) {
+/** Кнопки «Способ оплаты» — одинаковые в оформлении подписки и при оплате долга. */
+const methodSeg = (m0) => `<div class="seg" role="radiogroup">${METHODS.map((m) => `<label class="btn${m === m0 ? ' on' : ''}"><input type="radio" class="vh" name="method" value="${esc(m)}"${m === m0 ? ' checked' : ''}>${esc(m)}</label>`).join('')}</div>`;
+/** Оплата долга по подписке или заказу: способ выбирается в момент оплаты, сумма — цена; back — вернуться в карточку клиента. */
+function subPayForm(sid, back) {
   const s = S.subs.get(sid); if (!s) return;
-  const cl = S.clients.get(s.client_id) || {}, m0 = s.pay_method || 'наличные';
+  const cl = S.clients.get(s.client_id) || {};
   sheet(`<div class="sh"><div><h2 id="sh-title">Оплата подписки</h2><div class="sub">${esc(cl.name)} · ${esc(subName(s))}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-  <form class="form" data-form="subpay" data-id="${sid}"><p class="wide"><b class="num">${money(s.price)}</b> — запишется в «Деньги» сегодняшним днём.</p>
-    <div class="f wide">Способ оплаты<div class="seg" role="radiogroup">${METHODS.map((m) => `<label class="btn${m === m0 ? ' on' : ''}"><input type="radio" class="vh" name="method" value="${esc(m)}"${m === m0 ? ' checked' : ''}>${esc(m)}</label>`).join('')}</div></div>
+  <form class="form" data-form="subpay" data-id="${sid}"${back ? ' data-back="1"' : ''}><p class="wide"><b class="num">${money(s.price)}</b> — запишется в «Деньги» сегодняшним днём.</p>
+    <div class="f wide">Способ оплаты${methodSeg(s.paid ? s.pay_method : '')}</div>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Оплачено</button></div></form>`);
+}
+function orderPayForm(oid) {
+  const o = S.orders.get(oid); if (!o) return;
+  sheet(`<div class="sh"><div><h2 id="sh-title">Оплата заказа</h2><div class="sub">${esc(o.who || 'Заказ')} · ${esc(fds(o.date))}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="orderpay" data-id="${oid}"><p class="wide"><b class="num">${money(o.total)}</b> — запишется в «Деньги» сегодняшним днём.</p>
+    <div class="f wide">Способ оплаты${methodSeg('')}</div>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Оплачено</button></div></form>`);
 }
 function payNoteText(sid) {
@@ -821,10 +830,11 @@ function subForm(cid, sid, renewFrom, planPref) {
     <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint" id="p-hint"></span></label>
     <div class="wide sub-hint" id="s-hint" data-pauses="${esc((s && s.pauses || []).join(','))}"></div>${hadTrial ? '<p class="wide hint">У клиента уже были пробные дни: второй раз по цене пробных не даём.</p>' : ''}
     ${sid ? '' : `<div class="f wide">Оплата<div class="seg" role="radiogroup">${[['now', 'Оплачено сейчас'], ['courier', 'Наличными курьеру'], ['later', 'Позже']].map(([k, n], i) => `<label class="btn${i === 0 ? ' on' : ''}"><input type="radio" name="pay" value="${k}"${i === 0 ? ' checked' : ''} class="vh">${n}</label>`).join('')}</div></div>
-    <label class="f">Способ оплаты<select name="method">${METHODS.map((m) => `<option>${m}</option>`).join('')}</select></label>`}
+    <div class="f wide" data-paymethod>Способ оплаты${methodSeg('')}</div><p class="wide hint" data-paylater hidden></p>`}
     <label class="f wide">Заметка<input name="note" value="${esc(v.note)}"></label>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
   dirRefresh($('[data-form=sub]'), false);
+  payMode($('[data-form=sub]'));
   subHint();
 }
 /** Форма подписки: подсказка о направлении, подходящие рационы ярче; pick — выбрать рекомендуемый рацион. */
@@ -836,6 +846,14 @@ function dirRefresh(f, pick) {
   $('#d-hint', f).textContent = `${D.d} Обычно берут: ${D.plans.map((k) => '«' + PL[k].n + '»').join(', ')}.`;
   const cur = f.plan.value;
   $('#k-hint', f).textContent = r.kc ? `По расчёту калорий для «${D.n}» подходит «${PL[r.k].n}»: ~${nf(r.p.kcal)} ккал при норме ${nf(r.kc.target)}.` + (r.p.diff < -300 ? ` До нормы не хватает ~${nf(-r.p.diff)} ккал — можно добавить ланч-бокс или перекус.` : '') + (cur !== r.k && PL[cur] ? ` Выбран «${PL[cur].n}».` : '') : '';
+}
+/** Форма подписки: способ оплаты нужен, только если клиент платит сейчас; иначе его выберут при оплате долга. */
+function payMode(f) {
+  const m = $('[data-paymethod]', f), n = $('[data-paylater]', f); if (!m || !f.pay) return;
+  const v = f.pay.value;
+  m.hidden = v !== 'now';
+  n.hidden = v === 'now';
+  n.textContent = v === 'courier' ? 'Курьер заберёт наличные при доставке — оплата запишется, когда он сдаст деньги.' : 'Подписка запишется в долг. Способ оплаты выберете, когда клиент заплатит: «Отметить оплату» в карточке или «Оплачено» в разделе «Подписки».';
 }
 /** Выбор срока в форме подписки: «t» — пробные 2 дня, «other» — своё число. */
 function subDays(f) { const v = f.days.value; if (v === 't') return { days: 2, trial: true, other: false }; if (v === 'other') return { days: num(f.days_other.value), trial: false, other: true }; return { days: +v, trial: false, other: false }; }
@@ -1482,16 +1500,12 @@ document.addEventListener('click', async (e) => {
     case 'paysub': {
       const s = S.subs.get(id); if (!s) break;
       if (s.paid) { if (!(await ask('Снять оплату?', `Оплата ${nf(s.price)} сум будет отменена в «Деньгах».`, { okText: 'Снять', danger: true }))) { openClient(s.client_id); break; } if (await act('POST', `/api/subs/${id}/pay`, { paid: false }, 'Оплата снята')) openClient(s.client_id); break; }
-      const cl = S.clients.get(s.client_id) || {};
-      if (await act('POST', `/api/subs/${id}/pay`, { paid: true, method: s.pay_method || 'наличные' }, 'Оплата записана')) {
-        openClient(s.client_id);
-        if (cl.promo && !clientSubs(s.client_id).some((o) => o.id !== id && o.paid && !o.trial)) toast(`Тренеру ${cl.promo}: 10% = ${nf(s.price * 0.1)} сум — добавьте в расходы`);
-      }
+      subPayForm(id, true);
       break;
     }
     case 'delsub': { const s = S.subs.get(id); if (!s) break; if (await ask('Удалить подписку?', 'Её оплата тоже будет отменена.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/subs/${id}/delete`, {}, 'Подписка удалена')) openClient(s.client_id); } else openClient(s.client_id); break; }
     case 'delclient': { if (await ask('Удалить клиента?', 'Вместе с ним уйдут его подписки.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/clients/${id}/delete`, {}, 'Клиент удалён')) closeSheet(); } else openClient(id); break; }
-    case 'payorder': await act('POST', `/api/orders/${id}/pay`, { paid: true, method: (S.orders.get(id) || {}).pay_method || 'наличные' }, 'Оплата записана'); break;
+    case 'payorder': orderPayForm(id); break;
     case 'delorder': { if (await ask('Удалить заказ?', '', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/orders/${id}/delete`, {}, 'Заказ удалён')) closeSheet(); } else orderForm(id); break; }
     case 'cancelpay': { const r = await ask('Отменить поступление?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/payments/${id}/cancel`, { reason: r }, 'Поступление отменено'); break; }
     case 'cancelexp': { const r = await ask('Отменить расход?', 'Запись останется в истории с причиной отмены.', { input: 'Причина', okText: 'Отменить', danger: true }); if (r) await act('POST', `/api/expenses/${id}/cancel`, { reason: r }, 'Расход отменён'); break; }
@@ -1571,6 +1585,7 @@ document.addEventListener('input', (e) => {
     priceHint(f);
   }
   if (f && t.name === 'price') priceHint(f);
+  if (f && t.name === 'pay') payMode(f);
   if (f && ['days', 'days_other', 'start'].includes(t.name)) subHint();
   if (t.closest('[data-form=body]')) bodyLive();
   if (t.type === 'radio' && t.closest('form')) { for (const r of t.closest('form').querySelectorAll(`input[name="${t.name}"]`)) r.closest('label').classList.toggle('on', r.checked); }
@@ -1597,14 +1612,21 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'sub') {
       const d = subDays(f), cid = f.dataset.cid, old = id ? S.subs.get(id) : null;
       const body = { client_id: cid, plan: fdat.plan, goal: fdat.goal || '', days: d.days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: d.trial || (d.other && !!(old && old.trial)) };
-      if (!id) { body.pay = fdat.pay; body.method = fdat.method; }
+      if (!id) {
+        if (fdat.pay === 'now' && body.price > 0 && !fdat.method) { toast('Выберите способ оплаты'); return; }
+        body.pay = fdat.pay; if (fdat.pay === 'now') body.method = fdat.method;
+      }
       const r = await act(id ? 'PUT' : 'POST', id ? `/api/subs/${id}` : '/api/subs', body, 'Подписка сохранена');
       if (r) openClient(cid);
     }
+    if (kind === 'subpay' || kind === 'orderpay') {
+      if (!fdat.method) { toast('Выберите способ оплаты'); return; }
+    }
+    if (kind === 'orderpay') { if (await act('POST', `/api/orders/${id}/pay`, { paid: true, method: fdat.method }, 'Оплата записана')) closeSheet(); }
     if (kind === 'subpay') {
       const s = S.subs.get(id), cl = s && S.clients.get(s.client_id) || {};
-      if (s && await act('POST', `/api/subs/${id}/pay`, { paid: true, method: fdat.method || 'наличные' }, 'Оплата записана')) {
-        closeSheet();
+      if (s && await act('POST', `/api/subs/${id}/pay`, { paid: true, method: fdat.method }, 'Оплата записана')) {
+        if (f.dataset.back) openClient(s.client_id); else closeSheet();
         if (cl.promo && !clientSubs(s.client_id).some((o) => o.id !== id && o.paid && !o.trial)) toast(`Тренеру ${cl.promo}: 10% = ${nf(s.price * 0.1)} сум — добавьте в расходы`);
       }
     }
