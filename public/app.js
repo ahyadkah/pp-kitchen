@@ -122,10 +122,12 @@ function index(d) {
   if (!S.date) S.date = d.today;
   if (!S.ui.month) S.ui.month = d.today.slice(0, 7);
 }
+/** Сборка — «коммит-хэш файлов»; перезагрузка нужна, только если изменились сами файлы программы, а не, например, README. */
+const assetsOf = (b) => String(b).split('-').pop();
 async function reload() {
   const d = await api('GET', '/api/state');
   index(d);
-  if (d.build && S.build && d.build !== S.build) S.newVersion = true;
+  if (d.build && S.build && assetsOf(d.build) !== assetsOf(S.build)) { S.newVersion = true; S.nextVersion = d.version; }
   // после обновления — один раз сказать, до какой версии обновились (первый вход ничего не показывает)
   if (d.version && !S.verChecked) {
     S.verChecked = true;
@@ -1595,7 +1597,7 @@ async function check() {
   try {
     const r = await api('GET', '/api/rev');
     if (S.offline) { S.offline = false; render(); }
-    if (r.build && S.build && r.build !== S.build && !S.newVersion) { S.newVersion = true; S.nextVersion = r.version; render(); }
+    if (r.build && S.build && assetsOf(r.build) !== assetsOf(S.build) && !S.newVersion) { S.newVersion = true; S.nextVersion = r.version; render(); }
     if (r.rev !== S.rev) await reload();
   } catch (e) {
     if (e.status === 401) { clearInterval(poll); boot(); return; }
