@@ -707,9 +707,10 @@ function kcSection(c) {
   const [bc, bk] = bmiCat(r.bmi);
   return `<section class="card kc"><header><h2>Калории и рацион</h2><button class="btn sm" data-act="body" data-id="${c.id}">Изменить данные</button></header>
     <div class="kc-grid"><div class="kc-main"><b>${nf(r.target)}</b><span>ккал в день — норма для цели «${GOAL[r.goal]}»</span></div><div><b>${nf(r.tdee)}</b><span>ккал тратит за день</span></div><div><b>${r.bmi.toFixed(1).replace('.', ',')}</b><span>ИМТ · <span class="pill ${bk}">${bc}</span></span></div><div><b>${r.protein}${NB}г</b><span>белка в день</span></div></div>
-    <div class="kc-plans">${r.plans.map((p) => `<div class="kc-plan${p.k === r.best.k ? ' on' : ''}"><b>${PL[p.k].n}${p.k === r.best.k ? ` ${ic('check', 's')}` : ''}</b><span class="kc-k">~${nf(p.kcal)} ккал</span><span class="small">${p.diff === 0 ? 'ровно норма' : (p.diff > 0 ? '+' : '−') + nf(Math.abs(p.diff)) + ' к норме'}</span></div>`).join('')}</div>
+    <div class="kc-plans" role="radiogroup" aria-label="Рацион">${r.plans.map((p) => `<button type="button" role="radio" aria-checked="${p.k === r.best.k}" class="kc-plan${p.k === r.best.k ? ' on' : ''}" data-act="kcpick" data-k="${p.k}"><b>${PL[p.k].n}${ic('check', 's')}</b><span class="kc-k">~${nf(p.kcal)} ккал</span><span class="small nw">${nf(C().prices[p.k])}/день</span><span class="small">${p.diff === 0 ? 'ровно норма' : (p.diff > 0 ? '+' : '−') + nf(Math.abs(p.diff)) + ' к норме'}</span>${p.k === r.best.k ? '<span class="kc-rec">рекомендуем</span>' : ''}</button>`).join('')}</div>
+    <p class="hint">Рацион подобран по норме калорий. Нажмите на другой, чтобы оформить его.</p>
     <p>${esc(kcRec(r))}</p>${r.warn.map((w) => `<p class="hint warn-t">${esc(w)}</p>`).join('')}
-    <div class="row"><button class="btn sm pri" data-act="sub" data-cid="${c.id}" data-plan="${r.best.k}">${ic('plus', 's')}Оформить «${PL[r.best.k].n}»</button></div>
+    <div class="row"><button class="btn sm pri" data-act="sub" data-cid="${c.id}" data-plan="${r.best.k}" data-kcgo>${ic('plus', 's')}<span>Оформить «${PL[r.best.k].n}»</span></button></div>
     <p class="hint">${c.sex === 'm' ? 'Мужчина' : 'Женщина'}, ${r.age} ${plural(r.age, 'год', 'года', 'лет')}, ${c.height_cm} см, ${kgf(c.weight_kg)} кг · активность: ${ACT[c.activity][1].toLowerCase()}. Ориентир по формуле Миффлина — Сан Жеора, не замена консультации врача.</p></section>`;
 }
 function bodyForm(id) {
@@ -811,7 +812,8 @@ function clientForm(id) {
 function subForm(cid, sid, renewFrom, planPref) {
   const c = C(), s = sid ? S.subs.get(sid) : null, cl = S.clients.get(cid) || {};
   const dd = dirDefault(cl);
-  const dir = s ? dirOf(s) : renewFrom ? dirOf(renewFrom) : PL[planPref] ? (DIR[dd].plans.includes(planPref) ? dd : GOAL_PLAN[planPref]) : dd;
+  // рацион, выбранный в «Калориях и рационе», не меняет направление: оно — по цели клиента
+  const dir = s ? dirOf(s) : renewFrom ? dirOf(renewFrom) : PL[planPref] && !GOAL[cl.goal] && !DIR[dd].plans.includes(planPref) ? GOAL_PLAN[planPref] : dd;
   let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextStart(S.data.today).D, trial: false };
   const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
   if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
@@ -1485,6 +1487,13 @@ document.addEventListener('click', async (e) => {
     case 'client': clientForm(id); break;
     case 'openclient': openClient(id); break;
     case 'sub': subForm(el.dataset.cid, id, null, el.dataset.plan); break;
+    case 'kcpick': {
+      // выбор рациона вручную в «Калориях и рационе»: подсветка и кнопка «Оформить» — на выбранный
+      const box = el.closest('.kc'); if (!box) break;
+      for (const b of box.querySelectorAll('.kc-plan')) { const on = b === el; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+      const go = $('[data-kcgo]', box); if (go) { go.dataset.plan = k; $('span', go).textContent = `Оформить «${PL[k].n}»`; }
+      break;
+    }
     case 'body': bodyForm(id); break;
     case 'swaps': swapForm(id); break;
     case 'dlvpreset': { const f = el.closest('form'); S.dirty = true; dlvRefresh(f, k); toast('График заполнен — проверьте и сохраните'); break; }

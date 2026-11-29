@@ -402,7 +402,12 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .kc-grid .kc-main{background:var(--hero);color:#fff}
 .kc-grid .kc-main span{color:rgba(255,255,255,.85)}
 .kc-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-.kc-plan{display:grid;gap:2px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface)}
+.kc-plan{display:grid;gap:2px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:var(--surface);font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
+.kc-plan b .i{display:none}
+.kc-plan.on b .i{display:inline-block}
+.kc-plan:hover{border-color:var(--brand)}
+.kc-plan>span{min-width:0;overflow-wrap:anywhere}
+.kc-rec{font-size:12px;font-weight:600;color:var(--brand);margin-top:2px}
 .kc-plan b{display:flex;align-items:center;gap:6px}
 .kc-plan .small{color:var(--mute)}
 .kc-plan.on{border-color:var(--brand);background:var(--brand-soft)}
