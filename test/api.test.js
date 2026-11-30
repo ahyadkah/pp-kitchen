@@ -516,3 +516,23 @@ test('SMS: шлюз Eskiz — вход, отправка, повторный в�
     require('../server/sms').resetToken(); gw.close();
   }
 });
+
+test('клиент: имя и фамилия раздельно, старый запрос с одним name тоже работает', async () => {
+  const a = await owner('POST', '/api/clients', { first_name: '  Гульноза ', last_name: 'Абдуллаева', phone: '+998 90 321 00 11' });
+  assert.equal(a.status, 200);
+  const get = async (id) => (await owner('GET', '/api/state')).body.clients.find((x) => x.id === id);
+  let c = await get(a.body.id);
+  assert.deepEqual([c.first_name, c.last_name, c.name], ['Гульноза', 'Абдуллаева', 'Гульноза Абдуллаева']);
+  assert.equal((await owner('PUT', `/api/clients/${a.body.id}`, { first_name: 'Гульноза', last_name: 'Каримова' })).status, 200);
+  c = await get(a.body.id);
+  assert.equal(c.name, 'Гульноза Каримова');
+  assert.equal((await owner('POST', '/api/clients', { first_name: '', last_name: 'Без имени' })).status, 400);
+  const b = await owner('POST', '/api/clients', { name: 'Ойша  Тошпулатова Бахтиёровна' });
+  c = await get(b.body.id);
+  assert.deepEqual([c.first_name, c.last_name], ['Ойша', 'Тошпулатова Бахтиёровна']);
+  const one = await owner('POST', '/api/clients', { name: 'Офис' });
+  c = await get(one.body.id);
+  assert.deepEqual([c.first_name, c.last_name, c.name], ['Офис', '', 'Офис']);
+  // повару клиенты без подписки не видны
+  assert.equal((await cook('GET', '/api/state')).body.clients.find((x) => x.id === a.body.id), undefined);
+});

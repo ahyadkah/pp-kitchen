@@ -136,7 +136,7 @@ function state(me) {
   });
   const needed = new Set(subs.map((s) => s.client_id));
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off };
+    if (isO) return { id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -168,9 +168,19 @@ function state(me) {
 }
 
 // ---------- клиенты ----------
+/** Имя и фамилия — раздельно (first_name, last_name); name = «Имя Фамилия».
+    Старые запросы с одним name делятся: первое слово — имя, остальное — фамилия. */
+function nameFields(body) {
+  const has = (k) => typeof body[k] === 'string' && body[k].trim();
+  let first, last;
+  if (has('first_name') || has('last_name')) { first = str(body, 'first_name', 'Имя', 60, 1); last = str(body, 'last_name', 'Фамилия', 60); }
+  else { const n = str(body, 'name', 'Имя', 120, 1).replace(/\s+/g, ' '); const i = n.indexOf(' '); first = i > 0 ? n.slice(0, i) : n; last = i > 0 ? n.slice(i + 1) : ''; }
+  first = first.replace(/\s+/g, ' '); last = last.replace(/\s+/g, ' ');
+  return { first_name: first, last_name: last, name: [first, last].filter(Boolean).join(' ') };
+}
 function clientFields(body) {
   return {
-    name: str(body, 'name', 'Имя', 120, 1), phone: str(body, 'phone', 'Телефон', 40), district: str(body, 'district', 'Район', 80),
+    ...nameFields(body), phone: str(body, 'phone', 'Телефон', 40), district: str(body, 'district', 'Район', 80),
     addr: str(body, 'addr', 'Адрес', 200), mark: str(body, 'mark', 'Ориентир', 200), src: str(body, 'src', 'Источник', 60),
     promo: str(body, 'promo', 'Промокод', 40), excl: str(body, 'excl', 'Исключения', 200), note: str(body, 'note', 'Заметка', 1000),
     geo: geo.read(body, false), sms_off: V.bool(body, 'sms_off', false) ? 1 : 0,
@@ -182,8 +192,8 @@ function createClient(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const g = f.geo || { lat: null, lng: null };
-    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, sms_off, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, t, t);
+    db.run('INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, promo, excl, note, sms_off, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, t, t);
     bump(); auth.audit(me.id, 'client_create', 'client', id, 'ok');
     return { id };
   });
@@ -194,8 +204,8 @@ function updateClient(me, id, body) {
   const f = clientFields(body);
   const g = f.geo || { lat: cur.lat, lng: cur.lng };
   return db.tx(() => {
-    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, sms_off=?, updated_at=? WHERE id=?',
-      f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, now(), id);
+    db.run('UPDATE clients SET name=?, first_name=?, last_name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, sms_off=?, updated_at=? WHERE id=?',
+      f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, now(), id);
     bump(); return { id };
   });
 }
@@ -659,7 +669,7 @@ function smsDue(c, T, hh) {
   const S = c.sms, out = [], phone = smsPhone(c);
   const cls = new Map(db.all('SELECT * FROM clients WHERE deleted_at IS NULL AND demo = 0 AND sms_off = 0').filter((x) => sms.normPhone(x.phone)).map((x) => [x.id, x]));
   const subs = db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND demo = 0 AND start >= ?', time.addDays(T, -120)).filter((s) => cls.has(s.client_id));
-  const vars = (cl, s, x) => ({ имя: firstName(cl.name), рацион: PLAN_N[s.plan] || '', телефон: telShort(phone), ...x });
+  const vars = (cl, s, x) => ({ имя: firstName(cl.first_name || cl.name), рацион: PLAN_N[s.plan] || '', телефон: telShort(phone), ...x });
   if (S.delivery.on && hh >= S.delivery.hour) {
     const ev = eveDatesOf(T, c);
     if (ev.length) for (const s of subs) {
@@ -856,7 +866,8 @@ function loadDemo(me) {
     ];
     for (const [name, phone, district, addr, mark, src, promo, excl, plan, days0, off, pay, ll, swaps] of cl) {
       const id = uuid();
-      db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, swaps, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, JSON.stringify(swaps || []), '', t, t);
+      const nf2 = nameFields({ name });
+      db.run('INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, promo, excl, swaps, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)', id, name, nf2.first_name, nf2.last_name, phone, district, addr, mark, ll ? ll[0] : null, ll ? ll[1] : null, src, promo, excl, JSON.stringify(swaps || []), '', t, t);
       const sid = uuid(); const trial = days0 < 0; const days = trial ? 2 : days0; const pr = price(plan, days, trial);
       db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
         sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', GOAL_PLAN[plan], t, t);

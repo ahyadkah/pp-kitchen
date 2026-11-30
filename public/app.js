@@ -860,12 +860,15 @@ function swapForm(id) {
     <div class="wide">${groups}</div>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
+/** «Имя Фамилия» → [имя, фамилия]: для клиентов, у которых фамилия ещё не записана отдельно. */
+const splitName = (n) => { const t = String(n || '').trim().replace(/\s+/g, ' '), i = t.indexOf(' '); return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, '']; };
 function clientForm(id) {
   const c = id ? S.clients.get(id) : { src: 'Ocean' };
   const dists = [...new Set([...S.clients.values()].map((x) => x.district).filter(Boolean))];
   sheet(`<div class="sh"><h2 id="sh-title">${id ? 'Изменить клиента' : 'Новый клиент'}</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <form class="form" data-form="client" data-id="${id || ''}">
-    <label class="f">Имя<input name="name" required maxlength="120" value="${esc(c.name)}" autocomplete="off"></label>
+    <label class="f">Имя<input name="first_name" required maxlength="60" value="${esc(c.first_name ?? splitName(c.name)[0])}" autocomplete="off"></label>
+    <label class="f">Фамилия<input name="last_name" maxlength="60" value="${esc(c.last_name ?? splitName(c.name)[1])}" autocomplete="off"></label>
     <label class="f">Телефон<input name="phone" inputmode="tel" value="${esc(c.phone)}" placeholder="+998 90 123 45 67"></label>
     <label class="f">Район или махалля<input name="district" list="dl-d" value="${esc(c.district)}"><datalist id="dl-d">${dists.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></label>
     <label class="f">Адрес<input name="addr" value="${esc(c.addr)}"></label>
@@ -1840,7 +1843,7 @@ document.addEventListener('submit', async (e) => {
   try {
     if (kind === 'ask') { const r = sheetCtx.ask; closeSheet(); if (r) r(fdat.v ?? true); return; }
     if (kind === 'client') {
-      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note, sms_off: 'sms_off' in fdat }, 'Клиент сохранён');
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { first_name: fdat.first_name, last_name: fdat.last_name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note, sms_off: 'sms_off' in fdat }, 'Клиент сохранён');
       if (r) openClient(id || r.id);
     }
     if (kind === 'sub') {
