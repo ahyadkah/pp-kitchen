@@ -500,6 +500,9 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 @supports (-webkit-touch-callout:none){
   /* Safari на iPhone даёт полю даты свою ширину и раздвигает окно вбок */
   input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+  /* без своего оформления Safari прижимает дату к верху поля: высота строки = высота поля без рамки, дата по центру */
+  input[type=date]{line-height:44px;padding-top:0;padding-bottom:0}
+  input[type=date]::-webkit-date-and-time-value{line-height:44px;min-height:44px;margin:0}
 }
 .seg.wraps .btn{flex-direction:column;white-space:normal;text-align:center;gap:2px;line-height:1.25;padding:8px 14px}
 .seg.wraps .btn .hint{font-size:12.5px}
