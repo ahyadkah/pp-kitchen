@@ -148,7 +148,7 @@ const PL = {
   mini: { n: 'Ritmo Start', s: 'Start', skip: ['Полдник'], full: 1, load: 1 },
   lite: { n: 'Ritmo Lite', s: 'Lite', skip: ['Полдник'], full: 1, load: 1 },
   bal: { n: 'Ritmo Balance', s: 'Balance', full: 1, load: 1 },
-  bal2: { n: 'Ritmo Standart', s: 'Standart', full: 1, load: 1 },
+  bal2: { n: 'Ritmo Standard', s: 'Standard', full: 1, load: 1 },
   sport: { n: 'Ritmo Pro', s: 'Pro', full: 1, load: 1 },
   max: { n: 'Ritmo Max', s: 'Max', full: 1, load: 1 },
   mass: { n: 'Ritmo Ultra', s: 'Ultra', full: 1, load: 1 },

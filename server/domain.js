@@ -21,7 +21,7 @@ const DEF_CFG = {
   prices: { mini: 65000, lite: 75000, bal: 89000, bal2: 99000, sport: 109000, max: 125000, mass: 145000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 7, 24: 12 },
   trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
-  // Ritmo Start, Lite, Balance, Standart, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
+  // Ritmo Start, Lite, Balance, Standard, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
   // Balance — ровно по техкартам (~1530); множители порций остальных кухня считает из этих калорий
   kcal: { mini: 1000, lite: 1250, bal: 1500, bal2: 1750, sport: 2000, max: 2250, mass: 2500, ou: 820, brk: 550 },
   menuStart: '2027-01-18',
