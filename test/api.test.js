@@ -202,15 +202,15 @@ test('калории: данные клиента, вес в заметках, �
 
 test('график доставки: каждый день питания ровно в одной доставке', async () => {
   const c = (await owner('GET', '/api/state')).body.cfg;
-  assert.deepEqual(c.kcal, { mini: 1020, lite: 1230, bal: 1520, bal2: 1790, sport: 2020, max: 2320, mass: 2700, ou: 820, brk: 550 });
+  assert.deepEqual(c.kcal, { mini: 1000, lite: 1250, bal: 1500, bal2: 1750, sport: 2000, max: 2250, mass: 2500, ou: 820, brk: 550 });
   const put = (delivery, extra = {}) => owner('PUT', '/api/settings', { ...c, delivery, ...extra });
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }])).status, 400); // понедельник без доставки
   assert.equal((await put([{ eve: 1, days: [2, 3] }, { eve: 2, days: [3, 4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // среда дважды
   assert.equal((await put([{ eve: 1, days: [2, 3, 5] }, { eve: 3, days: [4] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }])).status, 400); // пятница за 4 дня
-  const ok = await put([{ eve: 1, days: [2] }, { eve: 2, days: [3] }, { eve: 3, days: [4] }, { eve: 4, days: [5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }, { eve: 6, days: [] }], { kcal: { lite: 1250, bal: 1500, sport: 2000 } });
+  const ok = await put([{ eve: 1, days: [2] }, { eve: 2, days: [3] }, { eve: 3, days: [4] }, { eve: 4, days: [5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }, { eve: 6, days: [] }], { kcal: { lite: 1200, bal: 1550, sport: 2100 } });
   assert.equal(ok.status, 200);
   const c2 = (await owner('GET', '/api/state')).body.cfg;
-  assert.equal(c2.delivery.length, 6); assert.equal(c2.kcal.bal, 1500);
+  assert.equal(c2.delivery.length, 6); assert.equal(c2.kcal.bal, 1550);
   assert.equal((await put(c.delivery, { kcal: c.kcal })).status, 200);
 });
 
@@ -303,6 +303,10 @@ test('меню: 14 дней по 5 приёмов, у каждого проду�
   const m = (await owner('GET', '/api/state')).body.menu;
   assert.equal(m.days.length, 14);
   for (const d of m.days) assert.deepEqual(d.map((x) => x[0]), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
+  // калории приёмов по техкартам: из них кухня считает множители порций; день Ritmo Balance — около 1500 ккал
+  assert.deepEqual(Object.keys(m.mealKcal), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
+  const day = Object.values(m.mealKcal).reduce((a, b) => a + b, 0);
+  assert.ok(day > 1450 && day < 1600, String(day));
   for (const [, , ing] of [...m.days.flat(), ...m.backup]) for (const [n, g] of ing) { assert.ok(m.prices[n] > 0, n); assert.ok(g > 0, n); }
   const keys = new Set(m.days.flat().map(([a, b]) => a + '|' + b));
   // замены из миграции 010 могли указывать на блюда, которые 011 убрала, поэтому проверяем последнюю
@@ -332,7 +336,7 @@ test('настройки, пример данных и резервная коп
   assert.equal(st3.clients.filter((x) => x.demo).length, 7);
   assert.ok(st3.subs.some((x) => x.demo && x.plan === 'ou') && st3.subs.some((x) => x.demo && x.plan === 'max'));
   const tr = st3.subs.find((x) => x.demo && x.trial);
-  assert.equal(tr.days, 2); assert.equal(tr.price, 144000); // Баланс 92 000 × 2 − 22%, до тысячи
+  assert.equal(tr.days, 2); assert.equal(tr.price, 144000); // Ritmo Balance 92 000 × 2 − 22%, до тысячи
   assert.ok(st3.clients.some((x) => x.demo && x.swaps.length === 1));
   assert.equal((await owner('POST', '/api/demo/clear')).status, 200);
   const st4 = (await owner('GET', '/api/state')).body;

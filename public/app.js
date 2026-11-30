@@ -139,23 +139,38 @@ async function reload() {
 }
 
 /* ================= календарь, кухня, доставка ================= */
-/* Рационы готовятся по одному меню. k — множитель порции к «Балансу»; skip — приёмы, которых нет; only — только эти приёмы;
-   load — сколько полного рациона по загрузке кухни (для подсказки о найме). */
+/* Рационы готовятся по одному меню. n — название, s — коротко для узких колонок; skip — приёмы, которых нет; only — только эти приёмы;
+   load — сколько полного рациона по загрузке кухни (для подсказки о найме). Множитель порции к Ritmo Balance — kOf(), из калорий в настройках. */
 const PL = {
-  mini: { n: 'Мини', k: 0.75, skip: ['Полдник'], full: 1, load: 1 },
-  lite: { n: 'Lite', k: 0.9, skip: ['Полдник'], full: 1, load: 1 },
-  bal: { n: 'Баланс', k: 1, full: 1, load: 1 },
-  bal2: { n: 'Баланс+', k: 1.18, full: 1, load: 1 },
-  sport: { n: 'Спорт', k: 1.33, full: 1, load: 1 },
-  max: { n: 'Спорт+', k: 1.53, full: 1, load: 1 },
-  mass: { n: 'Макс', k: 1.78, full: 1, load: 1 },
-  ou: { n: 'Обед + ужин', k: 1, only: ['Обед', 'Ужин'], load: 0.6 },
-  brk: { n: 'Завтрак', k: 1, only: ['Завтрак', 'Перекус'], load: 0.3 },
+  mini: { n: 'Ritmo Start', s: 'Start', skip: ['Полдник'], full: 1, load: 1 },
+  lite: { n: 'Ritmo Lite', s: 'Lite', skip: ['Полдник'], full: 1, load: 1 },
+  bal: { n: 'Ritmo Balance', s: 'Balance', full: 1, load: 1 },
+  bal2: { n: 'Ritmo Standart', s: 'Standart', full: 1, load: 1 },
+  sport: { n: 'Ritmo Pro', s: 'Pro', full: 1, load: 1 },
+  max: { n: 'Ritmo Max', s: 'Max', full: 1, load: 1 },
+  mass: { n: 'Ritmo Ultra', s: 'Ultra', full: 1, load: 1 },
+  ou: { n: 'Ritmo Duo', s: 'Duo', only: ['Обед', 'Ужин'], load: 0.6 },
+  brk: { n: 'Ritmo Morning', s: 'Morning', only: ['Завтрак', 'Перекус'], load: 0.3 },
 };
 const PK = Object.keys(PL);
 const inPlan = (p, meal) => { const x = PL[p]; return x.only ? x.only.includes(meal) : !(x.skip || []).includes(meal); };
 const kx = (k) => String(k).replace('.', ',');
-const plCol = (p) => (PL[p].k === 1 ? PL[p].n : `${PL[p].n} ×${kx(PL[p].k)}`);
+/** Множитель порции к Ritmo Balance (Balance — ровно по техкартам). Считается из калорий в настройках:
+    рацион без полдника добирает его калории остальными приёмами; Duo и Morning — порции Balance, только свои приёмы. */
+function kOf(p) {
+  const x = PL[p]; if (!x || x.only || p === 'bal') return 1;
+  const K = C().kcal || {}, mk = (S.data && S.data.menu && S.data.menu.mealKcal) || {};
+  const all = sum(MEALS, (m) => mk[m]), inc = sum(MEALS.filter((m) => inPlan(p, m)), (m) => mk[m]);
+  const k = (+K[p] / +K.bal) * (all > 0 && inc > 0 ? all / inc : 1);
+  return Number.isFinite(k) && k > 0 ? Math.round(k * 100) / 100 : 1;
+}
+/** Подсказка в настройках: сколько даёт техкарта и какие множители порций получились из калорий. */
+function kcalHint() {
+  const mk = (S.data && S.data.menu && S.data.menu.mealKcal) || {}, day = Math.round(sum(MEALS, (m) => mk[m]) / 10) * 10;
+  const L = PK.filter((p) => p !== 'bal' && !PL[p].only).map((p) => `${PL[p].s} ×${kx(kOf(p))}${PL[p].skip ? ' (без полдника)' : ''}`);
+  return `${PL.bal.n} готовится ровно по техкартам${day ? ` (~${nf(day)} ккал)` : ''}. Остальные порции кухня считает из калорий выше, после сохранения: ${L.join(', ')}. ${PL.ou.n} и ${PL.brk.n} — порции Balance, только свои приёмы. Рацион в карточке клиента подбирается из рационов на весь день.`;
+}
+const plCol = (p) => (kOf(p) === 1 ? PL[p].s : `${PL[p].s} ×${kx(kOf(p))}`);
 /* Направления подписки — программы по цели. plans — подходящие рационы (первый — по умолчанию),
    calc — цель для расчёта калорий. Цена зависит только от рациона. */
 const DIR = {
@@ -176,7 +191,7 @@ const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перев
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOLITEMS = [['snack', 'Перекус'], ['lunch', 'Ланч-бокс'], ['kids', 'Детский перекус']];
 const TARGET = {
-  // план 2027 после разбора Grow Food: Спорт+, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
+  // план 2027 после разбора Grow Food: Ritmo Max, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
   A: { rev: [13.1, 41.6, 77.0, 121.2, 162.3, 193.7, 209.9, 216.6, 230.5, 238.4, 244.8, 250.3], profit: [-6.0, -10.2, -1.1, 8.9, 20.4, 31.9, 31.7, 32.8, 31.2, 33.4, 35.2, 36.7] },
   B: { rev: [10.7, 30.5, 53.6, 75.7, 95.7, 111.4, 123.0, 126.3, 130.7, 133.4, 135.1, 136.7], profit: [-4.1, -3.7, -1.5, 5.5, 11.8, 17.2, 20.9, 21.9, 22.8, 23.5, 23.0, 20.1] },
 };
@@ -226,13 +241,14 @@ function kitchenFor(P) {
   const dates = eveDates(P), blocks = [];
   for (const D of dates) {
     const r = rationsOn(D), idx = menuIdx(D), all = PK.flatMap((p) => r[p]), meals = [];
+    const kp = Object.fromEntries(PK.map((p) => [p, kOf(p)]));
     const sw = (s) => (S.clients.get(s.client_id) || {}).swaps || [];
     for (const [meal, dish, ing] of S.data.menu.days[idx]) {
       // нелюбимое блюдо уходит из основной строки в строку запасного блюда того же приёма
       const key = meal + '|' + dish, bm = backupOf(meal), n = {}, z = {}; let eq = 0, zeq = 0;
       for (const p of PK) {
         n[p] = 0; z[p] = 0; if (!inPlan(p, meal)) continue;
-        for (const s of r[p]) { if (bm && sw(s).includes(key)) { z[p]++; zeq += PL[p].k; } else { n[p]++; eq += PL[p].k; } }
+        for (const s of r[p]) { if (bm && sw(s).includes(key)) { z[p]++; zeq += kp[p]; } else { n[p]++; eq += kp[p]; } }
       }
       if (eq > 0) meals.push({ meal, dish, ing, n, eq, key: D + '|' + meal });
       if (zeq > 0) meals.push({ meal, dish: bm[1], ing: bm[2], n: z, eq: zeq, zam: dish, key: D + '|' + meal + '|zam' });
@@ -941,8 +957,8 @@ function orderHint() { const f = $('[data-form=order]'); if (!f) return; const p
 
 /* ================= Кухня ================= */
 function kNote(u) {
-  const L = u.filter((p) => p !== 'bal').map((p) => (PL[p].only ? `«${PL[p].n}» — только ${PL[p].only.join(' и ').toLowerCase()}` : `${PL[p].n} ×${kx(PL[p].k)}${PL[p].skip ? ' (без ' + PL[p].skip.join(', ').toLowerCase() + 'а)' : ''}`));
-  return 'Порции пересчитаны в «Баланс»' + (L.length ? ': ' + L.join(', ') + '.' : '.');
+  const L = u.filter((p) => p !== 'bal').map((p) => (PL[p].only ? `«${PL[p].n}» — только ${PL[p].only.join(' и ').toLowerCase()}` : `${PL[p].n} ×${kx(kOf(p))}${PL[p].skip ? ' (без ' + PL[p].skip.join(', ').toLowerCase() + 'а)' : ''}`));
+  return `Порции пересчитаны в «${PL.bal.n}»` + (L.length ? ': ' + L.join(', ') + '.' : '.');
 }
 function vKitchen() {
   const P = S.date, k = kitchenFor(P);
@@ -953,7 +969,7 @@ function vKitchen() {
   for (const b of k.blocks) {
     const u = b.used.length ? b.used : ['bal'];
     h += `<section class="card"><header><div><h2>Питание на ${esc(fd(b.D))}</h2><div class="small mute">День меню ${b.idx + 1} из 14</div></div><div class="row">${u.map((p) => `<span class="pill">${esc(PL[p].n)} ${b.r[p].length}</span>`).join('')}</div></header>
-    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th>${u.map((p) => `<th class="num hm">${esc(plCol(p))}</th>`).join('')}<th class="num">Порций<span class="hm"> «Баланс»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr${m.zam ? ' class="zam"' : ''}><td><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><br>${esc(m.dish)}${m.zam ? `<br><span class="small mute">вместо «${esc(m.zam)}»</span>` : ''}</td>${u.map((p) => `<td class="num hm">${inPlan(p, m.meal) ? m.n[p] : '—'}</td>`).join('')}<td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">${esc(kNote(u))} Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
+    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th>${u.map((p) => `<th class="num hm">${esc(plCol(p))}</th>`).join('')}<th class="num">Порций<span class="hm"> «${PL.bal.s}»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr${m.zam ? ' class="zam"' : ''}><td><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><br>${esc(m.dish)}${m.zam ? `<br><span class="small mute">вместо «${esc(m.zam)}»</span>` : ''}</td>${u.map((p) => `<td class="num hm">${inPlan(p, m.meal) ? m.n[p] : '—'}</td>`).join('')}<td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">${esc(kNote(u))} Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
     ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — ${esc(exclTxt(x))}`).join('<br>')}</div>` : ''}</section>`;
   }
   if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
@@ -961,7 +977,7 @@ function vKitchen() {
   h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
   ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num hm">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num hm">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму<span class="only-m"> ${money(total)}</span></td><td class="hm"></td><td class="num hm">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
   const bk = S.data.menu.backup || [];
-  h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «Баланс»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
+  h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «${PL.bal.n}»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
   ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;
   return h;
 }
@@ -1098,12 +1114,12 @@ function vSettings() {
     <header class="wide"><h2>Цены, сум</h2></header>
     ${[...PK.map((k) => [k, PL[k].n + ', день']), ['lunch', 'Ланч-бокс'], ['snack', 'Перекус'], ['kids', 'Детский перекус'], ['iftar', 'Набор для ифтара']].map(([k, n]) => `<label class="f">${esc(n)}<input name="p_${k}" inputmode="numeric" value="${esc(nf(c.prices[k]))}"></label>`).join('')}
     <header class="wide"><h2>Скидки за срок</h2></header>
-    <label class="f">Пробные 2 дня, %<input name="trialPct" inputmode="decimal" value="${esc(kx(c.trialPct))}"><span class="hint">Один раз на клиента. Сейчас «Баланс» — ${esc(nf(subPrice('bal', 2, true)))} сум за 2 дня</span></label>
-    ${['6', '12', '24'].map((d) => `<label class="f">Скидка за ${d} ${plural(+d, 'день', 'дня', 'дней')}, %<input name="d_${d}" inputmode="decimal" value="${esc(kx(c.disc[d]))}"><span class="hint">«Баланс» — ${esc(nf(Math.round(subPrice('bal', +d) / +d / 100) * 100))} сум за день</span></label>`).join('')}
+    <label class="f">Пробные 2 дня, %<input name="trialPct" inputmode="decimal" value="${esc(kx(c.trialPct))}"><span class="hint">Один раз на клиента. Сейчас «${PL.bal.n}» — ${esc(nf(subPrice('bal', 2, true)))} сум за 2 дня</span></label>
+    ${['6', '12', '24'].map((d) => `<label class="f">Скидка за ${d} ${plural(+d, 'день', 'дня', 'дней')}, %<input name="d_${d}" inputmode="decimal" value="${esc(kx(c.disc[d]))}"><span class="hint">«${PL.bal.n}» — ${esc(nf(Math.round(subPrice('bal', +d) / +d / 100) * 100))} сум за день</span></label>`).join('')}
     <p class="wide hint">Чем длиннее подписка, тем дешевле день — так клиенты берут месяц, а не неделю. Если месячная скидка не даёт больше продлений за 2–3 месяца, верните прежние 3/5/8%.</p>
     <header class="wide"><h2>Калорийность рационов, ккал в день</h2></header>
     ${PK.map((k) => `<label class="f">${esc(PL[k].n)}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
-    <p class="wide hint">По техкартам: Мини (без полдника, ×0,75) ~1 020, Lite (без полдника, ×0,9) ~1 230, Баланс ~1 520, Баланс+ (×1,18) ~1 790, Спорт (×1,33) ~2 020, Спорт+ (×1,53) ~2 320, Макс (×1,78) ~2 700, Обед + ужин ~820, Завтрак с перекусом ~550. Рацион в карточке клиента подбирается из рационов на весь день.</p>
+    <p class="wide hint">${esc(kcalHint())}</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
