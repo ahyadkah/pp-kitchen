@@ -35,9 +35,10 @@ const DEF_CFG = {
   // SMS клиентам: выключены, пока владелец не включит; без логина Eskiz — тестовый режим (только журнал)
   sms: {
     on: false, phone: '',
-    delivery: { on: true, hour: 17, text: 'Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}' },
-    renew: { on: true, hour: 11, days: 2, text: 'Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}' },
-    welcome: { on: true, text: 'Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.' },
+    // каждое SMS — не длиннее 70 знаков (одно SMS кириллицей), даже с самым длинным именем
+    delivery: { on: true, hour: 17, text: 'Ritmo: {имя}, привезём питание сегодня 19–22. {телефон}' },
+    renew: { on: true, hour: 11, days: 2, text: 'Ritmo: {имя}, подписка до {дата}. Продлить: {телефон}' },
+    welcome: { on: true, text: 'Ritmo: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22' },
   },
 };
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
@@ -56,9 +57,15 @@ function bump() {
 const rev = () => parseInt(db.getMeta('rev') || '0', 10);
 const b = (v) => (v ? 1 : 0);
 const now = () => time.nowIso();
+/** Тексты по умолчанию из 1.18.0 были длиннее 70 знаков — такие заменяются новыми, короткими. */
+const SMS_OLD = {
+  delivery: 'Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}',
+  renew: 'Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}',
+  welcome: 'Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.',
+};
 function smsCfg(x) {
-  const D = DEF_CFG.sms, v = x || {};
-  return { ...D, ...v, delivery: { ...D.delivery, ...(v.delivery || {}) }, renew: { ...D.renew, ...(v.renew || {}) }, welcome: { ...D.welcome, ...(v.welcome || {}) } };
+  const D = DEF_CFG.sms, v = x || {}, part = (k) => { const o = { ...D[k], ...(v[k] || {}) }; if (o.text === SMS_OLD[k]) o.text = D[k].text; return o; };
+  return { ...D, ...v, delivery: part('delivery'), renew: part('renew'), welcome: part('welcome') };
 }
 function cfg() {
   const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
@@ -618,10 +625,23 @@ function smsPhone(c) {
   const o = db.get("SELECT phone FROM staff WHERE role = 'owner' ORDER BY created_at LIMIT 1");
   return o ? o.phone : '';
 }
-const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+const SMS_MAX = 70; // одно SMS кириллицей
+const NAME_MAX = 12;
+const firstName = (n) => (String(n || '').trim().split(/\s+/)[0] || '').slice(0, NAME_MAX);
+const telShort = (p) => String(p || '').replace(/[^\d+]/g, '');
+/** Длина SMS с самыми длинными подстановками: имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв». */
+function smsWorst(text, phone) {
+  return smsFill(text, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) }).length;
+}
+/** Страховка при отправке: не длиннее 70 знаков — обрезаем по слову. */
+function smsFit(text) {
+  const t = String(text).trim(); if (t.length <= SMS_MAX) return t;
+  const cut = t.slice(0, SMS_MAX), sp = cut.lastIndexOf(' ');
+  return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–—-]+$/, '');
+}
 /** Отправить одно SMS и записать в журнал. С тем же kind и ref второе не уходит (уникальный индекс). */
-async function smsSend({ kind, ref = '', client: cl = null, phone, text, staff = null }) {
-  const id = uuid();
+async function smsSend({ kind, ref = '', client: cl = null, phone, text: raw, staff = null }) {
+  const id = uuid(), text = smsFit(raw);
   try {
     db.run("INSERT INTO sms_log(id, created_at, client_id, kind, ref, phone, text, status, staff_id) VALUES (?,?,?,?,?,?,?,'sending',?)", id, now(), cl ? cl.id : null, kind, ref, phone || '', text, staff);
   } catch (e) { if (/UNIQUE/i.test(e.message)) return { skipped: true }; throw e; }
@@ -639,7 +659,7 @@ function smsDue(c, T, hh) {
   const S = c.sms, out = [], phone = smsPhone(c);
   const cls = new Map(db.all('SELECT * FROM clients WHERE deleted_at IS NULL AND demo = 0 AND sms_off = 0').filter((x) => sms.normPhone(x.phone)).map((x) => [x.id, x]));
   const subs = db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND demo = 0 AND start >= ?', time.addDays(T, -120)).filter((s) => cls.has(s.client_id));
-  const vars = (cl, s, x) => ({ имя: firstName(cl.name), рацион: PLAN_N[s.plan] || '', телефон: phone, ...x });
+  const vars = (cl, s, x) => ({ имя: firstName(cl.name), рацион: PLAN_N[s.plan] || '', телефон: telShort(phone), ...x });
   if (S.delivery.on && hh >= S.delivery.hour) {
     const ev = eveDatesOf(T, c);
     if (ev.length) for (const s of subs) {
@@ -694,7 +714,8 @@ async function smsTest(me, body) {
   owner(me);
   const phone = typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : me.phone;
   if (!sms.normPhone(phone)) throw err.validation('Неверный номер телефона', { phone: 'format' });
-  const text = typeof body.text === 'string' && body.text.trim() ? body.text.trim().slice(0, 480) : 'Это тест от Eskiz';
+  const text = typeof body.text === 'string' && body.text.trim() ? body.text.trim() : 'Это тест от Eskiz';
+  if (text.length > SMS_MAX) throw err.validation(`Текст длиннее ${SMS_MAX} знаков`, { text: 'max' });
   const r = await smsSend({ kind: 'test', phone, text, staff: me.id });
   if (r.status === 'error') throw err.conflict('sms_error', r.error);
   return r;
@@ -725,7 +746,13 @@ function saveSettings(me, body) {
       const b = body.sms, D = DEF_CFG.sms, o = (k) => b[k] || {};
       const txt = (k) => (typeof o(k).text === 'string' && o(k).text.trim() ? o(k).text.trim().slice(0, 480) : D[k].text);
       const hour = (k, l) => Math.round(num(o(k).hour ?? D[k].hour, 9, 20, l));
-      return { on: !!b.on, phone: typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '',
+      const phone = typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '';
+      const ph = phone || smsPhone({ sms: { phone: '' } });
+      for (const [k, l] of [['delivery', 'Доставка сегодня вечером'], ['renew', 'Подписка заканчивается'], ['welcome', 'Подписка оформлена']]) {
+        const n = smsWorst(txt(k), ph);
+        if (n > SMS_MAX) throw err.validation(`SMS «${l}» может выйти до ${n} знаков — сократите на ${n - SMS_MAX}, чтобы уложиться в одно SMS (${SMS_MAX})`);
+      }
+      return { on: !!b.on, phone,
         delivery: { on: !!o('delivery').on, hour: hour('delivery', 'Час SMS о доставке'), text: txt('delivery') },
         renew: { on: !!o('renew').on, hour: hour('renew', 'Час SMS о продлении'), days: Math.round(num(o('renew').days ?? D.renew.days, 1, 5, 'За сколько дней напоминать о продлении')), text: txt('renew') },
         welcome: { on: !!o('welcome').on, text: txt('welcome') } };
@@ -898,6 +925,6 @@ module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
-  fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, PLAN_N,
+  fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
   METHODS, ECAT,
 };

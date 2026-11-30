@@ -1193,20 +1193,26 @@ function payForm() {
 let staffCache = null, sysCache = null, smsCache = null;
 /* ---------- SMS клиентам: подсказки в настройках ---------- */
 const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка' };
-/** Сколько SMS займёт текст: кириллица — 70 знаков в одном, 67 в каждом при длинном; латиница — 160 и 153. */
-const smsSeg = (t) => { const u = /[^\x00-\x7F]/.test(t), one = u ? 70 : 160, part = u ? 67 : 153; return t.length <= one ? 1 : Math.ceil(t.length / part); };
+const SMS_MAX = 70; // одно SMS кириллицей — дешевле всего
+const smsTel = () => String(C().sms.phone || (S.me && S.me.phone) || '').replace(/[^\d+]/g, '');
+const smsFillC = (text, v) => String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+/** Пример SMS и самая длинная версия (имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв»): она должна уложиться в 70 знаков. */
+function smsCheck(text) {
+  const ex = smsFillC(text, { имя: 'Нигора', рацион: PL.bal.n, дата: '26 дек', дни: '1 и 2 дек', доставка: '1 дек', телефон: smsTel() });
+  const worst = smsFillC(text, { имя: 'Ш'.repeat(12), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: smsTel() }).length;
+  return { ex, worst, ok: worst <= SMS_MAX };
+}
 function smsPreview(text) {
-  const v = { имя: 'Нигора', рацион: PL.bal.n, дата: '26 дек', дни: '1 и 2 дек', доставка: '1 дек', телефон: C().sms.phone || (S.me && S.me.phone) || '' };
-  const t = String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
-  return `Пример: «${t}» — ${t.length} ${plural(t.length, 'знак', 'знака', 'знаков')}, ${smsSeg(t)} SMS`;
+  const x = smsCheck(text);
+  return `Пример: «${x.ex}» — ${x.ex.length} ${plural(x.ex.length, 'знак', 'знака', 'знаков')}. С самым длинным именем — до ${x.worst} из ${SMS_MAX}${x.ok ? '' : `: сократите на ${x.worst - SMS_MAX}, иначе не сохранится`}.`;
 }
 function smsFields(c) {
   const m = c.sms, hours = (name, v) => `<select name="${name}">${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}"${h === +v ? ' selected' : ''}>${h}:00</option>`).join('')}</select>`;
-  const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="480">${esc(v)}</textarea><span class="hint" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
+  const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="120" rows="2">${esc(v)}</textarea><span class="hint${smsCheck(v).ok ? '' : ' err'}" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
   return `<header class="wide"><h2>SMS-оповещения клиентов</h2></header>
     <label class="chk wide"><input type="checkbox" name="sms_on"${m.on ? ' checked' : ''}> Отправлять SMS клиентам (с 9:00 до 21:00, каждое — один раз)</label>
     <label class="f">Телефон для ответа<input name="sms_phone" value="${esc(m.phone)}" placeholder="${esc((S.me && S.me.phone) || '+998 90 123 45 67')}"><span class="hint">Подставляется вместо {телефон}; пусто — ваш номер</span></label>
-    <p class="wide hint">В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Одно SMS — 70 знаков кириллицей; длиннее — дороже.</p>
+    <p class="wide hint">В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Каждое SMS — не длиннее 70 знаков, чтобы уходило одним SMS: программа проверяет текст с самым длинным именем и не сохранит длиннее, а при отправке обрежет лишнее.</p>
     <label class="chk wide"><input type="checkbox" name="sms_d_on"${m.delivery.on ? ' checked' : ''}> <span><b>Доставка сегодня вечером</b> — в дни доставки</span></label>
     <label class="f">Во сколько${hours('sms_d_h', m.delivery.hour)}</label>${tx('sms_d_t', 'd', m.delivery.text)}
     <label class="chk wide"><input type="checkbox" name="sms_r_on"${m.renew.on ? ' checked' : ''}> <span><b>Подписка заканчивается</b> — кроме пробных и уже продливших</span></label>
@@ -1802,7 +1808,7 @@ document.addEventListener('input', (e) => {
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
-  if (t.dataset && t.dataset.smsprev) { const h = $('#smsprev-' + t.dataset.smsprev); if (h) h.textContent = smsPreview(t.value); }
+  if (t.dataset && t.dataset.smsprev) { const h = $('#smsprev-' + t.dataset.smsprev); if (h) { h.textContent = smsPreview(t.value); h.classList.toggle('err', !smsCheck(t.value).ok); } }
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
   if (f && t.name === 'goal') { for (const r of f.querySelectorAll('input[name=goal]')) r.closest('label').classList.toggle('on', r.checked); dirRefresh(f, true); }
