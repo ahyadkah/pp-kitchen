@@ -299,6 +299,16 @@ test('замена нелюбимых блюд', async () => {
   assert.equal((await owner('PUT', `/api/clients/${clientId}/swaps`, { swaps: [] })).status, 200);
 });
 
+test('меню: 14 дней по 5 приёмов, у каждого продукта есть цена, замены переносятся на новые блюда', async () => {
+  const m = (await owner('GET', '/api/state')).body.menu;
+  assert.equal(m.days.length, 14);
+  for (const d of m.days) assert.deepEqual(d.map((x) => x[0]), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
+  for (const [, , ing] of [...m.days.flat(), ...m.backup]) for (const [n, g] of ing) { assert.ok(m.prices[n] > 0, n); assert.ok(g > 0, n); }
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'server', 'migrations', '010_menu_grow.sql'), 'utf8');
+  const keys = new Set(m.days.flat().map(([a, b]) => a + '|' + b));
+  for (const [, to] of sql.matchAll(/'"[^"]+"', '"([^"]+)"'\)/g)) assert.ok(keys.has(to), to);
+});
+
 test('неверный пароль и ограничение попыток', async () => {
   const x = client();
   for (let i = 0; i < 8; i++) assert.equal((await x('POST', '/api/auth/login', { phone: '+998 99 000 00 00', password: 'nopenope' })).status, 401);
