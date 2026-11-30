@@ -131,7 +131,9 @@ test('повар и курьер: свои права и свои данные',
   const cs = (await cook('GET', '/api/state')).body;
   assert.equal(cs.payments, undefined); assert.equal(cs.expenses, undefined);
   assert.equal(cs.subs[0].price, undefined);
-  assert.equal(cs.clients[0].phone, undefined);
+  // для наклейки на коробку повар видит телефон и адрес клиента, но не цены и оплаты
+  assert.equal(cs.clients[0].phone, '+998 90 555 66 77'); assert.equal(cs.clients[0].addr, 'ул. Навои, 1');
+  assert.equal(cs.clients[0].lat, undefined); assert.equal(cs.clients[0].weight_kg, undefined);
   // повар отмечает «готово» только за сегодня; прошлые и будущие дни меняет владелец
   assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'done', key: 'Завтрак', on: true })).status, 200);
   assert.equal((await cook('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 403);
@@ -422,4 +424,19 @@ test('доставленные приёмы: сервер считает сум�
   // приёмов в дне — как в интерфейсе: у каждого рациона своё число
   assert.deepEqual(Object.keys(dom.MEALS_N).sort(), ['bal', 'bal2', 'brk', 'mass', 'max', 'mini', 'lite', 'ou', 'sport'].sort());
   assert.equal(dom.MEALS_N.ou, 2); assert.equal(dom.MEALS_N.mini, 4); assert.equal(dom.MEALS_N.bal, 5);
+});
+
+test('наклейки: КБЖУ каждого продукта меню и настройки наклейки', async () => {
+  const st = (await owner('GET', '/api/state')).body, m = st.menu;
+  for (const [, , ing] of [...m.days.flat(), ...m.backup]) for (const [n] of ing) { assert.ok(Array.isArray(m.nutr[n]) && m.nutr[n].length === 4, n); }
+  // день Ritmo Balance по КБЖУ продуктов — те же ~1530 ккал, что в техкартах
+  const day = (d) => d.reduce((a, [, , ing]) => a + ing.reduce((b, [n, g]) => b + g / 100 * m.nutr[n][0], 0), 0);
+  const avg = m.days.reduce((a, d) => a + day(d), 0) / m.days.length;
+  assert.ok(Math.abs(avg - Object.values(m.mealKcal).reduce((a, b) => a + b, 0)) < 5, String(avg));
+  assert.deepEqual(st.cfg.label, { w: 58, h: 40, shelf: 48, store: '+2…+6 °C' });
+  const put = (label) => owner('PUT', '/api/settings', { ...st.cfg, label });
+  assert.equal((await put({ w: 10, h: 40, shelf: 48, store: 'x' })).status, 400);
+  assert.equal((await put({ w: 40, h: 30, shelf: 72, store: '+4 °C' })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C' });
+  assert.equal((await put(st.cfg.label)).status, 200);
 });

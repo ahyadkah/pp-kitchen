@@ -29,6 +29,8 @@ const DEF_CFG = {
   delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
   courierRate: 8000, poolPct: 10, variant: 'A', taxLow: 1, taxHigh: 4, taxThr: 1000000000, vatThr: 4944000000,
   ingPrices: {},
+  // наклейки для термопринтера: размер, мм; срок годности, часов от дня готовки; условия хранения
+  label: { w: 58, h: 40, shelf: 48, store: '+2…+6 °C' },
 };
 
 // ---------- общие помощники ----------
@@ -49,13 +51,13 @@ function cfg() {
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) } };
 }
 function menu() {
   const c = cfg();
   // цены, заданные владельцем, только для продуктов, которые есть в меню (старые — например, хека — не показываем)
   const own = Object.fromEntries(Object.entries(c.ingPrices).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)));
-  return { days: MENU.days, backup: MENU.backup, backupKcal: MENU.backupKcal, mealKcal: MENU.mealKcal, prices: { ...MENU.prices, ...own } };
+  return { days: MENU.days, backup: MENU.backup, backupKcal: MENU.backupKcal, mealKcal: MENU.mealKcal, nutr: MENU.nutr, prices: { ...MENU.prices, ...own } };
 }
 function client(id) {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Клиент не найден');
@@ -116,6 +118,8 @@ function state(me) {
     if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
+    // повар клеит на коробку наклейку с телефоном и адресом клиента
+    else if (me.role === 'cook') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark });
     return o;
   });
   const orderRows = isO ? db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date >= ?', time.addDays(T, -800))
@@ -610,6 +614,10 @@ function saveSettings(me, body) {
     poolPct: num(body.poolPct, 0, 50, 'Процент бассейну'),
     taxLow: num(body.taxLow, 0, 30, 'Налог'), taxHigh: num(body.taxHigh, 0, 30, 'Налог'),
     taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr, ver: 2,
+    label: (() => { const l = body.label || {}, D = DEF_CFG.label; return {
+      w: Math.round(num(l.w ?? D.w, 25, 120, 'Ширина наклейки, мм')), h: Math.round(num(l.h ?? D.h, 15, 120, 'Высота наклейки, мм')),
+      shelf: Math.round(num(l.shelf ?? D.shelf, 6, 240, 'Срок годности, часов')),
+      store: typeof l.store === 'string' && l.store.trim() ? l.store.trim().slice(0, 40) : D.store }; })(),
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');

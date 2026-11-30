@@ -999,6 +999,10 @@ function vKitchen() {
     ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — ${esc(exclTxt(x))}`).join('<br>')}</div>` : ''}</section>`;
   }
   if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
+  const lx = labelsFor(P), lb = lx.boxes.length, lm = sum(lx.boxes, (b) => b.meals.length);
+  if (lb) h += `<section class="card noprint"><header><div><h2>Наклейки для термопринтера</h2><div class="small mute">${nf(lb)} ${plural(lb, 'коробка', 'коробки', 'коробок')} и ${nf(lm)} ${plural(lm, 'контейнер', 'контейнера', 'контейнеров')} · наклейка ${nf(lx.L.w)}×${nf(lx.L.h)} мм</div></div>
+    <div class="row"><button class="btn" data-act="lblbox">${ic('print', 's')}На коробки</button><button class="btn" data-act="lbldish">${ic('print', 's')}На контейнеры</button></div></header>
+    <p class="note">Коробка — клиент на один день питания, номер как в маршруте курьера. Контейнеры идут по приёмам: фасуете блюдо и сразу клеите, имя клиента на каждой наклейке. В окне печати выберите термопринтер, поля — «Нет», масштаб — 100%.</p></section>`;
   const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
   h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
   ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num hm">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num hm">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''}${lk} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму<span class="only-m"> ${money(total)}</span></td><td class="hm"></td><td class="num hm">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
@@ -1006,6 +1010,80 @@ function vKitchen() {
   h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «${PL.bal.n}»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
   ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;
   return h;
+}
+
+/* ================= Наклейки для термопринтера ================= */
+/** КБЖУ блюда на порцию Ritmo Balance — по сырому весу нетто из техкарт, как в документе «Техкарты». */
+function nutrOf(ing) {
+  const N = S.data.menu.nutr || {}, r = [0, 0, 0, 0];
+  for (const [n, g] of ing) { const v = N[n]; if (v) for (let i = 0; i < 4; i++) r[i] += (g / 100) * v[i]; }
+  return r;
+}
+const ddmm = (d) => `${String(dd(d)).padStart(2, '0')}.${String(mm(d) + 1).padStart(2, '0')}`;
+/** Наклейки вечера P: коробка — клиент на один день питания (номер — как в маршруте курьера), контейнер — приём в этой коробке. */
+function labelsFor(P) {
+  const L = C().label || {}, boxes = [];
+  const until = addD(P, Math.max(1, Math.ceil((+L.shelf || 48) / 24)));
+  courierFor(P).items.forEach((x, i) => {
+    const sw = x.c.swaps || [], k = kOf(x.s.plan);
+    x.ds.forEach((D, j) => {
+      const meals = [];
+      for (const [meal, dish, ing] of S.data.menu.days[menuIdx(D)]) {
+        if (!inPlan(x.s.plan, meal)) continue;
+        const bm = backupOf(meal), zam = !!bm && sw.includes(meal + '|' + dish), it = zam ? bm : [meal, dish, ing];
+        meals.push({ meal, dish: it[1], zam, n: nutrOf(it[2]).map((v) => v * k), sost: [...new Set(it[2].map(([n]) => n))].join(', ') });
+      }
+      boxes.push({ no: i + 1, s: x.s, c: x.c, D, part: j + 1, parts: x.ds.length, meals, kcal: sum(meals, (m) => m.n[0]) });
+    });
+  });
+  return { P, until, boxes, L };
+}
+function boxLabel(b) {
+  const c = b.c, addr = [c.district, c.addr].filter(Boolean).join(', ');
+  const zam = b.meals.filter((m) => m.zam).map((m) => m.meal.toLowerCase());
+  const warn = [c.excl ? 'Без: ' + c.excl : '', zam.length ? 'Замена: ' + zam.join(', ') : ''].filter(Boolean).join(' · ');
+  return `<div class="lbl"><div class="l-top"><span>${esc(C().brand || 'Ritmo')}</span><span>№${b.no}${b.parts > 1 ? ` · ${b.part} из ${b.parts}` : ''}</span></div>
+    <div class="l-name">${esc(c.name || '—')}</div>${c.phone ? `<div class="l-b">${esc(c.phone)}</div>` : ''}
+    ${addr || c.mark ? `<div class="l-s l-2">${esc(addr)}${c.mark ? ` · ${esc(c.mark)}` : ''}</div>` : ''}
+    <div class="l-bot"><div class="l-b">${esc(PL[b.s.plan].n)} · ${esc(fd(b.D))}</div>
+    <div class="l-s">${esc(b.meals.map((m) => m.meal.toLowerCase()).join(', '))} · ${nf(b.kcal)} ккал</div>
+    ${warn ? `<div class="l-w">${esc(warn)}</div>` : ''}</div></div>`;
+}
+function dishLabel(b, m, x) {
+  const [kc, p, f, u] = m.n.map((v) => Math.round(v));
+  return `<div class="lbl"><div class="l-top"><span>${esc(C().brand || 'Ritmo')}</span><span>${esc(m.meal)} · ${esc(PL[b.s.plan].s)}</span></div>
+    <div class="l-dish">${esc(m.dish)}</div>${(+x.L.h || 40) >= 35 ? `<div class="l-s l-2 l-sost">Состав: ${esc(m.sost)}</div>` : ''}
+    <div class="l-bot"><div class="l-k"><b>${nf(kc)} ккал</b> · Б ${p} · Ж ${f} · У ${u}</div>
+    <div class="l-s">Изг. ${ddmm(x.P)} · годен до ${ddmm(x.until)} · хранить ${esc(x.L.store || '+2…+6 °C')}</div>
+    <div class="l-s"><b>${esc(b.c.name || '—')}</b> · на ${esc(fds(b.D))}${m.zam ? ' · замена' : ''}${b.c.excl ? ` · без: ${esc(b.c.excl)}` : ''}</div></div></div>`;
+}
+/** Наклейки контейнеров — по дням питания и приёмам: повар фасует блюдо за блюдом и сразу клеит; имя клиента на каждой. */
+function dishLabels(x) {
+  const out = [];
+  for (const D of [...new Set(x.boxes.map((b) => b.D))].sort()) for (const meal of MEALS) for (const b of x.boxes) if (b.D === D) for (const m of b.meals) if (m.meal === meal) out.push(dishLabel(b, m, x));
+  return out;
+}
+let lblRules = [];
+function lblCleanup() {
+  const sh = [...document.styleSheets].find((t) => (t.href || '').includes('style.css'));
+  for (const i of lblRules.sort((a, b) => b - a)) try { sh.deleteRule(i); } catch (_) { /* уже нет */ }
+  lblRules = []; document.body.classList.remove('lblprint'); const el = $('#labels'); if (el) el.innerHTML = '';
+}
+/** Печать через окно браузера: каждая наклейка — отдельная страница размера наклейки. Встроенные стили запрещены (CSP),
+    поэтому размер страницы добавляем правилом в таблицу стилей приложения и убираем после печати. */
+function printLabels(kind) {
+  lblCleanup();
+  const x = labelsFor(S.date), html = kind === 'box' ? x.boxes.map(boxLabel) : dishLabels(x);
+  if (!html.length) { toast('На этот вечер наклеек нет'); return; }
+  let el = $('#labels'); if (!el) { el = document.createElement('div'); el.id = 'labels'; document.body.appendChild(el); }
+  el.innerHTML = html.join(''); paint(el);
+  const w = +x.L.w || 58, h = +x.L.h || 40, fs = Math.max(5.5, Math.min(10, 7.4 * Math.min(w / 58, h / 40))).toFixed(2);
+  const sh = [...document.styleSheets].find((t) => (t.href || '').includes('style.css'));
+  lblRules.push(sh.insertRule(`@page { size: ${w}mm ${h}mm; margin: 0 }`, sh.cssRules.length));
+  lblRules.push(sh.insertRule(`#labels .lbl { width: ${w}mm; height: ${h}mm; font-size: ${fs}pt }`, sh.cssRules.length));
+  document.body.classList.add('lblprint');
+  window.addEventListener('afterprint', lblCleanup, { once: true });
+  window.print();
 }
 
 /* ================= Доставка ================= */
@@ -1148,6 +1226,12 @@ function vSettings() {
     <header class="wide"><h2>Калорийность рационов, ккал в день</h2></header>
     ${PK.map((k) => `<label class="f">${esc(PL[k].n)}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
     <p class="wide hint">${esc(kcalHint())}</p>
+    <header class="wide"><h2>Наклейки для термопринтера</h2></header>
+    <label class="f">Ширина наклейки, мм<input name="lw" inputmode="numeric" value="${esc(nf(c.label.w))}"></label>
+    <label class="f">Высота наклейки, мм<input name="lh" inputmode="numeric" value="${esc(nf(c.label.h))}"></label>
+    <label class="f">Срок годности, часов<input name="lshelf" inputmode="numeric" value="${esc(nf(c.label.shelf))}"><span class="hint">«Годен до» = день готовки + этот срок, округлённо до дня</span></label>
+    <label class="f">Условия хранения<input name="lstore" value="${esc(c.label.store)}"></label>
+    <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
@@ -1578,7 +1662,9 @@ document.addEventListener('click', async (e) => {
     case 'skiprenew': { const s = S.subs.get(id); if (s && await ask('Клиент не продлевает?', `${(S.clients.get(s.client_id) || {}).name || 'Клиент'} пропадёт из напоминаний о продлении, пока не оформите новую подписку.`, { okText: 'Не продлевает' }) && await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'skip', ref_id: id }, 'Убрали из напоминаний')) openClient(s.client_id, true); break; }
     case 'unskip': if (await act('POST', '/api/reminders/clear', { client_id: id, kind: 'skip' }, 'Снова в напоминаниях')) openClient(id, true); break;
     case 'cfgo': S.ui.cf = k; S.ui.q = ''; location.hash = '#clients'; break;
-    case 'print': window.print(); break;
+    case 'print': lblCleanup(); window.print(); break;
+    case 'lblbox': printLabels('box'); break;
+    case 'lbldish': printLabels('dish'); break;
     case 'copykitchen': share(kitchenText(S.date)); break;
     case 'copyroute': share(routeText(S.date)); break;
     case 'copybuy': share(`Закупка с ${fd(S.date)} на ${S.ui.kdays} раб. дн.:\n` + ingFor(S.date, S.ui.kdays).map((x) => `• ${x.name} — ${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(1).replace('.', ',') + ' кг'}`).join('\n')); break;
@@ -1749,7 +1835,8 @@ document.addEventListener('submit', async (e) => {
       for (const n of Object.keys(S.data.menu.prices)) { const v = num(fdat['ing_' + n]); if (v && v !== S.data.menu.prices[n]) ingPrices[n] = v; else if (c.ingPrices[n]) ingPrices[n] = c.ingPrices[n]; }
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
-        trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0 };
+        trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
+        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
       render(true);
