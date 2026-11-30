@@ -304,9 +304,12 @@ test('меню: 14 дней по 5 приёмов, у каждого проду�
   assert.equal(m.days.length, 14);
   for (const d of m.days) assert.deepEqual(d.map((x) => x[0]), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
   for (const [, , ing] of [...m.days.flat(), ...m.backup]) for (const [n, g] of ing) { assert.ok(m.prices[n] > 0, n); assert.ok(g > 0, n); }
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'server', 'migrations', '010_menu_grow.sql'), 'utf8');
   const keys = new Set(m.days.flat().map(([a, b]) => a + '|' + b));
-  for (const [, to] of sql.matchAll(/'"[^"]+"', '"([^"]+)"'\)/g)) assert.ok(keys.has(to), to);
+  // замены из миграции 010 могли указывать на блюда, которые 011 убрала, поэтому проверяем последнюю
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'server', 'migrations', '011_no_hake.sql'), 'utf8');
+  for (const [, to] of sql.matchAll(/'"([^"|]+\|[^"]+)"'\)/g)) assert.ok(keys.has(to), to);
+  const all = JSON.stringify(m.days);
+  for (const w of ['хек', 'хумус', 'сузьм', 'Хек', 'Хумус', 'Сузьм']) assert.ok(!all.includes(w), w);
 });
 
 test('неверный пароль и ограничение попыток', async () => {
