@@ -109,6 +109,8 @@ route('POST', '/api/geo/parse', (c) => geo.parse(c.me, c.body));
 route('GET', '/api/geo/reverse', (c) => geo.reverse(c.me, c.query));
 route('POST', '/api/deliveries/accept-cash', (c) => dom.acceptCash(c.me, c.body));
 route('POST', '/api/kitchen/mark', (c) => dom.setMark(c.me, c.body));
+route('GET', '/api/sms', (c) => dom.smsState(c.me));
+route('POST', '/api/sms/test', (c) => dom.smsTest(c.me, c.body));
 route('POST', '/api/pool', (c) => dom.setPool(c.me, c.body));
 route('PUT', '/api/settings', (c) => dom.saveSettings(c.me, c.body));
 route('GET', '/api/staff', (c) => dom.listStaff(c.me));
@@ -269,7 +271,8 @@ function init({ dbFile, log } = {}) {
 }
 let timer = null;
 function startScheduler() {
-  const tick = () => { system.dailyBackupIfDue(logFn); };
+  // раз в минуту: резервная копия по расписанию и SMS клиентам, которые пора отправить
+  const tick = () => { system.dailyBackupIfDue(logFn); dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message))); };
   tick();
   timer = setInterval(tick, 60000);
   timer.unref();

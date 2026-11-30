@@ -418,7 +418,7 @@ function brandWm() { const b = String(C().brand || 'Ritmo').trim(); return `${es
 function alertCount() {
   if (!isOwner()) return 0;
   const T = S.date; let n = 0;
-  n += renewList(T).filter((x) => !x.wait).length + weeklyList(T).filter((x) => !x.wait).length;
+  n += renewList(T).filter((x) => !x.wait && !x.done).length + weeklyList(T).filter((x) => !x.wait).length;
   for (const [k, v] of S.dlv) if (v.kind === 'ev' && v.cash > 0 && !v.cash_accepted && k.startsWith(T)) n++;
   return n;
 }
@@ -450,26 +450,45 @@ function weeklyList(T) {
 }
 /** Кому напомнить о продлении: последняя подписка заканчивается в ближайшие 3 дня или закончилась за 14 дней, а новой нет.
     «Не продлевает» убирает клиента из списка до новой подписки. Кому напомнили за последние 2 дня — внизу списка. */
+/** Бизнес-дата Ташкента для момента ISO (например, когда оформили подписку). */
+const bizDay = (iso) => (iso ? new Date(Date.parse(iso) + 5 * 3600000).toISOString().slice(0, 10) : null);
+const KEEP_DONE = 3; // сколько дней продлившие и отказавшиеся остаются в «Продлениях» с отметкой
+/** Кому пора продлить: подписка кончается через 1–3 дня или кончилась за последние 2 недели. Продлившие (новая подписка
+    оформлена за последние 3 дня) и отмеченные «не продлевает» остаются в списке ещё 3 дня внизу — done: 'renewed' | 'skip'. */
 function renewList(T) {
   const out = [];
   for (const c of S.clients.values()) {
-    const s = clientSubs(c.id)[0]; if (!s) continue;
+    const ss = clientSubs(c.id), s = ss[0]; if (!s) continue;
     const st = subState(s, T);
     let kind = null;
     if (st.k === 'on' && st.left <= (s.trial ? 1 : 3)) kind = s.trial ? 'trial' : 'soon';
     else if (st.k === 'end' && st.last && st.last >= addD(T, -14)) kind = s.trial ? 'trial' : 'ended';
-    if (!kind || lastRem(c.id, ['skip'], s.id)) continue;
-    const r = lastRem(c.id, ['renew', 'trial'], s.id);
     const text = kind === 'soon' ? `${PL[s.plan].n} · ${st.left === 1 ? 'последний день' : 'осталось ' + st.left + ' ' + plural(st.left, 'день', 'дня', 'дней') + ', до'} ${fds(st.last)}`
       : kind === 'ended' ? `${PL[s.plan].n} · ${s.stop_at ? 'остановлена' : 'закончилась'} ${fds(st.last)}`
       : st.k === 'on' ? `пробные дни до ${fds(st.last)}` : `пробовал ${fds(st.last)}`;
-    out.push({ c, s, st, kind, text, rem: r, wait: !!r && dayDiff(r, T) < 2 });
+    if (kind) {
+      const skip = lastRem(c.id, ['skip'], s.id);
+      if (skip) { if (dayDiff(skip, T) < KEEP_DONE) out.push({ c, s, st, kind, text, done: 'skip', when: skip }); continue; }
+      const r = lastRem(c.id, ['renew', 'trial'], s.id);
+      out.push({ c, s, st, kind, text, rem: r, wait: !!r && dayDiff(r, T) < 2 });
+      continue;
+    }
+    // продлил: новая подписка оформлена недавно, а прошлая в тот момент заканчивалась или недавно закончилась
+    const p = ss[1], made = bizDay(s.created_at);
+    if (!p || !made || dayDiff(made, T) >= KEEP_DONE) continue;
+    const lp = subState(p, T).last;
+    if (!lp || lp < addD(made, -14) || lp > addD(made, p.trial ? 1 : 3)) continue;
+    const t2 = `${PL[s.plan].n} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}${st.first ? ' с ' + fds(st.first) : ''}`;
+    out.push({ c, s, st, kind: p.trial ? 'trial' : 'soon', text: t2, done: 'renewed', when: made, wasTrial: p.trial });
   }
   const ord = { soon: 0, trial: 1, ended: 2 };
-  return out.sort((a, b) => a.wait - b.wait || ord[a.kind] - ord[b.kind] || (a.kind === 'ended' ? b.st.last.localeCompare(a.st.last) : a.st.last.localeCompare(b.st.last)));
+  return out.sort((a, b) => !!a.done - !!b.done || a.wait - b.wait || ord[a.kind] - ord[b.kind] || (a.kind === 'ended' ? b.st.last.localeCompare(a.st.last) : (a.st.last || '').localeCompare(b.st.last || '')));
 }
 const remPill = (d, T, verb = 'написали') => (d ? `<span class="pill info">${verb} ${d === T ? 'сегодня' : fds(d)}</span>` : '');
 function renewRow(x, T) {
+  const when = (d) => (d === T ? 'сегодня' : fds(d));
+  if (x.done === 'renewed') return `<li class="done"><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${esc(x.text)}</span> <span class="pill ok">${x.wasTrial ? 'оформил подписку' : 'продлил'} ${esc(when(x.when))}</span></span><span class="row nw"><button class="btn sm" data-act="openclient" data-id="${x.c.id}">Карточка</button></span></li>`;
+  if (x.done === 'skip') return `<li class="done"><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${esc(x.text)}</span> <span class="pill">не продлевает · ${esc(when(x.when))}</span></span><span class="row nw"><button class="btn sm" data-act="unskip" data-id="${x.c.id}">Вернуть</button></span></li>`;
   const mk = x.kind === 'trial' ? 'trial' : x.kind === 'ended' ? 'back' : 'renew';
   return `<li><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${esc(x.text)}</span> ${remPill(x.rem, T)}</span><span class="row nw"><button class="btn sm" data-act="remind" data-k="${mk}" data-id="${x.s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="renew" data-id="${x.s.id}">${x.kind === 'trial' ? 'Подписка' : 'Продлить'}</button></span></li>`;
 }
@@ -477,9 +496,10 @@ function weekRow(x, T) {
   return `<li><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${x.last ? 'последняя запись ' + esc(agoTxt(x.ago)) : 'ещё не спрашивали'}</span> ${remPill(x.asked, T, 'спросили')}</span><span class="row nw"><button class="btn sm" data-act="askweek" data-id="${x.c.id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${x.c.id}">Записать</button></span></li>`;
 }
 function remTile(title, list, row, f, empty, T) {
-  const top = list.slice(0, 5), n = list.filter((x) => !x.wait).length;
-  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">${esc(title)}${list.length ? ` · ${list.length}` : ''}</span>${list.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${list.length} →</button>` : ''}</div>
-    ${top.length ? `<ul class="list">${top.map((x) => row(x, T)).join('')}</ul>${n < list.length ? `<p class="small mute">Кому уже написали за последние 2 дня — внизу списка, ждём ответ.</p>` : ''}` : `<p class="mute">${esc(empty)}</p>`}</div>`;
+  const act = list.filter((x) => !x.done), top = [...act.slice(0, 5), ...list.filter((x) => x.done).slice(0, 3)], n = act.filter((x) => !x.wait).length;
+  const notes = [n < act.length ? 'Кому уже написали за последние 2 дня — внизу списка, ждём ответ.' : '', list.length > act.length ? `Продлившие и отказавшиеся видны ещё ${KEEP_DONE} дня.` : ''].filter(Boolean).join(' ');
+  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">${esc(title)}${act.length ? ` · ${act.length}` : ''}</span>${act.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${act.length} →</button>` : ''}</div>
+    ${top.length ? `<ul class="list">${top.map((x) => row(x, T)).join('')}</ul>${notes ? `<p class="small mute">${esc(notes)}</p>` : ''}` : `<p class="mute">${esc(empty)}</p>`}</div>`;
 }
 /** Плитка «Направления»: сколько активных подписок по каждой программе. */
 function dirTile(T) {
@@ -659,7 +679,7 @@ function subsCsv() {
 /* ================= Клиенты ================= */
 function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
-  const rn = new Map(renewList(T).map((x) => [x.c.id, x])), wk = new Map(weeklyList(T).map((x) => [x.c.id, x]));
+  const rn = new Map(renewList(T).filter((x) => !x.done).map((x) => [x.c.id, x])), wk = new Map(weeklyList(T).map((x) => [x.c.id, x]));
   const rows = [...S.clients.values()].map((c) => { const ss = clientSubs(c.id); const cur = ss.find((s) => ['on', 'soon'].includes(subState(s, T).k)) || ss[0]; return { c, cur, st: cur ? subState(cur, T) : null }; })
     .filter((r) => !q || [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' ').toLowerCase().includes(q))
     .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'renew' && rn.has(r.c.id)) || (f === 'week' && wk.has(r.c.id)) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0) || (f === 'nogeo' && !hasGeo(r.c)))
@@ -792,7 +812,7 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}</dl>
   ${kcSection(c)}
   ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
@@ -811,7 +831,7 @@ function openClient(id, quiet) {
 function renewNote(s, T) {
   if (clientSubs(s.client_id)[0] !== s) return '';
   if (lastRem(s.client_id, ['skip'], s.id)) return `<div class="small"><span class="pill">не продлевает</span> <button class="linkbtn" data-act="unskip" data-id="${s.client_id}">Вернуть в напоминания</button></div>`;
-  const x = renewList(T).find((r) => r.s.id === s.id);
+  const x = renewList(T).find((r) => r.s.id === s.id && !r.done);
   if (!x) return '';
   return `<div class="small"><span class="pill warn">пора продлить</span> ${x.rem ? 'Написали ' + esc(fds(x.rem)) + '. ' : ''}<button class="linkbtn" data-act="skiprenew" data-id="${s.id}">Не продлевает</button></div>`;
 }
@@ -855,6 +875,7 @@ function clientForm(id) {
     <label class="f">Промокод тренера<input name="promo" value="${esc(c.promo)}"></label>
     <label class="f wide">Исключить из блюд<input name="excl" value="${esc(c.excl)}" placeholder="рыба, орехи"><span class="hint">Аллергия или «не ест» — повар увидит это в задании</span></label>
     <label class="f wide">Заметка<textarea name="note">${esc(c.note)}</textarea></label>
+    <label class="chk wide"><input type="checkbox" name="sms_off"${c.sms_off ? ' checked' : ''}> Не отправлять SMS этому клиенту</label>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
 function subForm(cid, sid, renewFrom, planPref) {
@@ -1169,7 +1190,39 @@ function payForm() {
 }
 
 /* ================= Настройки ================= */
-let staffCache = null, sysCache = null;
+let staffCache = null, sysCache = null, smsCache = null;
+/* ---------- SMS клиентам: подсказки в настройках ---------- */
+const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка' };
+/** Сколько SMS займёт текст: кириллица — 70 знаков в одном, 67 в каждом при длинном; латиница — 160 и 153. */
+const smsSeg = (t) => { const u = /[^\x00-\x7F]/.test(t), one = u ? 70 : 160, part = u ? 67 : 153; return t.length <= one ? 1 : Math.ceil(t.length / part); };
+function smsPreview(text) {
+  const v = { имя: 'Нигора', рацион: PL.bal.n, дата: '26 дек', дни: '1 и 2 дек', доставка: '1 дек', телефон: C().sms.phone || (S.me && S.me.phone) || '' };
+  const t = String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+  return `Пример: «${t}» — ${t.length} ${plural(t.length, 'знак', 'знака', 'знаков')}, ${smsSeg(t)} SMS`;
+}
+function smsFields(c) {
+  const m = c.sms, hours = (name, v) => `<select name="${name}">${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}"${h === +v ? ' selected' : ''}>${h}:00</option>`).join('')}</select>`;
+  const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="480">${esc(v)}</textarea><span class="hint" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
+  return `<header class="wide"><h2>SMS-оповещения клиентов</h2></header>
+    <label class="chk wide"><input type="checkbox" name="sms_on"${m.on ? ' checked' : ''}> Отправлять SMS клиентам (с 9:00 до 21:00, каждое — один раз)</label>
+    <label class="f">Телефон для ответа<input name="sms_phone" value="${esc(m.phone)}" placeholder="${esc((S.me && S.me.phone) || '+998 90 123 45 67')}"><span class="hint">Подставляется вместо {телефон}; пусто — ваш номер</span></label>
+    <p class="wide hint">В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Одно SMS — 70 знаков кириллицей; длиннее — дороже.</p>
+    <label class="chk wide"><input type="checkbox" name="sms_d_on"${m.delivery.on ? ' checked' : ''}> <span><b>Доставка сегодня вечером</b> — в дни доставки</span></label>
+    <label class="f">Во сколько${hours('sms_d_h', m.delivery.hour)}</label>${tx('sms_d_t', 'd', m.delivery.text)}
+    <label class="chk wide"><input type="checkbox" name="sms_r_on"${m.renew.on ? ' checked' : ''}> <span><b>Подписка заканчивается</b> — кроме пробных и уже продливших</span></label>
+    <label class="f">За сколько дней питания<select name="sms_r_d">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}"${d === +m.renew.days ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
+    <label class="f">Во сколько${hours('sms_r_h', m.renew.hour)}</label>${tx('sms_r_t', 'r', m.renew.text)}
+    <label class="chk wide"><input type="checkbox" name="sms_w_on"${m.welcome.on ? ' checked' : ''}> <span><b>Подписка оформлена</b> — в течение суток после оформления или продления</span></label>${tx('sms_w_t', 'w', m.welcome.text)}`;
+}
+function smsCard() {
+  const x = smsCache, st = { sent: ['ok', 'отправлено'], test: ['info', 'тест — не отправлено'], error: ['bad', 'ошибка'], sending: ['', 'отправляется'] };
+  const when = (iso) => new Date(iso).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const head = !x ? '<p class="mute">Загружаю…</p>' : x.mode === 'test'
+    ? `<div class="warnbox"><b>Тестовый режим.</b> Шлюз Eskiz не подключён: SMS пишутся в журнал ниже, но клиентам не уходят. Чтобы подключить: зарегистрируйтесь на eskiz.uz и пополните баланс, затем в Railway → сервис → Variables добавьте <b>PP_SMS_EMAIL</b> и <b>PP_SMS_PASSWORD</b> — логин и пароль кабинета Eskiz (и <b>PP_SMS_FROM</b>, если Eskiz выдаст своё имя отправителя). Тексты SMS Eskiz проверяет: отправьте их на модерацию в кабинете; пока аккаунт в тестовом статусе, уходит только «Это тест от Eskiz».</div>`
+    : `<p>Подключено к Eskiz · отправитель ${esc(x.from)}${x.balance != null ? ` · на счёте ${esc(nf(x.balance))}` : ''}${x.balanceError ? ` · <span class="err">${esc(x.balanceError)}</span>` : ''}</p>`;
+  const log = x && x.log.length ? `<ul class="list">${x.log.map((l) => { const [cls, t] = st[l.status] || ['', l.status]; return `<li><span class="sp"><span class="small mute">${esc(when(l.created_at))} · ${esc(SMS_KIND[l.kind] || l.kind)} · ${esc(l.name || l.phone)}</span><br><span class="small">${esc(l.text)}</span>${l.error ? `<br><span class="small err">${esc(l.error)}</span>` : ''}</span><span class="pill ${cls}">${esc(t)}</span></li>`; }).join('')}</ul>` : x ? '<p class="mute">SMS ещё не отправлялись.</p>' : '';
+  return `<section class="card"><header><h2>SMS: подключение и журнал</h2><button class="btn sm" data-act="smstest">${ic('send', 's')}Проверить на мой номер</button></header>${head}${log}</section>`;
+}
 /* ---- график доставки: для каждого дня питания — вечер, когда его привозят ---- */
 const back = (w, n) => (w - n + 7) % 7;
 function dlvMapFromCfg(c) { const m = {}; for (const r of c.delivery || []) for (const w of r.days) m[w] = r.eve; return m; }
@@ -1212,6 +1265,7 @@ function vSettings() {
   const c = C();
   if (!staffCache) { api('GET', '/api/staff').then((r) => { staffCache = r; render(true); }).catch(() => {}); }
   if (!sysCache) { api('GET', '/api/system').then((r) => { sysCache = r; render(true); }).catch(() => {}); }
+  if (!smsCache) { api('GET', '/api/sms').then((r) => { smsCache = r; render(true); }).catch(() => {}); }
   const pr = S.data.menu.prices;
   return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
   <form class="card form" data-form="cfg"><header class="wide"><h2>Основное</h2></header>
@@ -1237,6 +1291,7 @@ function vSettings() {
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
     <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
+    ${smsFields(c)}
     <header class="wide"><h2>Рабочие дни и доставка</h2></header>
     <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
     <div class="f wide">Когда привозим каждый день питания
@@ -1244,6 +1299,7 @@ function vSettings() {
       <div data-dlv>${dlvRows(c.workdays, dlvMapFromCfg(c))}</div></div>
     <details class="wide"><summary><b>Цены продуктов для закупки, сум за кг</b></summary><div class="form mt">${Object.keys(pr).sort((a, b) => a.localeCompare(b, 'ru')).map((n) => `<label class="f">${esc(n)}<input name="ing_${esc(n)}" inputmode="numeric" value="${esc(nf(pr[n]))}"></label>`).join('')}</div></details>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
+  ${smsCard()}
   <section class="card"><header><h2>Команда</h2><button class="btn sm pri" data-act="staffnew">${ic('plus', 's')}Сотрудник</button></header>
     ${staffCache ? `<ul class="list">${staffCache.map((s) => `<li><span class="ava">${esc(initials(s.name))}</span><span class="sp"><span class="t">${esc(s.name)}</span> <span class="mute small">· ${esc(ROLE[s.role])} · ${esc(s.phone)}</span>${!s.is_active ? ' <span class="pill">отключён</span>' : ''}${s.must_change_password ? ' <span class="pill warn">временный пароль</span>' : ''}</span><button class="btn sm" data-act="staffedit" data-id="${s.id}">Изменить</button>${s.role !== 'owner' ? `<button class="btn sm" data-act="staffpw" data-id="${s.id}">Новый пароль</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">Загружаю…</p>'}
     <p class="note">Повар и курьер входят по своему телефону и паролю, аккаунты Claude, Railway или GitHub им не нужны. Повар видит кухню и витрину, курьер — маршрут и витрину; деньги видите только вы.</p></section>
@@ -1661,10 +1717,15 @@ document.addEventListener('click', async (e) => {
     case 'changelog': S.updated = false; render(); changelogSheet(); break;
     case 'updok': S.updated = false; render(); break;
     case 'skiprenew': { const s = S.subs.get(id); if (s && await ask('Клиент не продлевает?', `${(S.clients.get(s.client_id) || {}).name || 'Клиент'} пропадёт из напоминаний о продлении, пока не оформите новую подписку.`, { okText: 'Не продлевает' }) && await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'skip', ref_id: id }, 'Убрали из напоминаний')) openClient(s.client_id, true); break; }
-    case 'unskip': if (await act('POST', '/api/reminders/clear', { client_id: id, kind: 'skip' }, 'Снова в напоминаниях')) openClient(id, true); break;
+    case 'unskip': if (await act('POST', '/api/reminders/clear', { client_id: id, kind: 'skip' }, 'Снова в напоминаниях') && sheetCtx.client === id) openClient(id, true); break;
     case 'cfgo': S.ui.cf = k; S.ui.q = ''; location.hash = '#clients'; break;
     case 'print': lblCleanup(); window.print(); break;
     case 'lblbox': printLabels('box'); break;
+    case 'smstest': {
+      el.disabled = true;
+      try { const r = await api('POST', '/api/sms/test', {}); toast(r.status === 'test' ? 'Тестовый режим: SMS записано в журнал, но не отправлено' : r.skipped ? 'Уже отправлено' : 'SMS отправлено на ваш номер'); } catch (err) { handleErr(err); }
+      smsCache = null; render(true); break;
+    }
     case 'lbldish': printLabels('dish'); break;
     case 'copykitchen': share(kitchenText(S.date)); break;
     case 'copyroute': share(routeText(S.date)); break;
@@ -1741,6 +1802,7 @@ document.addEventListener('input', (e) => {
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
+  if (t.dataset && t.dataset.smsprev) { const h = $('#smsprev-' + t.dataset.smsprev); if (h) h.textContent = smsPreview(t.value); }
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
   if (f && t.name === 'goal') { for (const r of f.querySelectorAll('input[name=goal]')) r.closest('label').classList.toggle('on', r.checked); dirRefresh(f, true); }
@@ -1772,7 +1834,7 @@ document.addEventListener('submit', async (e) => {
   try {
     if (kind === 'ask') { const r = sheetCtx.ask; closeSheet(); if (r) r(fdat.v ?? true); return; }
     if (kind === 'client') {
-      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note }, 'Клиент сохранён');
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { name: fdat.name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note, sms_off: 'sms_off' in fdat }, 'Клиент сохранён');
       if (r) openClient(id || r.id);
     }
     if (kind === 'sub') {
@@ -1837,7 +1899,9 @@ document.addEventListener('submit', async (e) => {
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
-        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store } };
+        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store },
+        sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t },
+          renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t } } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
       render(true);

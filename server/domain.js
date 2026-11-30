@@ -6,6 +6,7 @@ const { err, uuid, V } = require('./util');
 const auth = require('./auth');
 const geo = require('./geo');
 const MENU = require('./menu.json');
+const sms = require('./sms');
 
 const PLANS = ['mini', 'lite', 'bal', 'bal2', 'sport', 'max', 'mass', 'ou', 'brk'];
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
@@ -31,7 +32,16 @@ const DEF_CFG = {
   ingPrices: {},
   // наклейки для термопринтера: размер, мм; срок годности, часов от дня готовки; условия хранения
   label: { w: 58, h: 40, shelf: 48, store: '+2…+6 °C' },
+  // SMS клиентам: выключены, пока владелец не включит; без логина Eskiz — тестовый режим (только журнал)
+  sms: {
+    on: false, phone: '',
+    delivery: { on: true, hour: 17, text: 'Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}' },
+    renew: { on: true, hour: 11, days: 2, text: 'Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}' },
+    welcome: { on: true, text: 'Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.' },
+  },
 };
+/** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
+const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
 
 // ---------- общие помощники ----------
 function owner(me) { if (me.role !== 'owner') throw err.forbidden('Доступно только владельцу'); }
@@ -46,12 +56,16 @@ function bump() {
 const rev = () => parseInt(db.getMeta('rev') || '0', 10);
 const b = (v) => (v ? 1 : 0);
 const now = () => time.nowIso();
+function smsCfg(x) {
+  const D = DEF_CFG.sms, v = x || {};
+  return { ...D, ...v, delivery: { ...D.delivery, ...(v.delivery || {}) }, renew: { ...D.renew, ...(v.renew || {}) }, welcome: { ...D.welcome, ...(v.welcome || {}) } };
+}
 function cfg() {
   const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms) };
 }
 function menu() {
   const c = cfg();
@@ -115,7 +129,7 @@ function state(me) {
   });
   const needed = new Set(subs.map((s) => s.client_id));
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo };
+    if (isO) return { id: c.id, name: c.name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -152,7 +166,7 @@ function clientFields(body) {
     name: str(body, 'name', 'Имя', 120, 1), phone: str(body, 'phone', 'Телефон', 40), district: str(body, 'district', 'Район', 80),
     addr: str(body, 'addr', 'Адрес', 200), mark: str(body, 'mark', 'Ориентир', 200), src: str(body, 'src', 'Источник', 60),
     promo: str(body, 'promo', 'Промокод', 40), excl: str(body, 'excl', 'Исключения', 200), note: str(body, 'note', 'Заметка', 1000),
-    geo: geo.read(body, false),
+    geo: geo.read(body, false), sms_off: V.bool(body, 'sms_off', false) ? 1 : 0,
   };
 }
 function createClient(me, body) {
@@ -161,8 +175,8 @@ function createClient(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const g = f.geo || { lat: null, lng: null };
-    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, t, t);
+    db.run('INSERT INTO clients(id, name, phone, district, addr, mark, lat, lng, src, promo, excl, note, sms_off, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, t, t);
     bump(); auth.audit(me.id, 'client_create', 'client', id, 'ok');
     return { id };
   });
@@ -173,8 +187,8 @@ function updateClient(me, id, body) {
   const f = clientFields(body);
   const g = f.geo || { lat: cur.lat, lng: cur.lng };
   return db.tx(() => {
-    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, updated_at=? WHERE id=?',
-      f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, now(), id);
+    db.run('UPDATE clients SET name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, sms_off=?, updated_at=? WHERE id=?',
+      f.name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, now(), id);
     bump(); return { id };
   });
 }
@@ -593,6 +607,99 @@ function setPool(me, body) {
   });
 }
 
+// ---------- SMS клиентам ----------
+const MONS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const dmy = (d) => `${+d.slice(8, 10)} ${MONS[+d.slice(5, 7) - 1]}`;
+const daysTxt = (ds) => (ds.length === 1 ? dmy(ds[0]) : ds.slice(0, -1).map((d) => +d.slice(8, 10)).join(', ') + ' и ' + dmy(ds[ds.length - 1]));
+/** Подставляет {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон} в текст шаблона. */
+function smsFill(text, v) { return String(text).replace(/\{([а-яё]+)\}/gi, (m, k) => (v[k.toLowerCase()] != null ? String(v[k.toLowerCase()]) : m)).replace(/\s+/g, ' ').trim(); }
+function smsPhone(c) {
+  if (c.sms.phone) return c.sms.phone;
+  const o = db.get("SELECT phone FROM staff WHERE role = 'owner' ORDER BY created_at LIMIT 1");
+  return o ? o.phone : '';
+}
+const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+/** Отправить одно SMS и записать в журнал. С тем же kind и ref второе не уходит (уникальный индекс). */
+async function smsSend({ kind, ref = '', client: cl = null, phone, text, staff = null }) {
+  const id = uuid();
+  try {
+    db.run("INSERT INTO sms_log(id, created_at, client_id, kind, ref, phone, text, status, staff_id) VALUES (?,?,?,?,?,?,?,'sending',?)", id, now(), cl ? cl.id : null, kind, ref, phone || '', text, staff);
+  } catch (e) { if (/UNIQUE/i.test(e.message)) return { skipped: true }; throw e; }
+  try {
+    const r = await sms.send(phone, text);
+    db.run('UPDATE sms_log SET status = ?, provider_id = ? WHERE id = ?', r.status, r.id, id);
+    return { id, status: r.status };
+  } catch (e) {
+    db.run("UPDATE sms_log SET status = 'error', error = ? WHERE id = ?", String(e.message || e).slice(0, 300), id);
+    return { id, status: 'error', error: String(e.message || e) };
+  }
+}
+/** Что пора отправить сейчас (час по Ташкенту hh). Демо-клиенты и отказавшиеся от SMS не получают ничего. */
+function smsDue(c, T, hh) {
+  const S = c.sms, out = [], phone = smsPhone(c);
+  const cls = new Map(db.all('SELECT * FROM clients WHERE deleted_at IS NULL AND demo = 0 AND sms_off = 0').filter((x) => sms.normPhone(x.phone)).map((x) => [x.id, x]));
+  const subs = db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND demo = 0 AND start >= ?', time.addDays(T, -120)).filter((s) => cls.has(s.client_id));
+  const vars = (cl, s, x) => ({ имя: firstName(cl.name), рацион: PLAN_N[s.plan] || '', телефон: phone, ...x });
+  if (S.delivery.on && hh >= S.delivery.hour) {
+    const ev = eveDatesOf(T, c);
+    if (ev.length) for (const s of subs) {
+      const ds = eatDaysOf(s, c).filter((d) => ev.includes(d)); if (!ds.length) continue;
+      const cl = cls.get(s.client_id);
+      out.push({ kind: 'delivery', ref: `${s.id}|${T}`, client: cl, phone: cl.phone, text: smsFill(S.delivery.text, vars(cl, s, { дни: daysTxt(ds) })) });
+    }
+  }
+  if (S.renew.on && hh >= S.renew.hour) for (const s of subs) {
+    if (s.trial) continue;
+    const ds = eatDaysOf(s, c); if (!ds.length) continue;
+    if (ds.filter((d) => d > T).length !== S.renew.days) continue;
+    // уже продлил или отмечен «не продлевает» — не пишем
+    if (subs.some((x) => x.client_id === s.client_id && x.id !== s.id && x.start > s.start)) continue;
+    if (db.get("SELECT 1 FROM reminders WHERE kind = 'skip' AND ref_id = ?", s.id)) continue;
+    const cl = cls.get(s.client_id);
+    out.push({ kind: 'renew', ref: s.id, client: cl, phone: cl.phone, text: smsFill(S.renew.text, vars(cl, s, { дата: dmy(ds[ds.length - 1]) })) });
+  }
+  if (S.welcome.on) {
+    const since = new Date(Date.parse(now()) - 86400000).toISOString();
+    for (const s of subs) {
+      if (s.created_at < since) continue;
+      const ds = eatDaysOf(s, c); if (!ds.length || ds[0] < T) continue;
+      let E = null; for (let i = 1; i <= 7 && !E; i++) { const e = time.addDays(ds[0], -i); if (eveDatesOf(e, c).includes(ds[0])) E = e; }
+      const cl = cls.get(s.client_id);
+      out.push({ kind: 'welcome', ref: s.id, client: cl, phone: cl.phone, text: smsFill(S.welcome.text, vars(cl, s, { доставка: dmy(E || ds[0]), дата: dmy(ds[ds.length - 1]) })) });
+    }
+  }
+  return out;
+}
+let smsBusy = false;
+/** Раз в минуту из планировщика: с 9:00 до 21:00 по Ташкенту отправляет то, что пора. hour — для тестов. */
+async function smsTick(opts = {}) {
+  const c = cfg(); if (!c.sms.on || smsBusy) return 0;
+  const hh = opts.hour ?? new Date(Date.parse(now()) + 5 * 3600000).getUTCHours();
+  if (hh < 9 || hh >= 21) return 0;
+  smsBusy = true; let n = 0;
+  try { for (const job of smsDue(c, time.today(), hh)) { const r = await smsSend(job); if (!r.skipped) n++; } } finally { smsBusy = false; }
+  return n;
+}
+/** Экран SMS в настройках: режим, баланс, журнал. */
+async function smsState(me) {
+  owner(me);
+  let bal = null, balErr = '';
+  try { bal = await sms.balance(); } catch (e) { balErr = String(e.message || e); }
+  const log = db.all(`SELECT l.created_at, l.kind, l.phone, l.text, l.status, l.error, c.name FROM sms_log l LEFT JOIN clients c ON c.id = l.client_id
+    ORDER BY l.created_at DESC LIMIT 40`);
+  return { mode: sms.mode(), from: sms.sender(), balance: bal, balanceError: balErr, log };
+}
+/** Проверка: SMS на номер владельца (или указанный). Тестовый аккаунт Eskiz пропускает только «Это тест от Eskiz». */
+async function smsTest(me, body) {
+  owner(me);
+  const phone = typeof body.phone === 'string' && body.phone.trim() ? body.phone.trim() : me.phone;
+  if (!sms.normPhone(phone)) throw err.validation('Неверный номер телефона', { phone: 'format' });
+  const text = typeof body.text === 'string' && body.text.trim() ? body.text.trim().slice(0, 480) : 'Это тест от Eskiz';
+  const r = await smsSend({ kind: 'test', phone, text, staff: me.id });
+  if (r.status === 'error') throw err.conflict('sms_error', r.error);
+  return r;
+}
+
 // ---------- настройки ----------
 function saveSettings(me, body) {
   owner(me);
@@ -614,6 +721,15 @@ function saveSettings(me, body) {
     poolPct: num(body.poolPct, 0, 50, 'Процент бассейну'),
     taxLow: num(body.taxLow, 0, 30, 'Налог'), taxHigh: num(body.taxHigh, 0, 30, 'Налог'),
     taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr, ver: 2,
+    sms: body.sms ? (() => {
+      const b = body.sms, D = DEF_CFG.sms, o = (k) => b[k] || {};
+      const txt = (k) => (typeof o(k).text === 'string' && o(k).text.trim() ? o(k).text.trim().slice(0, 480) : D[k].text);
+      const hour = (k, l) => Math.round(num(o(k).hour ?? D[k].hour, 9, 20, l));
+      return { on: !!b.on, phone: typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '',
+        delivery: { on: !!o('delivery').on, hour: hour('delivery', 'Час SMS о доставке'), text: txt('delivery') },
+        renew: { on: !!o('renew').on, hour: hour('renew', 'Час SMS о продлении'), days: Math.round(num(o('renew').days ?? D.renew.days, 1, 5, 'За сколько дней напоминать о продлении')), text: txt('renew') },
+        welcome: { on: !!o('welcome').on, text: txt('welcome') } };
+    })() : cfg().sms,
     label: (() => { const l = body.label || {}, D = DEF_CFG.label; return {
       w: Math.round(num(l.w ?? D.w, 25, 120, 'Ширина наклейки, мм')), h: Math.round(num(l.h ?? D.h, 15, 120, 'Высота наклейки, мм')),
       shelf: Math.round(num(l.shelf ?? D.shelf, 6, 240, 'Срок годности, часов')),
@@ -782,6 +898,6 @@ module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
-  fillBags, bagOf, MEALS_N,
+  fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, PLAN_N,
   METHODS, ECAT,
 };

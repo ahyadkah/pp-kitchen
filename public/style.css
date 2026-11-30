@@ -534,3 +534,6 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels .l-w{font-weight:800;font-size:.95em}
 #labels .l-sost{flex:0 1 auto;min-height:0;margin-top:.4mm;-webkit-line-clamp:4}
 #labels .l-bot{margin-top:auto;display:grid;gap:.3mm}
+/* «Продления»: продлившие и отказавшиеся ещё 3 дня видны внизу, приглушённо */
+.rem .list>li.done .t{opacity:.75}
+.rem .list>li.done .mute{opacity:.8}

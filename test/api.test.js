@@ -440,3 +440,71 @@ test('наклейки: КБЖУ каждого продукта меню и н�
   assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C' });
   assert.equal((await put(st.cfg.label)).status, 200);
 });
+
+test('SMS: тестовый режим, расписание, один раз, отказ клиента, права', async () => {
+  const dom = require('../server/domain');
+  const st = (await owner('GET', '/api/state')).body, T = st.today;
+  assert.equal(st.cfg.sms.on, false);
+  assert.equal((await dom.smsTick({ hour: 18 })), 0); // выключено — ничего не уходит
+  // клиент с подпиской: 3 дня питания с сегодня — завтра и послезавтра последние, а сегодня вечером доставка
+  const c = await owner('POST', '/api/clients', { name: 'Зарина Алиева', phone: '+998 93 777 11 22' });
+  const s = await owner('POST', '/api/subs', { client_id: c.body.id, plan: 'bal', days: 3, start: T, price: 267000, pay: 'later' });
+  assert.equal(s.status, 200);
+  const off = await owner('POST', '/api/clients', { name: 'Без SMS', phone: '+998 93 777 11 33', sms_off: true });
+  await owner('POST', '/api/subs', { client_id: off.body.id, plan: 'bal', days: 3, start: T, price: 267000, pay: 'later' });
+  assert.equal((await owner('GET', '/api/state')).body.clients.find((x) => x.id === off.body.id).sms_off, true);
+  const sms = { ...st.cfg.sms, on: true, phone: '+998 90 000 00 01' };
+  assert.equal((await owner('PUT', '/api/settings', { ...st.cfg, sms })).status, 200);
+  await dom.smsTick({ hour: 8 }); // ночью и утром до 9 не пишем
+  const rows = () => db.all('SELECT kind, text, status FROM sms_log WHERE client_id = ? ORDER BY kind', c.body.id);
+  assert.equal(rows().length, 0);
+  await dom.smsTick({ hour: 18 });
+  const r1 = rows();
+  assert.deepEqual(r1.map((r) => r.kind), ['renew', 'welcome'].concat(r1.some((r) => r.kind === 'delivery') ? ['delivery'] : []).sort());
+  for (const r of r1) { assert.equal(r.status, 'test'); assert.ok(r.text.startsWith('Ritmo: Зарина'), r.text); assert.ok(!/\{/.test(r.text), r.text); }
+  assert.ok(r1.find((r) => r.kind === 'renew').text.includes('+998 90 000 00 01'));
+  await dom.smsTick({ hour: 19 }); // повторно не уходит
+  assert.equal(rows().length, r1.length);
+  assert.equal(db.all('SELECT 1 FROM sms_log WHERE client_id = ?', off.body.id).length, 0);
+  // экран SMS и проверка на свой номер — только владелец
+  const v = await owner('GET', '/api/sms');
+  assert.equal(v.body.mode, 'test'); assert.ok(v.body.log.length >= r1.length);
+  assert.equal((await owner('POST', '/api/sms/test', {})).body.status, 'test');
+  assert.equal((await cook('GET', '/api/sms')).status, 403);
+  assert.equal((await courier('POST', '/api/sms/test', {})).status, 403);
+  assert.equal(dom.smsFill('{имя}, до {дата} {нет}', { имя: 'Аня', дата: '2 дек' }), 'Аня, до 2 дек {нет}');
+  assert.equal((await owner('PUT', '/api/settings', { ...st.cfg })).status, 200);
+});
+
+test('SMS: шлюз Eskiz — вход, отправка, повторный вход после 401', async () => {
+  const http = require('node:http');
+  const seen = []; let tokens = 0, reject = true;
+  const gw = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => {
+      const field = (k) => { const m = b.match(new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r]*)`)); return m ? m[1] : null; };
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/api/auth/login') { tokens++; return res.end(JSON.stringify({ message: 'token_generated', data: { token: 'tok' + tokens } })); }
+      if (req.url === '/api/message/sms/send') {
+        if (reject && req.headers.authorization === 'Bearer tok1') { reject = false; res.statusCode = 401; return res.end('{}'); }
+        seen.push({ auth: req.headers.authorization, to: field('mobile_phone'), text: field('message'), from: field('from') });
+        return res.end(JSON.stringify({ id: 'msg-1', message: 'Waiting for SMS provider', status: 'waiting' }));
+      }
+      if (req.url === '/api/user/get-limit') return res.end(JSON.stringify({ data: { balance: 15000 } }));
+      res.statusCode = 404; res.end('{}');
+    });
+  });
+  await new Promise((r) => gw.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { PP_SMS_URL: `http://127.0.0.1:${gw.address().port}/api`, PP_SMS_EMAIL: 'owner@example.uz', PP_SMS_PASSWORD: 'x', PP_SMS_FROM: '4546' });
+  try {
+    const r = await owner('POST', '/api/sms/test', { phone: '90 123 45 67', text: 'Это тест от Eskiz' });
+    assert.equal(r.status, 200); assert.equal(r.body.status, 'sent');
+    assert.equal(tokens, 2); // первый токен шлюз отверг — вошли заново
+    assert.deepEqual(seen, [{ auth: 'Bearer tok2', to: '998901234567', text: 'Это тест от Eskiz', from: '4546' }]);
+    const v = (await owner('GET', '/api/sms')).body;
+    assert.equal(v.mode, 'live'); assert.equal(v.balance, 15000); assert.equal(v.log[0].status, 'sent');
+    assert.equal((await owner('POST', '/api/sms/test', { phone: '123' })).status, 400);
+  } finally {
+    for (const k of ['PP_SMS_URL', 'PP_SMS_EMAIL', 'PP_SMS_PASSWORD', 'PP_SMS_FROM']) delete process.env[k];
+    require('../server/sms').resetToken(); gw.close();
+  }
+});
