@@ -132,7 +132,11 @@ test('повар и курьер: свои права и свои данные',
   assert.equal(cs.payments, undefined); assert.equal(cs.expenses, undefined);
   assert.equal(cs.subs[0].price, undefined);
   assert.equal(cs.clients[0].phone, undefined);
-  assert.equal((await cook('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 200);
+  // повар отмечает «готово» только за сегодня; прошлые и будущие дни меняет владелец
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'done', key: 'Завтрак', on: true })).status, 200);
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 403);
+  assert.equal((await owner('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 200);
+  assert.equal((await cook('POST', '/api/pool', { date: cs.today, item: 'snack', brought: 10 })).status, 403);
   assert.equal((await cook('POST', '/api/expenses', { request_id: '5f1d7a3e-3333-4c2b-9a77-1234567890ab', date: '2027-01-20', cat: 'Продукты', amount: 1 })).status, 403);
   assert.equal((await cook('GET', '/api/money.csv')).status, 403);
   assert.equal((await cook('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 403);
@@ -142,9 +146,14 @@ test('повар и курьер: свои права и свои данные',
   const rs = (await courier('GET', '/api/state')).body;
   assert.equal(rs.clients[0].phone, '+998 90 555 66 77');
   assert.equal(rs.payments, undefined);
-  assert.equal((await courier('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 200);
-  assert.equal((await courier('POST', '/api/pool', { date: '2027-01-19', item: 'snack', brought: 10, sold: 8 })).status, 200);
-  assert.equal((await courier('POST', '/api/pool', { date: '2027-01-19', item: 'snack', sold: 12 })).status, 400);
+  // курьер отмечает доставку только за сегодня
+  assert.equal((await courier('POST', '/api/deliveries', { date: rs.today, kind: 'am', ref_id: orderId, status: 'ok' })).status, 200);
+  assert.equal((await courier('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 403);
+  assert.equal((await owner('POST', '/api/deliveries', { date: '2027-01-19', kind: 'am', ref_id: orderId, status: 'ok' })).status, 200);
+  // цифры витрины Ocean — только владелец
+  assert.equal((await courier('POST', '/api/pool', { date: '2027-01-19', item: 'snack', brought: 10, sold: 8 })).status, 403);
+  assert.equal((await owner('POST', '/api/pool', { date: '2027-01-19', item: 'snack', brought: 10, sold: 8 })).status, 200);
+  assert.equal((await owner('POST', '/api/pool', { date: '2027-01-19', item: 'snack', sold: 12 })).status, 400);
   assert.equal((await courier('POST', '/api/clients', { name: 'Чужой' })).status, 403);
 });
 
@@ -160,22 +169,25 @@ test('точка на карте: форма владельца, курьер у
   assert.equal((await owner('PUT', `/api/clients/${clientId}`, { name: 'Нигора', phone: '+998 90 555 66 77', district: 'Центр', addr: 'ул. Навои, 1', excl: 'рыба', lat: null, lng: null })).status, 200);
   c = (await owner('GET', '/api/state')).body.clients.find((x) => x.id === clientId);
   assert.equal(c.lat, null);
-  // курьер у ворот сохраняет точку по GPS и видит её; повару точка не нужна и недоступна
-  assert.equal((await courier('POST', '/api/geo', { kind: 'client', id: clientId, lat: 40.99876, lng: 71.65432 })).status, 200);
+  // точку ставит только владелец (в том числе по GPS у ворот); курьер её видит, повару она не нужна
+  assert.equal((await courier('POST', '/api/geo', { kind: 'client', id: clientId, lat: 40.99876, lng: 71.65432 })).status, 403);
+  assert.equal((await owner('POST', '/api/geo', { kind: 'client', id: clientId, lat: 40.99876, lng: 71.65432 })).status, 200);
   const rs = (await courier('GET', '/api/state')).body;
   assert.equal(rs.clients.find((x) => x.id === clientId).lng, 71.65432);
-  assert.equal((await courier('POST', '/api/geo', { kind: 'client', id: clientId })).status, 400);
+  assert.equal((await owner('POST', '/api/geo', { kind: 'client', id: clientId })).status, 400);
   assert.equal((await cook('POST', '/api/geo', { kind: 'client', id: clientId, lat: 41, lng: 71 })).status, 403);
   assert.equal((await cook('GET', '/api/state')).body.clients[0].lat, undefined);
   // заказ с точкой
   const o = await owner('POST', '/api/orders', { date: '2027-01-21', who: 'Клиника', channel: 'office', lunch: 3, deliver: true, addr: 'ул. Уйчи, 5', lat: 41.01, lng: 71.66 });
   assert.equal(o.status, 200);
   assert.equal((await owner('GET', '/api/state')).body.orders.find((x) => x.id === o.body.id).lat, 41.01);
-  assert.equal((await courier('POST', '/api/geo', { kind: 'order', id: o.body.id, lat: 41.02, lng: 71.67 })).status, 200);
+  assert.equal((await owner('POST', '/api/geo', { kind: 'order', id: o.body.id, lat: 41.02, lng: 71.67 })).status, 200);
+  assert.equal((await courier('POST', '/api/geo', { kind: 'order', id: o.body.id, lat: 41.03, lng: 71.68 })).status, 403);
   // ссылки из карт и координаты
   const g = await owner('POST', '/api/geo/parse', { text: 'https://maps.google.com/maps?q=41.0005%2C71.6726&z=17' });
   assert.equal(g.status, 200); assert.equal(g.body.lat, 41.0005); assert.equal(g.body.far, false);
-  const y = await courier('POST', '/api/geo/parse', { text: 'https://yandex.uz/maps/?whatshere%5Bpoint%5D=71.672611%2C41.000522&z=17' });
+  assert.equal((await courier('POST', '/api/geo/parse', { text: '41.0, 71.6' })).status, 403);
+  const y = await owner('POST', '/api/geo/parse', { text: 'https://yandex.uz/maps/?whatshere%5Bpoint%5D=71.672611%2C41.000522&z=17' });
   assert.equal(y.body.lng, 71.672611);
   assert.equal((await owner('POST', '/api/geo/parse', { text: 'ул. Навои, 27' })).status, 400);
   assert.equal((await cook('POST', '/api/geo/parse', { text: '41.0, 71.6' })).status, 403);
@@ -381,4 +393,33 @@ test('CHANGELOG.md совпадает с версией', async () => {
   assert.equal(r.body.versions[0].version, pkg.version);
   assert.equal((await client()('GET', '/api/changelog')).status, 401);
   assert.equal((await owner('GET', '/api/health')).body.version, pkg.version);
+});
+
+test('доставленные приёмы: сервер считает сумку при каждой отметке, итог — в подписке', async () => {
+  const c = await owner('POST', '/api/clients', { name: 'Шахноза', phone: '+998 90 777 88 99' });
+  // Ritmo Lite: 4 приёма в день (без полдника), 6 дней со вторника 2 февраля 2027
+  const s = await owner('POST', '/api/subs', { client_id: c.body.id, plan: 'lite', days: 6, start: '2027-02-02', price: 436500, pay: 'later' });
+  const sid = s.body.id;
+  const got = async () => (await owner('GET', '/api/state')).body.subs.find((x) => x.id === sid).got;
+  assert.deepEqual(await got(), { ok: 0, okDays: 0, fail: 0, failDays: 0 });
+  // понедельник 1 февраля везём вторник и среду: 2 дня × 4 приёма
+  const r = await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, status: 'ok' });
+  assert.equal(r.status, 200); assert.equal(r.body.days, 2); assert.equal(r.body.meals, 8);
+  assert.equal((await owner('POST', '/api/deliveries', { date: '2027-02-03', kind: 'ev', ref_id: sid, status: 'fail' })).body.meals, 8);
+  assert.deepEqual(await got(), { ok: 8, okDays: 2, fail: 8, failDays: 2 });
+  // комментарий не меняет счёт; снятая отметка уходит из «доставлено»
+  await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, note: 'у ворот' });
+  assert.equal((await got()).ok, 8);
+  await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, status: '' });
+  assert.equal((await got()).ok, 0);
+  // курьер не может отметить чужой день
+  assert.equal((await courier('POST', '/api/deliveries', { date: '2027-02-05', kind: 'ev', ref_id: sid, status: 'ok' })).status, 403);
+  // старые отметки без сумки досчитываются при запуске
+  db.run("INSERT INTO deliveries(date, kind, ref_id, status, note, cash, cash_accepted, updated_at) VALUES ('2027-02-05', 'ev', ?, 'ok', '', 0, 0, '2027-02-05T15:00:00Z')", sid);
+  const dom = require('../server/domain');
+  assert.equal(dom.fillBags(), 1);
+  assert.deepEqual(await got(), { ok: 4, okDays: 1, fail: 8, failDays: 2 });
+  // приёмов в дне — как в интерфейсе: у каждого рациона своё число
+  assert.deepEqual(Object.keys(dom.MEALS_N).sort(), ['bal', 'bal2', 'brk', 'mass', 'max', 'mini', 'lite', 'ou', 'sport'].sort());
+  assert.equal(dom.MEALS_N.ou, 2); assert.equal(dom.MEALS_N.mini, 4); assert.equal(dom.MEALS_N.bal, 5);
 });

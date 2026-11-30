@@ -34,6 +34,10 @@ const DEF_CFG = {
 // ---------- общие помощники ----------
 function owner(me) { if (me.role !== 'owner') throw err.forbidden('Доступно только владельцу'); }
 function roles(me, list) { if (me.role !== 'owner' && !list.includes(me.role)) throw err.forbidden(); }
+/** Курьер и повар отмечают только сегодняшнюю работу; прошлые и будущие дни меняет владелец. */
+function todayOnly(me, date) {
+  if (me.role !== 'owner' && date !== time.today()) throw err.forbidden('Отметки за другие дни меняет только владелец');
+}
 function bump() {
   db.run("INSERT INTO meta(key, value) VALUES ('rev', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
 }
@@ -94,9 +98,16 @@ function state(me) {
   const pz = new Map();
   for (const p of db.all('SELECT sub_id, date FROM sub_pauses ORDER BY date')) { if (!pz.has(p.sub_id)) pz.set(p.sub_id, []); pz.get(p.sub_id).push(p.date); }
   const subRows = isO ? db.all('SELECT * FROM subs WHERE deleted_at IS NULL') : db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND start >= ?', time.addDays(T, -70));
+  // доставлено и «не дома» по подписке за всё время — приёмы пищи из отметок курьера
+  const got = new Map();
+  if (isO) for (const r of db.all("SELECT ref_id, status, SUM(days) AS d, SUM(meals) AS m FROM deliveries WHERE kind = 'ev' AND status IN ('ok', 'fail') GROUP BY ref_id, status")) {
+    const g = got.get(r.ref_id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 };
+    if (r.status === 'ok') Object.assign(g, { ok: r.m, okDays: r.d }); else Object.assign(g, { fail: r.m, failDays: r.d });
+    got.set(r.ref_id, g);
+  }
   const subs = subRows.map((s) => {
     const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, pauses: pz.get(s.id) || [] };
-    if (isO) Object.assign(o, { goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo });
+    if (isO) Object.assign(o, { goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
     else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
     return o;
   });
@@ -120,7 +131,7 @@ function state(me) {
     today: T, now: now(), rev: rev(), cfg: cfg(), menu: menu(), clients, subs, orders,
     pool: db.all('SELECT date, item, brought, sold, written_off, demo FROM pool_days WHERE date >= ?', time.addDays(T, -800)),
   };
-  if (isO || me.role === 'courier') out.deliveries = db.all('SELECT date, kind, ref_id, status, note, cash, cash_accepted, updated_at FROM deliveries WHERE date BETWEEN ? AND ?', from, to);
+  if (isO || me.role === 'courier') out.deliveries = db.all('SELECT date, kind, ref_id, status, note, cash, cash_accepted, days, meals, updated_at FROM deliveries WHERE date BETWEEN ? AND ?', from, to);
   if (isO || me.role === 'cook') out.marks = db.all('SELECT date, type, key FROM kitchen_marks WHERE date BETWEEN ? AND ?', from, to);
   if (isO) {
     out.notes = db.all('SELECT id, client_id, date, text FROM client_notes ORDER BY created_at');
@@ -462,9 +473,39 @@ function cancelExpense(me, id, body) {
 }
 
 // ---------- доставка, кухня, Ocean ----------
-/** Точка на карте для клиента или заказа: владелец или курьер (например, у ворот клиента по GPS). */
+/** Сколько приёмов пищи в дне рациона: Start и Lite без полдника, Duo — обед и ужин, Morning — завтрак и перекус. */
+const MEALS_N = { mini: 4, lite: 4, bal: 5, bal2: 5, sport: 5, max: 5, mass: 5, ou: 2, brk: 2 };
+const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+/** Дни питания по доставке вечера E — как в программе (настройка «График доставки»). */
+function eveDatesOf(E, c) {
+  const r = (c.delivery || []).find((x) => x.eve === wdOf(E));
+  if (!r) return [];
+  return r.days.map((w) => { let d = time.addDays(E, 1); for (let i = 0; i < 7 && wdOf(d) !== w; i++) d = time.addDays(d, 1); return d; }).sort();
+}
+/** Дни питания подписки — как в программе: рабочие дни с начала, без пауз, до остановки. */
+function eatDaysOf(s, c) {
+  const pz = new Set(db.all('SELECT date FROM sub_pauses WHERE sub_id = ?', s.id).map((p) => p.date));
+  const out = []; let d = s.start, g = 0;
+  while (out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (c.workdays.includes(wdOf(d)) && !pz.has(d)) out.push(d); d = time.addDays(d, 1); }
+  return out;
+}
+/** Что лежит в сумке курьера для подписки в доставке вечера E: дни питания и приёмы пищи. */
+function bagOf(s, E, c = cfg()) {
+  const ev = new Set(eveDatesOf(E, c));
+  const days = eatDaysOf(s, c).filter((d) => ev.has(d)).length;
+  return { days, meals: days * (MEALS_N[s.plan] || 5) };
+}
+/** Отметки, поставленные до версии 1.15, не знали, что было в сумке: досчитываем один раз при запуске. */
+function fillBags() {
+  const rows = db.all("SELECT d.date, d.ref_id, s.* FROM deliveries d JOIN subs s ON s.id = d.ref_id WHERE d.kind = 'ev' AND d.status <> '' AND d.days = 0");
+  if (!rows.length) return 0;
+  const c = cfg(); let n = 0;
+  db.tx(() => { for (const r of rows) { const b = bagOf({ ...r, id: r.ref_id }, r.date, c); if (b.days) { db.run("UPDATE deliveries SET days = ?, meals = ? WHERE date = ? AND kind = 'ev' AND ref_id = ?", b.days, b.meals, r.date, r.ref_id); n++; } } });
+  return n;
+}
+/** Точка на карте для клиента или заказа — только владелец. */
 function setPoint(me, body) {
-  roles(me, ['courier']);
+  owner(me);
   const kind = V.oneOf(body, 'kind', ['client', 'order'], { label: 'Тип' });
   const id = V.id(body, 'id', { label: 'Запись' });
   const g = geo.read(body, true);
@@ -475,15 +516,18 @@ function setPoint(me, body) {
     return { ok: true, lat: g.lat, lng: g.lng };
   });
 }
+/** Отметка доставки. В доставке вечера сервер сам считает, сколько дней питания и приёмов пищи было в сумке:
+    из этого в карточке клиента складываются «доставлено» и «осталось». */
 function setDelivery(me, body) {
   roles(me, ['courier']);
   const date = V.date(body, 'date', { label: 'Дата' });
+  todayOnly(me, date);
   const kind = V.oneOf(body, 'kind', ['ev', 'am'], { label: 'Тип' });
   const ref = V.id(body, 'ref_id', { label: 'Запись' });
-  if (kind === 'ev') sub(ref); else order(ref);
+  const s = kind === 'ev' ? sub(ref) : (order(ref), null);
   const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
   return db.tx(() => {
-    const cur = db.get('SELECT * FROM deliveries WHERE date = ? AND kind = ? AND ref_id = ?', date, kind, ref) || { status: '', note: '', cash: 0, cash_accepted: 0 };
+    const cur = db.get('SELECT * FROM deliveries WHERE date = ? AND kind = ? AND ref_id = ?', date, kind, ref) || { status: '', note: '', cash: 0, cash_accepted: 0, days: 0, meals: 0 };
     const status = has('status') ? V.oneOf(body, 'status', ['', 'ok', 'fail'], { label: 'Статус', def: '' }) : cur.status;
     const note = has('note') ? str(body, 'note', 'Комментарий', 300) : cur.note;
     let cash = cur.cash;
@@ -491,10 +535,12 @@ function setDelivery(me, body) {
       if (cur.cash_accepted) throw err.conflict('cash_accepted', 'Деньги уже приняты владельцем в кассу');
       cash = V.int(body, 'cash', { min: 0, max: 100000000, label: 'Сумма' });
     }
-    db.run(`INSERT INTO deliveries(date, kind, ref_id, status, note, cash, cash_accepted, staff_id, updated_at) VALUES (?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(date, kind, ref_id) DO UPDATE SET status = excluded.status, note = excluded.note, cash = excluded.cash, staff_id = excluded.staff_id, updated_at = excluded.updated_at`,
-      date, kind, ref, status, note, cash, cur.cash_accepted, me.id, now());
-    bump(); return { ok: true };
+    const bag = s ? bagOf(s, date) : { days: 0, meals: 0 };
+    db.run(`INSERT INTO deliveries(date, kind, ref_id, status, note, cash, cash_accepted, staff_id, updated_at, days, meals) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(date, kind, ref_id) DO UPDATE SET status = excluded.status, note = excluded.note, cash = excluded.cash, staff_id = excluded.staff_id, updated_at = excluded.updated_at,
+              days = excluded.days, meals = excluded.meals`,
+      date, kind, ref, status, note, cash, cur.cash_accepted, me.id, now(), bag.days, bag.meals);
+    bump(); return { ok: true, days: bag.days, meals: bag.meals };
   });
 }
 function acceptCash(me, body) {
@@ -516,6 +562,7 @@ function acceptCash(me, body) {
 function setMark(me, body) {
   roles(me, ['cook']);
   const date = V.date(body, 'date', { label: 'Дата' });
+  todayOnly(me, date);
   const type = V.oneOf(body, 'type', ['done', 'bought'], { label: 'Тип' });
   const key = str(body, 'key', 'Ключ', 160, 1);
   const on = V.bool(body, 'on', true);
@@ -525,8 +572,9 @@ function setMark(me, body) {
     bump(); return { ok: true };
   });
 }
+/** Цифры витрины в Ocean (привезли, продали, списали) — деньги, их вносит только владелец. */
 function setPool(me, body) {
-  roles(me, ['cook', 'courier']);
+  owner(me);
   const date = V.date(body, 'date', { label: 'Дата' });
   const item = V.oneOf(body, 'item', POOL_ITEMS, { label: 'Товар' });
   return db.tx(() => {
@@ -726,5 +774,6 @@ module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  fillBags, bagOf, MEALS_N,
   METHODS, ECAT,
 };

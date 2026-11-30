@@ -145,7 +145,8 @@ async function resolveLinks(text, fetchFn = fetch) {
   return null;
 }
 
-function allow(me) { if (!['owner', 'courier'].includes(me.role)) throw err.forbidden(); }
+/** Точки на карте ставит только владелец: курьер и повар данные клиентов не меняют. */
+function allow(me) { if (me.role !== 'owner') throw err.forbidden('Точку на карте ставит владелец'); }
 
 /** POST /api/geo/parse { text } — координаты из ссылки или текста. */
 async function parse(me, body) {

@@ -107,6 +107,9 @@ const S = {
 };
 const C = () => S.data.cfg;
 const isOwner = () => S.me && S.me.role === 'owner';
+/** Курьер и повар отмечают только сегодняшнюю работу; другие дни меняет владелец. */
+const canMarkOn = (D) => isOwner() || D === S.data.today;
+const lockNote = (D) => (canMarkOn(D) ? '' : `<div class="warnbox">Отметки за ${esc(fdl(D))} меняет только владелец. Свои отметки вы ставите на сегодняшней странице.</div>`);
 function index(d) {
   S.data = d; S.rev = d.rev;
   S.clients = new Map(d.clients.map((c) => [c.id, c]));
@@ -760,6 +763,24 @@ function bodyLive() {
   const r = calc(bodyFromForm(f));
   el.innerHTML = r ? `<div class="kc-prev">${ic('check', 's')}<span>Норма <b>${nf(r.target)} ккал</b> в день · подходит <b>«${PL[r.best.k].n}»</b> (~${nf(r.best.kcal)} ккал)</span></div>` : '<p class="hint">Заполните пол, возраст, рост и вес — норма и рацион посчитаются сразу.</p>';
 }
+/** Приёмов пищи в дне рациона: Start и Lite без полдника, Duo — обед и ужин, Morning — завтрак и перекус. */
+const mealsN = (p) => MEALS.filter((m) => inPlan(p, m)).length;
+/** Приёмы пищи подписки. ok и fail — из отметок курьера за всё время (сервер считает сумку при каждой отметке);
+    nomark — прошедшие вечера без отметки; left — то, что ещё повезут. */
+function mealsOf(s) {
+  const per = mealsN(s.plan), ds = eatDays(s), T = S.data.today, g = s.got || {}, old = addD(T, -90);
+  let nomark = 0, left = 0;
+  for (const d of ds) {
+    const E = deliveredOn(d), st = E ? dget(E, 'ev', s.id).status : '';
+    if (!E ? d >= T : E >= T) { if (!st) left += per; } else if (E >= old && !st) nomark += per;
+  }
+  return { total: ds.length * per, ok: g.ok || 0, fail: g.fail || 0, nomark, left };
+}
+function mealsBox(m, title) {
+  if (!m.total) return '';
+  const extra = [m.fail ? `не дома — ${nf(m.fail)}` : '', m.nomark ? `без отметки курьера — ${nf(m.nomark)}` : ''].filter(Boolean).join(' · ');
+  return `<div class="meals"><div class="small mute">${esc(title || 'Приёмы пищи')}</div><div class="row"><span>Доставлено <b class="num">${nf(m.ok)}</b> из ${nf(m.total)}</span><span>Осталось <b class="num">${nf(m.left)}</b></span></div><div class="bar"><i data-w="${m.ok / m.total * 100}"></i></div>${extra ? `<div class="small mute">${esc(extra)}</div>` : ''}</div>`;
+}
 function openClient(id, quiet) {
   const c = S.clients.get(id); if (!c) { if (quiet) closeSheet(); return; }
   const T = S.date, ss = clientSubs(id), notes = S.notes.filter((n) => n.client_id === id).slice(-8).reverse();
@@ -772,9 +793,10 @@ function openClient(id, quiet) {
   ${kcSection(c)}
   ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
+  ${ss.length > 1 ? mealsBox(ss.map(mealsOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Приёмы пищи по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
-    ${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
+    ${mealsBox(mealsOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
@@ -962,9 +984,10 @@ function kNote(u) {
 }
 function vKitchen() {
   const P = S.date, k = kitchenFor(P);
-  const tick = (key) => { const kk = skey(key); return `<input type="checkbox" data-act="kdone" data-k="${esc(kk)}"${S.marks.has(`${P}|done|${kk}`) ? ' checked' : ''} aria-label="Готово">`; };
+  const lk = canMarkOn(P) ? '' : ' disabled';
+  const tick = (key) => { const kk = skey(key); return `<input type="checkbox" data-act="kdone" data-k="${esc(kk)}"${S.marks.has(`${P}|done|${kk}`) ? ' checked' : ''}${lk} aria-label="Готово">`; };
   let h = `<div class="head"><div><h1>Кухня · ${esc(fdl(P))}</h1><div class="sub">${k.dates.length ? 'Готовим рационы на ' + esc(k.dates.map(fd).join(' и ')) + ' — доставка сегодня 19:00–22:00' : 'По графику сегодня вечером рационы не везём'}</div></div>
-    <div class="row noprint"><button class="btn" data-act="print">${ic('print', 's')}Печать</button><button class="btn" data-act="copykitchen">${ic('copy', 's')}Текст для Telegram</button></div></div>`;
+    <div class="row noprint"><button class="btn" data-act="print">${ic('print', 's')}Печать</button><button class="btn" data-act="copykitchen">${ic('copy', 's')}Текст для Telegram</button></div></div>${lockNote(P)}`;
   if (k.morning.length) h += `<section class="card"><header><h2>Утро, до 11:30: заказы на сегодня</h2></header><table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num">Штук</th><th class="c">Готово</th></tr></thead><tbody>${k.morning.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num big">${m.qty}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">Ланч-бокс — обед дня ×1,3 и салат или фрукт.</p></section>`;
   for (const b of k.blocks) {
     const u = b.used.length ? b.used : ['bal'];
@@ -975,7 +998,7 @@ function vKitchen() {
   if (!k.morning.length && !k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро.</div>';
   const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
   h += `<section class="card"><header><h2>Закупка</h2><div class="row noprint"><div class="seg">${[1, 3, 6].map((d) => `<button class="btn sm${d === n ? ' on' : ''}" data-act="kdays" data-k="${d}">${d} ${plural(d, 'день', 'дня', 'дней')}</button>`).join('')}</div><button class="btn sm" data-act="copybuy">${ic('copy', 's')}Список</button></div></header>
-  ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num hm">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num hm">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму<span class="only-m"> ${money(total)}</span></td><td class="hm"></td><td class="num hm">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
+  ${list.length ? `<table class="tbl ktbl"><thead><tr><th>Продукт</th><th class="num">Нужно</th><th class="num hm">Цена за кг</th><th class="num hm">Сумма</th><th class="c">Куплено</th></tr></thead><tbody>${list.map((x) => { const kk = skey(x.name); return `<tr><td>${esc(x.name)}</td><td class="num">${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(x.kg < 1 ? 2 : 1).replace('.', ',') + ' кг'}</td><td class="num hm">${money(x.price)}</td><td class="num hm">${money(x.kg * x.price)}</td><td class="c"><input type="checkbox" data-act="kbought" data-k="${esc(kk)}"${S.marks.has(`${P}|bought|${kk}`) ? ' checked' : ''}${lk} aria-label="Куплено"></td></tr>`; }).join('')}</tbody><tfoot><tr><td colspan="2">Примерно на сумму<span class="only-m"> ${money(total)}</span></td><td class="hm"></td><td class="num hm">${money(total)}</td><td></td></tr></tfoot></table><p class="note">На ${n} ${plural(n, 'рабочий день', 'рабочих дня', 'рабочих дней')} с ${esc(fdl(P))}, с запасом 5%. Цены продуктов меняются в «Настройках».</p>` : '<p class="mute">На эти дни заказов и рационов пока нет.</p>'}</section>`;
   const bk = S.data.menu.backup || [];
   h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «${PL.bal.n}»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
   ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;
@@ -990,12 +1013,12 @@ function vDelivery() {
   const rest = d.items.filter((x) => dget(P, 'ev', x.s.id).status !== 'ok');
   const pts = [...new Map(rest.filter((x) => hasGeo(x.c)).map((x) => [x.c.id, x.c])).values()];
   const noGeo = new Set(rest.filter((x) => !hasGeo(x.c)).map((x) => x.c.id)).size;
-  const canMark = isOwner() || S.me.role === 'courier';
+  const lk = canMarkOn(P) ? '' : ' disabled';
   let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint">${pts.length ? `<a class="btn pri" href="${esc(routeAll(pts))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут по ${pts.length} ${plural(pts.length, 'точке', 'точкам', 'точкам')}</a>` : ''}<button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
   <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b class="${nf(collect).length > 7 ? 'long' : ''}">${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
-  ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}`;
+  ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}${lockNote(P)}`;
   if (d.am.length) h += '<h2 class="mt">Утро: заказы до 11:30</h2>' + d.am.map((o) => { const st = dget(P, 'am', o.id).status; return `<div class="stop${st === 'ok' ? ' done' : ''}"><div class="row"><span class="t">${esc(o.who)}</span><span class="pill">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}</span></div><div>${esc(o.addr || 'адрес не указан')}</div>${(o.collect || (isOwner() && !o.paid && o.total)) ? `<div><b>Взять оплату: ${money(o.collect || o.total)}</b></div>` : ''}
-    <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(o) ? `<a class="btn sm" href="${esc(yRoute(o))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}">${ic('check', 's')}Доставлено</button>${!hasGeo(o) && canMark ? `<button class="btn sm" data-act="geosave" data-k="order" data-id="${o.id}" data-name="${esc(o.who)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div></div>`; }).join('');
+    <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(o) ? `<a class="btn sm" href="${esc(yRoute(o))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}"${lk}>${ic('check', 's')}Доставлено</button>${!hasGeo(o) && isOwner() ? `<button class="btn sm" data-act="geosave" data-k="order" data-id="${o.id}" data-name="${esc(o.who)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div></div>`; }).join('');
   h += `<h2 class="mt">Вечер: рационы${noGeo && d.items.length ? ` <span class="small mute">· без точки на карте: ${noGeo}</span>` : ''}</h2>`;
   if (!d.items.length) return h + '<div class="empty">Адресов нет.</div>';
   return h + d.items.map((x, i) => {
@@ -1004,9 +1027,9 @@ function vDelivery() {
     <div>${esc(addr || 'адрес не указан')}${x.c.mark ? ` <span class="mute">· ${esc(x.c.mark)}</span>` : ''}</div>
     ${x.c.excl ? `<div><span class="pill warn">без: ${esc(x.c.excl)}</span></div>` : ''}${cash ? `<div><b>Взять наличными: ${money(cash)}</b>${e.cash_accepted ? ' <span class="pill ok">принято в кассу</span>' : ''}</div>` : ''}
     <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(x.c) ? `<a class="btn sm" href="${esc(yRoute(x.c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
-      <button class="btn sm${e.status === 'ok' ? ' on' : ' pri'}" data-act="evst" data-id="${x.s.id}" data-k="ok">${ic('check', 's')}Доставлено</button><button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail">Не дома</button>
-      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}${!hasGeo(x.c) && canMark && x.c.id ? `<button class="btn sm" data-act="geosave" data-k="client" data-id="${x.c.id}" data-name="${esc(x.c.name)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div>
-    <input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"></div>`;
+      <button class="btn sm${e.status === 'ok' ? ' on' : ' pri'}" data-act="evst" data-id="${x.s.id}" data-k="ok"${lk}>${ic('check', 's')}Доставлено</button><button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail"${lk}>Не дома</button>
+      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted || lk ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}${!hasGeo(x.c) && isOwner() && x.c.id ? `<button class="btn sm" data-act="geosave" data-k="client" data-id="${x.c.id}" data-name="${esc(x.c.name)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div>
+    <input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"${lk}></div>`;
   }).join('');
 }
 
@@ -1016,8 +1039,10 @@ function vPool() {
   const M = P.slice(0, 7), days = [...S.pool.entries()].filter(([k]) => k.startsWith(M)).sort((a, b) => a[0].localeCompare(b[0]));
   const val = (k, f) => (pending[`${P}|${k}|${f}`] ?? ((rec[k] || {})[f] || 0));
   const rev = sum(POOLITEMS, ([k]) => val(k, 'sold') * (c.prices[k] || 0)), inn = sum(POOLITEMS, ([k]) => val(k, 'brought')), off = sum(POOLITEMS, ([k]) => val(k, 'written_off'));
-  const stp = (k, f) => `<div><span class="lab">${{ brought: 'Привезли', sold: 'Продали', written_off: 'Списали' }[f]}</span><div class="stepper"><button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="-1" aria-label="Меньше">−</button><output>${val(k, f)}</output><button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="1" aria-label="Больше">+</button></div></div>`;
-  let h = `<div class="head"><div><h1>Витрина в Ocean · ${esc(fdl(P))}</h1><div class="sub">Отмечайте кнопками «−» и «+»: сохраняется само. Бассейну — ${c.poolPct}% с продаж.</div></div></div>
+  // цифры витрины — деньги: меняет только владелец, курьер и повар их видят
+  const own = isOwner();
+  const stp = (k, f) => `<div><span class="lab">${{ brought: 'Привезли', sold: 'Продали', written_off: 'Списали' }[f]}</span><div class="stepper${own ? '' : ' ro'}">${own ? `<button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="-1" aria-label="Меньше">−</button>` : ''}<output>${val(k, f)}</output>${own ? `<button type="button" data-act="pstep" data-k="${k}" data-f="${f}" data-d="1" aria-label="Больше">+</button>` : ''}</div></div>`;
+  let h = `<div class="head"><div><h1>Витрина в Ocean · ${esc(fdl(P))}</h1><div class="sub">${own ? 'Отмечайте кнопками «−» и «+»: сохраняется само.' : 'Цифры витрины вносит владелец, здесь их можно посмотреть.'} Бассейну — ${c.poolPct}% с продаж.</div></div></div>
   <section class="card"><div class="pool"><span></span><span class="h">Привезли</span><span class="h">Продали</span><span class="h">Списали</span>
   ${POOLITEMS.map(([k, n]) => `<div class="name"><b>${n}</b><div class="small mute">${money(c.prices[k] || 0)} · выручка ${money(val(k, 'sold') * (c.prices[k] || 0))}</div></div>${stp(k, 'brought')}${stp(k, 'sold')}${stp(k, 'written_off')}`).join('')}</div>
   <div class="kpis mt"><div class="kpi main"><b>${nf(rev)}</b><span>сум выручка за день</span></div><div class="kpi"><b>${nf(rev * c.poolPct / 100)}</b><span>сум бассейну</span></div><div class="kpi"><b>${inn ? Math.round(off / inn * 100) : 0}%</b><span>списано от привезённого</span></div></div>
@@ -1560,7 +1585,12 @@ document.addEventListener('click', async (e) => {
       await act('POST', '/api/kitchen/mark', { date: S.date, type, key: k, on });
       break;
     }
-    case 'evst': { const cur = dget(S.date, 'ev', id).status; await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k }, k === 'ok' && cur !== 'ok' ? 'Отмечено: доставлено' : null); break; }
+    case 'evst': {
+      const cur = dget(S.date, 'ev', id).status, r = await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k });
+      // сервер посчитал, что было в сумке: показываем, сколько приёмов ушло клиенту
+      if (r && k === 'ok' && cur !== 'ok') toast(r.meals ? `Доставлено: ${r.meals} ${plural(r.meals, 'приём', 'приёма', 'приёмов')} пищи` : 'Отмечено: доставлено');
+      break;
+    }
     case 'evcash': { const cur = dget(S.date, 'ev', id); await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, cash: cur.cash ? 0 : +k }, cur.cash ? null : 'Отмечено: деньги у курьера'); break; }
     case 'amst': { const cur = dget(S.date, 'am', id).status; await act('POST', '/api/deliveries', { date: S.date, kind: 'am', ref_id: id, status: cur === 'ok' ? '' : 'ok' }); break; }
     case 'acceptcash': await act('POST', '/api/deliveries/accept-cash', { date: S.date, ref_id: id }, 'Принято в кассу'); break;
