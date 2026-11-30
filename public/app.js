@@ -617,7 +617,10 @@ function subRow(r, T) {
   const pay = s.price <= 0 ? '<span class="pill">бесплатно</span>' : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
   const span = st.first ? `${fds(st.first)} – ${fds(st.last)}` : fds(s.start);
   const renew = r.latest && (st.k === 'end' || (st.k === 'on' && st.left <= 3));
-  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${pay}</span>
+  // доставки по подписке: сколько дней питания уже отвезли и сколько ещё везти
+  const dv = dlvOf(s), dx = dlvExtra(dv);
+  const dlv = dv.total ? `<span class="pill">доставлено ${nf(dv.ok)} из ${nf(dv.total)} · ещё ${nf(dv.left)}</span>${dx ? `<span class="pill warn">${esc(dx)}</span>` : ''}` : '';
+  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}</span>
     <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
 }
 /** Кнопки «Способ оплаты» — одинаковые в оформлении подписки и при оплате долга. */
@@ -763,23 +766,23 @@ function bodyLive() {
   const r = calc(bodyFromForm(f));
   el.innerHTML = r ? `<div class="kc-prev">${ic('check', 's')}<span>Норма <b>${nf(r.target)} ккал</b> в день · подходит <b>«${PL[r.best.k].n}»</b> (~${nf(r.best.kcal)} ккал)</span></div>` : '<p class="hint">Заполните пол, возраст, рост и вес — норма и рацион посчитаются сразу.</p>';
 }
-/** Приёмов пищи в дне рациона: Start и Lite без полдника, Duo — обед и ужин, Morning — завтрак и перекус. */
-const mealsN = (p) => MEALS.filter((m) => inPlan(p, m)).length;
-/** Приёмы пищи подписки. ok и fail — из отметок курьера за всё время (сервер считает сумку при каждой отметке);
-    nomark — прошедшие вечера без отметки; left — то, что ещё повезут. */
-function mealsOf(s) {
-  const per = mealsN(s.plan), ds = eatDays(s), T = S.data.today, g = s.got || {}, old = addD(T, -90);
+/** Дни питания подписки по доставкам. ok и fail — из отметок курьера за всё время (сервер при каждой отметке считает,
+    сколько дней питания было в сумке); nomark — прошедшие вечера без отметки; left — дни, которые ещё повезут. */
+function dlvOf(s) {
+  const ds = eatDays(s), T = S.data.today, g = s.got || {}, old = addD(T, -90);
   let nomark = 0, left = 0;
   for (const d of ds) {
     const E = deliveredOn(d), st = E ? dget(E, 'ev', s.id).status : '';
-    if (!E ? d >= T : E >= T) { if (!st) left += per; } else if (E >= old && !st) nomark += per;
+    if (!E ? d >= T : E >= T) { if (!st) left++; } else if (E >= old && !st) nomark++;
   }
-  return { total: ds.length * per, ok: g.ok || 0, fail: g.fail || 0, nomark, left };
+  return { total: ds.length, ok: g.okDays || 0, fail: g.failDays || 0, nomark, left };
 }
-function mealsBox(m, title) {
+const dn = (n) => `${nf(n)} ${plural(n, 'день', 'дня', 'дней')}`;
+const dlvExtra = (m) => [m.fail ? `не дома — ${dn(m.fail)}` : '', m.nomark ? `без отметки курьера — ${dn(m.nomark)}` : ''].filter(Boolean).join(' · ');
+function dlvBox(m, title) {
   if (!m.total) return '';
-  const extra = [m.fail ? `не дома — ${nf(m.fail)}` : '', m.nomark ? `без отметки курьера — ${nf(m.nomark)}` : ''].filter(Boolean).join(' · ');
-  return `<div class="meals"><div class="small mute">${esc(title || 'Приёмы пищи')}</div><div class="row"><span>Доставлено <b class="num">${nf(m.ok)}</b> из ${nf(m.total)}</span><span>Осталось <b class="num">${nf(m.left)}</b></span></div><div class="bar"><i data-w="${m.ok / m.total * 100}"></i></div>${extra ? `<div class="small mute">${esc(extra)}</div>` : ''}</div>`;
+  const extra = dlvExtra(m);
+  return `<div class="meals"><div class="small mute">${esc(title || 'Дни питания')}</div><div class="row"><span>Доставлено <b class="num">${nf(m.ok)}</b> из ${nf(m.total)} ${plural(m.total, 'дня', 'дней', 'дней')}</span><span>Ещё доставить <b class="num">${nf(m.left)}</b></span></div><div class="bar"><i data-w="${m.ok / m.total * 100}"></i></div>${extra ? `<div class="small mute">${esc(extra)}</div>` : ''}</div>`;
 }
 function openClient(id, quiet) {
   const c = S.clients.get(id); if (!c) { if (quiet) closeSheet(); return; }
@@ -793,10 +796,10 @@ function openClient(id, quiet) {
   ${kcSection(c)}
   ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
-  ${ss.length > 1 ? mealsBox(ss.map(mealsOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Приёмы пищи по всем подпискам') : ''}
+  ${ss.length > 1 ? dlvBox(ss.map(dlvOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Дни питания по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
-    ${mealsBox(mealsOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
+    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
@@ -1587,8 +1590,8 @@ document.addEventListener('click', async (e) => {
     }
     case 'evst': {
       const cur = dget(S.date, 'ev', id).status, r = await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k });
-      // сервер посчитал, что было в сумке: показываем, сколько приёмов ушло клиенту
-      if (r && k === 'ok' && cur !== 'ok') toast(r.meals ? `Доставлено: ${r.meals} ${plural(r.meals, 'приём', 'приёма', 'приёмов')} пищи` : 'Отмечено: доставлено');
+      // сервер посчитал, что было в сумке: показываем, сколько дней питания ушло клиенту
+      if (r && k === 'ok' && cur !== 'ok') toast(r.days ? `Доставлено: ${dn(r.days)} питания` : 'Отмечено: доставлено');
       break;
     }
     case 'evcash': { const cur = dget(S.date, 'ev', id); await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, cash: cur.cash ? 0 : +k }, cur.cash ? null : 'Отмечено: деньги у курьера'); break; }
