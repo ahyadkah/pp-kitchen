@@ -35,10 +35,10 @@ const DEF_CFG = {
   // SMS клиентам: выключены, пока владелец не включит; без логина Eskiz — тестовый режим (только журнал)
   sms: {
     on: false, phone: '',
-    // каждое SMS — не длиннее 70 знаков (одно SMS кириллицей), даже с самым длинным именем
-    delivery: { on: true, hour: 17, text: 'Ritmo: {имя}, привезём питание сегодня 19–22. {телефон}' },
-    renew: { on: true, hour: 11, days: 2, text: 'Ritmo: {имя}, подписка до {дата}. Продлить: {телефон}' },
-    welcome: { on: true, text: 'Ritmo: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22' },
+    // каждое сообщение — не больше 2 SMS (134 знака кириллицей), даже с самым длинным именем
+    delivery: { on: true, hour: 17, text: 'Здравствуйте, {имя}! Сегодня с 19:00 до 22:00 привезём ваше питание на {дни}. Приятного аппетита! Ritmo, {телефон}' },
+    renew: { on: true, hour: 11, days: 2, text: 'Здравствуйте, {имя}! Ваша подписка {рацион} заканчивается {дата}. Будем рады продлить её для вас: {телефон}. Ritmo' },
+    welcome: { on: true, text: 'Здравствуйте, {имя}! Спасибо, что выбрали Ritmo. Подписка {рацион} оформлена, первая доставка {доставка} с 19:00 до 22:00.' },
   },
 };
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
@@ -57,14 +57,14 @@ function bump() {
 const rev = () => parseInt(db.getMeta('rev') || '0', 10);
 const b = (v) => (v ? 1 : 0);
 const now = () => time.nowIso();
-/** Тексты по умолчанию из 1.18.0 были длиннее 70 знаков — такие заменяются новыми, короткими. */
+/** Прежние тексты по умолчанию (1.18.0 и 1.18.1): если владелец их не менял, ставим нынешние, вежливые. */
 const SMS_OLD = {
-  delivery: 'Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}',
-  renew: 'Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}',
-  welcome: 'Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.',
+  delivery: ['Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}', 'Ritmo: {имя}, привезём питание сегодня 19–22. {телефон}'],
+  renew: ['Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}', 'Ritmo: {имя}, подписка до {дата}. Продлить: {телефон}'],
+  welcome: ['Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.', 'Ritmo: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22'],
 };
 function smsCfg(x) {
-  const D = DEF_CFG.sms, v = x || {}, part = (k) => { const o = { ...D[k], ...(v[k] || {}) }; if (o.text === SMS_OLD[k]) o.text = D[k].text; return o; };
+  const D = DEF_CFG.sms, v = x || {}, part = (k) => { const o = { ...D[k], ...(v[k] || {}) }; if (SMS_OLD[k].includes(o.text)) o.text = D[k].text; return o; };
   return { ...D, ...v, delivery: part('delivery'), renew: part('renew'), welcome: part('welcome') };
 }
 function cfg() {
@@ -635,7 +635,7 @@ function smsPhone(c) {
   const o = db.get("SELECT phone FROM staff WHERE role = 'owner' ORDER BY created_at LIMIT 1");
   return o ? o.phone : '';
 }
-const SMS_MAX = 70; // одно SMS кириллицей
+const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части длинного сообщения)
 const NAME_MAX = 12;
 const firstName = (n) => (String(n || '').trim().split(/\s+/)[0] || '').slice(0, NAME_MAX);
 const telShort = (p) => String(p || '').replace(/[^\d+]/g, '');
@@ -643,7 +643,7 @@ const telShort = (p) => String(p || '').replace(/[^\d+]/g, '');
 function smsWorst(text, phone) {
   return smsFill(text, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) }).length;
 }
-/** Страховка при отправке: не длиннее 70 знаков — обрезаем по слову. */
+/** Страховка при отправке: не длиннее SMS_MAX знаков — обрезаем по слову. */
 function smsFit(text) {
   const t = String(text).trim(); if (t.length <= SMS_MAX) return t;
   const cut = t.slice(0, SMS_MAX), sp = cut.lastIndexOf(' ');
@@ -760,7 +760,7 @@ function saveSettings(me, body) {
       const ph = phone || smsPhone({ sms: { phone: '' } });
       for (const [k, l] of [['delivery', 'Доставка сегодня вечером'], ['renew', 'Подписка заканчивается'], ['welcome', 'Подписка оформлена']]) {
         const n = smsWorst(txt(k), ph);
-        if (n > SMS_MAX) throw err.validation(`SMS «${l}» может выйти до ${n} знаков — сократите на ${n - SMS_MAX}, чтобы уложиться в одно SMS (${SMS_MAX})`);
+        if (n > SMS_MAX) throw err.validation(`SMS «${l}» может выйти до ${n} знаков — сократите на ${n - SMS_MAX}, чтобы уложиться в 2 SMS (${SMS_MAX} знака)`);
       }
       return { on: !!b.on, phone,
         delivery: { on: !!o('delivery').on, hour: hour('delivery', 'Час SMS о доставке'), text: txt('delivery') },

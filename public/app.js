@@ -1196,10 +1196,10 @@ function payForm() {
 let staffCache = null, sysCache = null, smsCache = null;
 /* ---------- SMS клиентам: подсказки в настройках ---------- */
 const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка' };
-const SMS_MAX = 70; // одно SMS кириллицей — дешевле всего
+const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части)
 const smsTel = () => String(C().sms.phone || (S.me && S.me.phone) || '').replace(/[^\d+]/g, '');
 const smsFillC = (text, v) => String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
-/** Пример SMS и самая длинная версия (имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв»): она должна уложиться в 70 знаков. */
+/** Пример SMS и самая длинная версия (имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв»): она должна уложиться в 2 SMS. */
 function smsCheck(text) {
   const ex = smsFillC(text, { имя: 'Нигора', рацион: PL.bal.n, дата: '26 дек', дни: '1 и 2 дек', доставка: '1 дек', телефон: smsTel() });
   const worst = smsFillC(text, { имя: 'Ш'.repeat(12), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: smsTel() }).length;
@@ -1207,15 +1207,16 @@ function smsCheck(text) {
 }
 function smsPreview(text) {
   const x = smsCheck(text);
-  return `Пример: «${x.ex}» — ${x.ex.length} ${plural(x.ex.length, 'знак', 'знака', 'знаков')}. С самым длинным именем — до ${x.worst} из ${SMS_MAX}${x.ok ? '' : `: сократите на ${x.worst - SMS_MAX}, иначе не сохранится`}.`;
+  const n = (t) => (t <= 70 ? 1 : Math.ceil(t / 67));
+  return `Пример: «${x.ex}» — ${x.ex.length} ${plural(x.ex.length, 'знак', 'знака', 'знаков')}, ${n(x.ex.length)} SMS. С самым длинным именем — до ${x.worst} из ${SMS_MAX}${x.ok ? '' : `: сократите на ${x.worst - SMS_MAX}, иначе не сохранится`}.`;
 }
 function smsFields(c) {
   const m = c.sms, hours = (name, v) => `<select name="${name}">${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}"${h === +v ? ' selected' : ''}>${h}:00</option>`).join('')}</select>`;
-  const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="120" rows="2">${esc(v)}</textarea><span class="hint${smsCheck(v).ok ? '' : ' err'}" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
+  const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="200" rows="3">${esc(v)}</textarea><span class="hint${smsCheck(v).ok ? '' : ' err'}" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
   return `<header class="wide"><h2>SMS-оповещения клиентов</h2></header>
     <label class="chk wide"><input type="checkbox" name="sms_on"${m.on ? ' checked' : ''}> Отправлять SMS клиентам (с 9:00 до 21:00, каждое — один раз)</label>
     <label class="f">Телефон для ответа<input name="sms_phone" value="${esc(m.phone)}" placeholder="${esc((S.me && S.me.phone) || '+998 90 123 45 67')}"><span class="hint">Подставляется вместо {телефон}; пусто — ваш номер</span></label>
-    <p class="wide hint">В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Каждое SMS — не длиннее 70 знаков, чтобы уходило одним SMS: программа проверяет текст с самым длинным именем и не сохранит длиннее, а при отправке обрежет лишнее.</p>
+    <p class="wide hint">В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Каждое сообщение — не больше 2 SMS (134 знака кириллицей; до 70 знаков — одно SMS, вдвое дешевле). Программа проверяет текст с самым длинным именем и не сохранит длиннее.</p>
     <label class="chk wide"><input type="checkbox" name="sms_d_on"${m.delivery.on ? ' checked' : ''}> <span><b>Доставка сегодня вечером</b> — в дни доставки</span></label>
     <label class="f">Во сколько${hours('sms_d_h', m.delivery.hour)}</label>${tx('sms_d_t', 'd', m.delivery.text)}
     <label class="chk wide"><input type="checkbox" name="sms_r_on"${m.renew.on ? ' checked' : ''}> <span><b>Подписка заканчивается</b> — кроме пробных и уже продливших</span></label>

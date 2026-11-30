@@ -461,7 +461,7 @@ test('SMS: тестовый режим, расписание, один раз, �
   await dom.smsTick({ hour: 18 });
   const r1 = rows();
   assert.deepEqual(r1.map((r) => r.kind), ['renew', 'welcome'].concat(r1.some((r) => r.kind === 'delivery') ? ['delivery'] : []).sort());
-  for (const r of r1) { assert.equal(r.status, 'test'); assert.ok(r.text.startsWith('Ritmo: Зарина'), r.text); assert.ok(!/\{/.test(r.text), r.text); }
+  for (const r of r1) { assert.equal(r.status, 'test'); assert.ok(r.text.startsWith('Здравствуйте, Зарина!'), r.text); assert.ok(!/\{/.test(r.text), r.text); }
   assert.ok(r1.find((r) => r.kind === 'renew').text.includes('+998900000001')); // телефон без пробелов — короче
   await dom.smsTick({ hour: 19 }); // повторно не уходит
   assert.equal(rows().length, r1.length);
@@ -473,14 +473,15 @@ test('SMS: тестовый режим, расписание, один раз, �
   assert.equal((await cook('GET', '/api/sms')).status, 403);
   assert.equal((await courier('POST', '/api/sms/test', {})).status, 403);
   assert.equal(dom.smsFill('{имя}, до {дата} {нет}', { имя: 'Аня', дата: '2 дек' }), 'Аня, до 2 дек {нет}');
-  // каждое SMS — не длиннее 70 знаков: длинный шаблон не сохраняется, при отправке лишнее обрезается
-  for (const k of ['delivery', 'renew', 'welcome']) assert.ok(dom.smsWorst(st.cfg.sms[k].text, '+998 90 000 00 01') <= 70, k);
-  for (const r of db.all('SELECT text FROM sms_log')) assert.ok(r.text.length <= 70, r.text);
-  const long = { ...sms, delivery: { ...sms.delivery, text: 'Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}' } };
+  // каждое сообщение — не больше 2 SMS (134 знака): длинный шаблон не сохраняется, при отправке лишнее обрезается
+  assert.equal(dom.SMS_MAX, 134);
+  for (const k of ['delivery', 'renew', 'welcome']) { assert.ok(dom.smsWorst(st.cfg.sms[k].text, '+998 90 000 00 01') <= 134, k); assert.ok(st.cfg.sms[k].text.startsWith('Здравствуйте, {имя}!'), k); }
+  for (const r of db.all('SELECT text FROM sms_log')) assert.ok(r.text.length <= 134, r.text);
+  const long = { ...sms, delivery: { ...sms.delivery, text: sms.delivery.text + ' Спасибо, что вы с нами, ждём ваших отзывов!' } };
   const bad = await owner('PUT', '/api/settings', { ...st.cfg, sms: long });
   assert.equal(bad.status, 400); assert.match(bad.body.error.message, /до \d+ знаков/);
-  assert.equal(dom.smsFit('слово '.repeat(20)).length <= 70, true);
-  assert.equal((await owner('POST', '/api/sms/test', { text: 'я'.repeat(71) })).status, 400);
+  assert.equal(dom.smsFit('слово '.repeat(40)).length <= 134, true);
+  assert.equal((await owner('POST', '/api/sms/test', { text: 'я'.repeat(135) })).status, 400);
   assert.equal((await owner('PUT', '/api/settings', { ...st.cfg })).status, 200);
 });
 
