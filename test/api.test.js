@@ -537,3 +537,37 @@ test('клиент: имя и фамилия раздельно, старый з
   // повару клиенты без подписки не видны
   assert.equal((await cook('GET', '/api/state')).body.clients.find((x) => x.id === a.body.id), undefined);
 });
+
+test('подписка на завтра: если доставку завтрашнего дня уже отвезли, первый день едет сегодня вечером', async () => {
+  const time = require('../server/time');
+  time.setTestNow('2027-02-02T05:00:00Z'); // вторник 2 февраля 2027, 10:00 по Ташкенту
+  // через два месяца сеансы истекли — входим заново
+  assert.equal((await owner('POST', '/api/auth/login', { phone: '+998 90 111 22 33', password: 'password1' })).status, 200);
+  assert.equal((await cook('POST', '/api/auth/login', { phone: '+998 93 111 22 33', password: 'cookpass99' })).status, 200);
+  try {
+    const c = await owner('POST', '/api/clients', { first_name: 'Севара', last_name: 'Назарова', phone: '+998 90 222 33 44' });
+    // среду по графику везут в понедельник вечером — он прошёл, поэтому среда едет сегодня, во вторник
+    const s = await owner('POST', '/api/subs', { client_id: c.body.id, plan: 'lite', days: 6, start: '2027-02-03', price: 436500, pay: 'later' });
+    assert.equal(s.status, 200); assert.equal(s.body.first_eve, '2027-02-02');
+    const sub = (await owner('GET', '/api/state')).body.subs.find((x) => x.id === s.body.id);
+    assert.equal(sub.fe, '2027-02-02');
+    assert.equal((await cook('GET', '/api/state')).body.subs.find((x) => x.id === s.body.id).fe, '2027-02-02');
+    const tue = await owner('POST', '/api/deliveries', { date: '2027-02-02', kind: 'ev', ref_id: s.body.id, status: 'ok' });
+    assert.deepEqual([tue.body.days, tue.body.meals], [1, 4]); // в сумке только среда
+    const wed = await owner('POST', '/api/deliveries', { date: '2027-02-03', kind: 'ev', ref_id: s.body.id, status: 'ok' });
+    assert.equal(wed.body.days, 2); // дальше — по графику: в среду вечером четверг и пятница
+    const mon = await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: s.body.id, status: 'ok' });
+    assert.equal(mon.body.days, 0); // в понедельник этой подписке везти нечего
+    // со четверга — по графику (среда вечером), переносить нечего; перенос первого дня пересчитывает первую доставку
+    const t2 = await owner('POST', '/api/subs', { client_id: c.body.id, plan: 'bal', days: 6, start: '2027-02-04', price: 534000, pay: 'later' });
+    assert.equal(t2.body.first_eve, null);
+    assert.equal((await owner('PUT', `/api/subs/${s.body.id}`, { plan: 'lite', days: 6, start: '2027-02-04', price: 436500 })).status, 200);
+    assert.equal((await owner('GET', '/api/state')).body.subs.find((x) => x.id === s.body.id).fe, null);
+    // SMS о доставке сегодня вечером — тоже с учётом первой доставки
+    await owner('PUT', `/api/subs/${s.body.id}`, { plan: 'lite', days: 6, start: '2027-02-03', price: 436500 });
+    const dom = require('../server/domain');
+    const st = (await owner('GET', '/api/state')).body;
+    const due = dom.smsDue({ ...st.cfg, sms: { ...st.cfg.sms, on: true } }, '2027-02-02', 18).filter((j) => j.client && j.client.id === c.body.id && j.kind === 'delivery');
+    assert.equal(due.length, 1); assert.match(due[0].text, /3 фев/);
+  } finally { time.setTestNow(null); }
+});

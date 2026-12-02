@@ -129,7 +129,7 @@ function state(me) {
     got.set(r.ref_id, g);
   }
   const subs = subRows.map((s) => {
-    const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, pauses: pz.get(s.id) || [] };
+    const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [] };
     if (isO) Object.assign(o, { goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
     else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
     return o;
@@ -343,20 +343,23 @@ function createSub(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const paid = pay === 'now' && f.price > 0;
-    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], t, t);
+    const fe = firstEveOf({ start: f.start, days: f.days, stop_at: null }, cfg());
+    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], fe, t, t);
     if (paid) syncPayment(me, 'sub', id, true, f.price, method, c.name);
-    bump(); auth.audit(me.id, 'sub_create', 'sub', id, 'ok', { plan: f.plan, days: f.days, price: f.price, pay });
-    return { id };
+    bump(); auth.audit(me.id, 'sub_create', 'sub', id, 'ok', { plan: f.plan, days: f.days, price: f.price, pay, first_eve: fe });
+    return { id, first_eve: fe };
   });
 }
 function updateSub(me, id, body) {
   owner(me);
   const s = sub(id);
   const f = subFields(body);
+  // перенесли первый день — первая доставка считается заново, как при оформлении
+  const fe = f.start === s.start ? s.first_eve : firstEveOf({ id, start: f.start, days: f.days, stop_at: s.stop_at }, cfg());
   return db.tx(() => {
-    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, updated_at=? WHERE id=?',
-      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, now(), id);
+    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, first_eve=?, updated_at=? WHERE id=?',
+      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, fe, now(), id);
     if (s.paid) syncPayment(me, 'sub', id, true, f.price, s.pay_method || 'наличные', client(s.client_id).name, null, 'цена подписки изменена');
     bump(); return { id };
   });
@@ -524,10 +527,20 @@ function eatDaysOf(s, c) {
   while (out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (c.workdays.includes(wdOf(d)) && !pz.has(d)) out.push(d); d = time.addDays(d, 1); }
   return out;
 }
+/** Вечер, когда по графику везут день питания d: ближайший за 1–7 дней до него. */
+function schedEveOf(d, c) { for (let i = 1; i <= 7; i++) { const e = time.addDays(d, -i); if (eveDatesOf(e, c).includes(d)) return e; } return null; }
+/** Вечер доставки дня питания подписки: если по графику он раньше первой доставки (first_eve) — везём в first_eve. */
+function eveOfSub(s, d, c) { const E = schedEveOf(d, c); return s.first_eve && d > s.first_eve && (!E || E < s.first_eve) ? s.first_eve : E; }
+/** Первая доставка новой подписки: если вечер, когда по графику везут её первый день, уже прошёл, везём сегодня вечером. */
+function firstEveOf(sub, c) {
+  const T = time.today(), d0 = eatDaysOf({ ...sub, id: sub.id || '' }, c)[0];
+  if (!d0 || d0 <= T) return null;
+  const E = schedEveOf(d0, c);
+  return !E || E < T ? T : null;
+}
 /** Что лежит в сумке курьера для подписки в доставке вечера E: дни питания и приёмы пищи. */
 function bagOf(s, E, c = cfg()) {
-  const ev = new Set(eveDatesOf(E, c));
-  const days = eatDaysOf(s, c).filter((d) => ev.has(d)).length;
+  const days = eatDaysOf(s, c).filter((d) => eveOfSub(s, d, c) === E).length;
   return { days, meals: days * (MEALS_N[s.plan] || 5) };
 }
 /** Отметки, поставленные до версии 1.15, не знали, что было в сумке: досчитываем один раз при запуске. */
@@ -671,9 +684,8 @@ function smsDue(c, T, hh) {
   const subs = db.all('SELECT * FROM subs WHERE deleted_at IS NULL AND demo = 0 AND start >= ?', time.addDays(T, -120)).filter((s) => cls.has(s.client_id));
   const vars = (cl, s, x) => ({ имя: firstName(cl.first_name || cl.name), рацион: PLAN_N[s.plan] || '', телефон: telShort(phone), ...x });
   if (S.delivery.on && hh >= S.delivery.hour) {
-    const ev = eveDatesOf(T, c);
-    if (ev.length) for (const s of subs) {
-      const ds = eatDaysOf(s, c).filter((d) => ev.includes(d)); if (!ds.length) continue;
+    for (const s of subs) {
+      const ds = eatDaysOf(s, c).filter((d) => eveOfSub(s, d, c) === T); if (!ds.length) continue;
       const cl = cls.get(s.client_id);
       out.push({ kind: 'delivery', ref: `${s.id}|${T}`, client: cl, phone: cl.phone, text: smsFill(S.delivery.text, vars(cl, s, { дни: daysTxt(ds) })) });
     }
@@ -693,7 +705,7 @@ function smsDue(c, T, hh) {
     for (const s of subs) {
       if (s.created_at < since) continue;
       const ds = eatDaysOf(s, c); if (!ds.length || ds[0] < T) continue;
-      let E = null; for (let i = 1; i <= 7 && !E; i++) { const e = time.addDays(ds[0], -i); if (eveDatesOf(e, c).includes(ds[0])) E = e; }
+      const E = eveOfSub(s, ds[0], c);
       const cl = cls.get(s.client_id);
       out.push({ kind: 'welcome', ref: s.id, client: cl, phone: cl.phone, text: smsFill(S.welcome.text, vars(cl, s, { доставка: dmy(E || ds[0]), дата: dmy(ds[ds.length - 1]) })) });
     }

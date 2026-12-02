@@ -214,6 +214,11 @@ function eveDates(E) {
   return r.days.map((w) => { let d = addD(E, 1); for (let i = 0; i < 7 && wd(d) !== w; i++) d = addD(d, 1); return d; }).sort();
 }
 function deliveredOn(D) { for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (eveDates(E).includes(D)) return E; } return null; }
+/** Вечер доставки дня питания подписки. Новую подписку на завтра, если её день по графику уже отвезли,
+    везём в вечер оформления (s.fe — первая доставка, её считает сервер). */
+function evOf(s, d) { const E = deliveredOn(d); return s.fe && d > s.fe && (!E || E < s.fe) ? s.fe : E; }
+/** Ближайший рабочий день после D — первый день новой подписки по умолчанию. */
+function nextWork(D) { let d = addD(D, 1); for (let i = 0; i < 7 && !isWork(d); i++) d = addD(d, 1); return d; }
 function nextStart(from) { for (let i = 0; i < 14; i++) { const E = addD(from, i); const ds = eveDates(E); if (ds.length) return { E, D: ds[0] }; } return { E: from, D: addD(from, 1) }; }
 const daysCache = new Map();
 function eatDays(s) {
@@ -224,6 +229,8 @@ function eatDays(s) {
   daysCache.set(key, out); return out;
 }
 const live = () => [...S.subs.values()];
+/** Дни питания подписки, которые едут в доставке вечера P. */
+const bagDays = (s, P) => eatDays(s).filter((d) => evOf(s, d) === P);
 function rationsOn(D) { const r = Object.fromEntries(PK.map((k) => [k, []])); for (const s of live()) if (r[s.plan] && eatDays(s).includes(D)) r[s.plan].push(s); return r; }
 const rcount = (r) => sum(PK, (k) => r[k].length);
 const rload = (r) => sum(PK, (k) => r[k].length * PL[k].load);
@@ -241,9 +248,13 @@ const clientSubs = (cid) => live().filter((s) => s.client_id === cid).sort((a, b
 function subPrice(plan, days, trial) { const c = C(), p = +c.prices[plan] || 0; if (trial) return Math.round(p * 2 * (1 - (+c.trialPct || 0) / 100) / 1000) * 1000; const d = +(c.disc[String(days)] || 0); return Math.round(p * days * (1 - d / 100) / 100) * 100; }
 const mealOf = (idx, name) => S.data.menu.days[idx].find((m) => m[0] === name);
 function kitchenFor(P) {
-  const dates = eveDates(P), blocks = [];
+  // что везём этим вечером: дни по графику и первые дни новых подписок, оформленных сегодня на завтра
+  const bags = live().map((s) => [s, bagDays(s, P)]).filter(([, ds]) => ds.length);
+  const dates = [...new Set([...eveDates(P), ...bags.flatMap(([, ds]) => ds)])].sort(), blocks = [];
   for (const D of dates) {
-    const r = rationsOn(D), idx = menuIdx(D), all = PK.flatMap((p) => r[p]), meals = [];
+    const r = Object.fromEntries(PK.map((k) => [k, []]));
+    for (const [s, ds] of bags) if (r[s.plan] && ds.includes(D)) r[s.plan].push(s);
+    const idx = menuIdx(D), all = PK.flatMap((p) => r[p]), meals = [];
     const kp = Object.fromEntries(PK.map((p) => [p, kOf(p)]));
     const sw = (s) => (S.clients.get(s.client_id) || {}).swaps || [];
     for (const [meal, dish, ing] of S.data.menu.days[idx]) {
@@ -288,8 +299,9 @@ function ingFor(P, n) {
 const dishCost = (ing) => sum(ing, ([n, g]) => g / 1000 * (S.data.menu.prices[n] || 0));
 const skey = (v) => String(v).replace(/[^\p{L}\p{N}]+/gu, '_');
 function courierFor(P) {
-  const dates = eveDates(P), items = [];
-  for (const s of live()) { const ds = eatDays(s).filter((d) => dates.includes(d)); if (!ds.length) continue; items.push({ s, c: S.clients.get(s.client_id) || {}, ds }); }
+  const items = [];
+  for (const s of live()) { const ds = bagDays(s, P); if (!ds.length) continue; items.push({ s, c: S.clients.get(s.client_id) || {}, ds }); }
+  const dates = [...new Set([...eveDates(P), ...items.flatMap((x) => x.ds)])].sort();
   items.sort((a, b) => (a.c.district || '').localeCompare(b.c.district || '', 'ru') || (a.c.addr || '').localeCompare(b.c.addr || '', 'ru'));
   const am = [...S.orders.values()].filter((o) => o.date === P && o.deliver);
   return { dates, items, am };
@@ -525,7 +537,7 @@ function weekText(cid) {
 function vToday() {
   const T = S.date, own = isOwner(), role = S.me.role;
   let tomorrow = addD(T, 1); for (let i = 0; i < 7 && !isWork(tomorrow); i++) tomorrow = addD(tomorrow, 1);
-  const rT = rationsOn(tomorrow), ev = eveDates(T), dl = courierFor(T), k = kitchenFor(T);
+  const rT = rationsOn(tomorrow), dl = courierFor(T), k = kitchenFor(T), ev = k.dates;
   const ords = [...S.orders.values()].filter((o) => o.date === T);
   const L = sum(ords, (o) => o.lunch + o.iftar), Sn = sum(ords, (o) => o.snack);
   const hello = S.me.name.split(' ')[0];
@@ -792,7 +804,7 @@ function dlvOf(s) {
   const ds = eatDays(s), T = S.data.today, g = s.got || {}, old = addD(T, -90);
   let nomark = 0, left = 0;
   for (const d of ds) {
-    const E = deliveredOn(d), st = E ? dget(E, 'ev', s.id).status : '';
+    const E = evOf(s, d), st = E ? dget(E, 'ev', s.id).status : '';
     if (!E ? d >= T : E >= T) { if (!st) left++; } else if (E >= old && !st) nomark++;
   }
   return { total: ds.length, ok: g.okDays || 0, fail: g.failDays || 0, nomark, left };
@@ -886,7 +898,7 @@ function subForm(cid, sid, renewFrom, planPref) {
   const dd = dirDefault(cl);
   // рацион, выбранный в «Калориях и рационе», не меняет направление: оно — по цели клиента
   const dir = s ? dirOf(s) : renewFrom ? dirOf(renewFrom) : PL[planPref] && !GOAL[cl.goal] && !DIR[dd].plans.includes(planPref) ? GOAL_PLAN[planPref] : dd;
-  let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextStart(S.data.today).D, trial: false };
+  let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextWork(S.data.today), trial: false };
   const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
   if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
   const hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
@@ -944,12 +956,15 @@ function subHint() {
   if (!ds.length) { el.innerHTML = '<p class="hint warn-t">Не нашлось рабочих дней — проверьте дату.</p>'; return; }
   const D = ds[0], L = [];
   if (D !== start) L.push(`<p class="hint">${esc(fd(start))} — не рабочий день, питание начнётся ${esc(fd(D))}.</p>`);
-  const eves = [...new Set(ds.map(deliveredOn))];
+  // как на сервере: первый день завтра или позже, а его доставка по графику уже прошла — везём сегодня вечером
+  const E0 = deliveredOn(D), fe = D > T && (!E0 || E0 < T) ? T : null;
+  const eves = [...new Set(ds.map((d) => evOf({ fe }, d)))];
   const E = eves[0];
-  if (!E) L.push(`<p class="hint warn-t">На ${esc(fd(D))} по графику нет доставки — проверьте «Настройки → Рабочие дни и доставка».</p>`);
-  else if (E < T) L.push(`<p class="hint warn-t">Доставка на ${esc(fds(D))} была ${esc(fd(E))} вечером — уже прошла. Ближайший возможный первый день — ${esc(fd(ns.D))}. <button type="button" class="linkbtn" data-act="setstart" data-k="${ns.D}">Поставить ${esc(fds(ns.D))}</button></p>`);
+  if (fe) L.push(`<p class="sub-first">${ic('delivery', 's')}<span>Первая доставка — <b>сегодня, ${esc(fd(T))} вечером</b>, на ${esc(ds.filter((d) => evOf({ fe }, d) === T).map(fdl).join(' и '))}. ${E0 ? `По графику ${esc(fds(D))} везли ${esc(fd(E0))} — добавим в сегодняшнюю доставку.` : 'Добавим в сегодняшнюю доставку.'}</span></p>`);
+  else if (!E) L.push(`<p class="hint warn-t">На ${esc(fd(D))} по графику нет доставки — проверьте «Настройки → Рабочие дни и доставка».</p>`);
+  else if (E < T) L.push(`<p class="hint warn-t">Доставка на ${esc(fds(D))} была ${esc(fd(E))} вечером — уже прошла. Ближайший возможный первый день — ${esc(fd(nextWork(T)))}. <button type="button" class="linkbtn" data-act="setstart" data-k="${nextWork(T)}">Поставить ${esc(fds(nextWork(T)))}</button></p>`);
   else {
-    const first = ds.filter((d) => deliveredOn(d) === E);
+    const first = ds.filter((d) => evOf({ fe }, d) === E);
     L.push(`<p class="sub-first">${ic('delivery', 's')}<span>Первая доставка — <b>${E === T ? 'сегодня, ' : ''}${esc(fd(E))} вечером</b>, на ${esc(first.map(fdl).join(' и '))}</span></p>`);
   }
   const n = eves.filter(Boolean).length;
