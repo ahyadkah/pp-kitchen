@@ -11,6 +11,9 @@ const auth = require('./auth');
 const dom = require('./domain');
 const system = require('./system');
 const geo = require('./geo');
+const cabinet = require('./cabinet');
+const pay = require('./pay');
+const notices = require('./notices');
 
 const PKG = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -34,10 +37,12 @@ function loadAssets() {
   }
   const commit = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7);
   BUILD = (commit ? commit + '-' : '') + h.digest('hex').slice(0, 8);
-  const idx = assets.get('/index.html');
-  let html = idx.body.toString('utf8').replace(/\{\{VERSION\}\}/g, PKG.version).replace(/\{\{BUILD\}\}/g, BUILD);
-  html = html.replace(/\{\{ASSET:([^}]+)\}\}/g, (_, p) => `${p}?v=${assets.get(p) ? assets.get(p).hash : '0'}`);
-  idx.body = Buffer.from(html, 'utf8');
+  for (const page of ['/index.html', '/my.html']) {
+    const idx = assets.get(page); if (!idx) continue;
+    let html = idx.body.toString('utf8').replace(/\{\{VERSION\}\}/g, PKG.version).replace(/\{\{BUILD\}\}/g, BUILD);
+    html = html.replace(/\{\{ASSET:([^}]+)\}\}/g, (_, p) => `${p}?v=${assets.get(p) ? assets.get(p).hash : '0'}`);
+    idx.body = Buffer.from(html, 'utf8');
+  }
   // Стили ссылаются на шрифты: подставляем хеши, чтобы кэш обновлялся вместе с файлом
   const css = assets.get('/style.css');
   if (css) css.body = Buffer.from(css.body.toString('utf8').replace(/url\((\/fonts\/[^)]+)\)/g, (_, p) => `url(${p}?v=${assets.get(p) ? assets.get(p).hash : '0'})`), 'utf8');
@@ -121,6 +126,30 @@ route('POST', '/api/demo/load', (c) => dom.loadDemo(c.me));
 route('POST', '/api/demo/clear', (c) => dom.clearDemo(c.me));
 route('GET', '/api/money.csv', (c) => { const r = dom.moneyCsv(c.me, c.query); return { __raw: { type: 'text/csv; charset=utf-8', filename: r.filename, body: r.body } }; });
 route('GET', '/api/export.json', (c) => ({ __raw: { type: 'application/json; charset=utf-8', filename: `pp-export-${time.today()}.json`, body: JSON.stringify(dom.exportJson(c.me)) } }));
+route('GET', '/api/cabinet', (c) => cabinet.ownerStatus(c));
+
+// ---------- кабинет клиента (/my): свой вход по коду из SMS, свои сеансы ----------
+const MY = { my: true };
+route('POST', '/api/my/code', (c) => cabinet.requestCode(c), PUBLIC_ROUTE);
+route('POST', '/api/my/login', (c) => cabinet.login(c), PUBLIC_ROUTE);
+route('POST', '/api/my/logout', (c) => cabinet.logout(c), { public: true, myOptional: true });
+route('GET', '/api/my', (c) => cabinet.me(c), MY);
+route('POST', '/api/my/register', (c) => cabinet.register(c), MY);
+route('POST', '/api/my/buy', (c) => cabinet.buy(c), MY);
+route('GET', '/api/my/checkout/:no', (c) => cabinet.checkout(c), MY);
+route('POST', '/api/my/weight', (c) => cabinet.addWeight(c), MY);
+route('POST', '/api/my/weight/delete', (c) => cabinet.delWeight(c), MY);
+route('POST', '/api/my/notices/read', (c) => cabinet.readNotices(c), MY);
+route('POST', '/api/my/push', (c) => cabinet.pushOn(c), MY);
+route('POST', '/api/my/push/off', (c) => cabinet.pushOff(c), MY);
+route('POST', '/api/my/push/test', (c) => cabinet.pushTest(c), MY);
+
+// ---------- платёжные системы: запросы приходят с их серверов, без cookie и защитного заголовка ----------
+const EXT = { public: true, external: true };
+route('POST', '/api/pay/payme', (c) => pay.payme(c.raw, c.req.headers), EXT);
+route('POST', '/api/pay/click/prepare', (c) => pay.click(c.raw, false), EXT);
+route('POST', '/api/pay/click/complete', (c) => pay.click(c.raw, true), EXT);
+
 route('GET', '/api/system', (c) => system.status(c.me));
 route('POST', '/api/system/backup', (c) => system.manualBackup(c.me));
 route('GET', '/api/system/backups/:name', (c) => ({ __file: system.backupFile(c.me, c.params.name) }));
@@ -150,6 +179,14 @@ function readBody(req) {
         resolve(v);
       } catch (_) { reject(err.validation('Неверный JSON')); }
     });
+    req.on('error', reject);
+  });
+}
+function readRaw(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > MAX_BODY) { reject(err.validation('Слишком большой запрос')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
@@ -183,6 +220,10 @@ async function handle(req, res) {
   const ctx = { req, res, query: Object.fromEntries(url.searchParams), params: {}, body: {}, cookies: [] };
   ctx.setCookie = (token) => ctx.cookies.push(auth.cookieHeader(token, secure));
   ctx.clearCookie = () => ctx.cookies.push(auth.clearCookieHeader(secure));
+  ctx.setMyCookie = (token) => ctx.cookies.push(cabinet.cookieHeader(token, secure));
+  ctx.clearMyCookie = () => ctx.cookies.push(cabinet.clearCookieHeader(secure));
+  ctx.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  ctx.origin = `${secure ? 'https' : 'http'}://${process.env.PP_CANONICAL_HOST || req.headers.host || 'ritmo-app.uz'}`;
   let status = 200;
   try {
     const r = routes.find((x) => x.method === req.method && x.re.test(pathname));
@@ -192,7 +233,8 @@ async function handle(req, res) {
     }
     const m = pathname.match(r.re);
     r.keys.forEach((k, i) => { ctx.params[k] = m[i + 1]; });
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
+    if (r.opts.external) ctx.raw = await readRaw(req);
+    else if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers['x-pp-csrf'] !== '1') throw err.forbidden('Запрос отклонён: нет защитного заголовка');
       const origin = req.headers.origin;
       if (origin) {
@@ -201,7 +243,12 @@ async function handle(req, res) {
       }
       ctx.body = await readBody(req);
     }
-    if (!r.opts.public) {
+    ctx.isMy = !!(r.opts.my || r.opts.myOptional || pathname.startsWith('/api/my/'));
+    if (r.opts.my || r.opts.myOptional) {
+      const m = cabinet.authenticate(req);
+      if (!m && r.opts.my) throw err.auth('Войдите в кабинет');
+      ctx.my = m;
+    } else if (!r.opts.public) {
       const a = auth.authenticate(req);
       if (!a) throw err.auth();
       ctx.auth = a; ctx.me = a.staff;
@@ -221,7 +268,11 @@ async function handle(req, res) {
     for (const c of ctx.cookies) res.appendHeader('Set-Cookie', c);
     if (e instanceof AppError) {
       status = e.status;
-      if (e.status === 401 && ctx.auth === undefined && !ctx.cookies.length) res.appendHeader('Set-Cookie', auth.clearCookieHeader(secure));
+      // устаревший сеанс: стираем cookie только того входа, к которому был запрос (кабинет клиента или программа)
+      if (e.status === 401 && !ctx.cookies.length) {
+        if (ctx.isMy) res.appendHeader('Set-Cookie', cabinet.clearCookieHeader(secure));
+        else if (ctx.auth === undefined) res.appendHeader('Set-Cookie', auth.clearCookieHeader(secure));
+      }
       sendJson(res, e.status, { error: { code: e.code, message: e.message, ...(e.extra || {}) } });
     } else {
       status = 500;
@@ -230,7 +281,7 @@ async function handle(req, res) {
       sendJson(res, 500, { error: { code: 'internal', message: `Внутренняя ошибка сервера. Код для обращения: ${ref}` } });
     }
   } finally {
-    if (process.env.PP_QUIET !== '1' && pathname !== '/api/rev') logFn(`${req.method} ${pathname} ${status} ${Date.now() - started}ms`);
+    if (process.env.PP_QUIET !== '1' && pathname !== '/api/rev' && pathname !== '/api/my') logFn(`${req.method} ${pathname} ${status} ${Date.now() - started}ms`);
   }
 }
 
@@ -238,10 +289,12 @@ function serveStatic(req, res, pathname) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let a = assets.get(pathname);
   let isIndex = false;
-  if (pathname === '/' || pathname === '/index.html' || (!a && !path.extname(pathname))) { a = assets.get('/index.html'); isIndex = true; }
+  // кабинет клиента: /my, /my/paid/1001 (возврат из Payme и Click)
+  if (pathname === '/my' || pathname.startsWith('/my/') || pathname === '/my.html') { a = assets.get('/my.html'); isIndex = true; }
+  else if (pathname === '/' || pathname === '/index.html' || (!a && !path.extname(pathname))) { a = assets.get('/index.html'); isIndex = true; }
   if (!a) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
   const headers = { 'Content-Type': a.type };
-  headers['Cache-Control'] = isIndex || pathname === '/sw.js' || pathname === '/manifest.webmanifest' ? 'no-store' : 'public, max-age=31536000, immutable';
+  headers['Cache-Control'] = isIndex || pathname === '/sw.js' || pathname.endsWith('.webmanifest') ? 'no-store' : 'public, max-age=31536000, immutable';
   res.writeHead(200, headers);
   res.end(req.method === 'HEAD' ? undefined : a.body);
 }
@@ -265,6 +318,9 @@ function init({ dbFile, log } = {}) {
   if (applied.length) logFn('Применены миграции: ' + applied.join(', '));
   const bags = dom.fillBags();
   if (bags) logFn(`Досчитаны приёмы в ${bags} старых отметках доставки`);
+  const ws = dom.fillWeights();
+  if (ws) logFn(`Перенесено в дневник веса: ${ws} записей`);
+  notices.setLog(logFn);
   loadAssets();
   auth.initSetupCode(logFn);
   return { version: PKG.version, build: BUILD };
@@ -272,7 +328,11 @@ function init({ dbFile, log } = {}) {
 let timer = null;
 function startScheduler() {
   // раз в минуту: резервная копия по расписанию и SMS клиентам, которые пора отправить
-  const tick = () => { system.dailyBackupIfDue(logFn); dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message))); };
+  const tick = () => {
+    system.dailyBackupIfDue(logFn);
+    dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message)));
+    cabinet.tick().catch((e) => logFn('Уведомления: ' + (e && e.message)));
+  };
   tick();
   timer = setInterval(tick, 60000);
   timer.unref();

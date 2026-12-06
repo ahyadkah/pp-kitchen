@@ -540,3 +540,14 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 /* «Продления»: продлившие и отказавшиеся ещё 3 дня видны внизу, приглушённо */
 .rem .list>li.done .t{opacity:.75}
 .rem .list>li.done .mute{opacity:.8}
+
+/* график веса в карточке клиента (такой же — в кабинете клиента) */
+.wchart{width:100%;height:auto;display:block;overflow:visible;max-width:560px}
+.wchart .g{stroke:var(--line);stroke-width:1}
+.wchart .yl{fill:var(--mute);font-size:11px;text-anchor:end}
+.wchart .xl{fill:var(--mute);font-size:11px}
+.wchart .xl.e{text-anchor:end}
+.wchart .ln{fill:none;stroke:var(--brand);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.wchart .pt{fill:var(--surface);stroke:var(--brand);stroke-width:2.5}
+.wchart .pt.own{fill:var(--brand)}
+.ok-t{color:var(--brand)}

@@ -652,7 +652,7 @@ function subRow(r, T) {
   // доставки по подписке: сколько дней питания уже отвезли и сколько ещё везти
   const dv = dlvOf(s), dx = dlvExtra(dv);
   const dlv = dv.total ? `<span class="pill">доставлено ${nf(dv.ok)} из ${nf(dv.total)} · ещё ${nf(dv.left)}</span>${dx ? `<span class="pill warn">${esc(dx)}</span>` : ''}` : '';
-  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}</span>
+  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</span>
     <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
 }
 /** Кнопки «Способ оплаты» — одинаковые в оформлении подписки и при оплате долга. */
@@ -824,13 +824,14 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
   ${kcSection(c)}
+  ${weightSection(c)}
   ${swapSection(c)}
   <section class="card"><header><h2>Подписки</h2><button class="btn sm pri" data-act="sub" data-cid="${id}">${ic('plus', 's')}Подписка</button></header>
   ${ss.length > 1 ? dlvBox(ss.map(dlvOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Дни питания по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
-    <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span></div>
+    <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span>${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</div>
     ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
@@ -838,6 +839,27 @@ function openClient(id, quiet) {
   <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Заметка: например, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
   ${notes.length ? `<ul class="list">${notes.map((n) => `<li><span class="sp">${esc(n.text)}</span><span class="small mute nw">${esc(fds(n.date))}</span></li>`).join('')}</ul>` : ''}</section>
   <div class="row"><span class="sp"></span><button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
+}
+/** Дневник веса в карточке клиента: записи владельца (опрос, «Калории») и самого клиента из кабинета. */
+function weightSection(c) {
+  const ws = (S.data.weights || []).filter((w) => w.client_id === c.id);
+  if (!ws.length) return '';
+  const first = ws[0], last = ws[ws.length - 1], d = last.kg - first.kg, own = ws.filter((w) => w.by_client).length;
+  return `<section class="card"><header><h2>Вес</h2><span class="small mute">${ws.length} ${plural(ws.length, 'запись', 'записи', 'записей')}${own ? ` · ${own} — сам${c.sex === 'f' ? 'а' : ''} в кабинете` : ''}</span></header>
+    <p><b class="num">${esc(kgf(last.kg))} кг</b> <span class="mute small">на ${esc(fds(last.date))}</span>${ws.length > 1 ? ` · <b class="${d < 0 ? 'ok-t' : d > 0 ? 'warn-t' : ''}">${Math.abs(d) < 0.05 ? 'без изменений' : `${d < 0 ? '−' : '+'}${esc(kgf(Math.abs(d)))} кг`}</b> <span class="mute small">с ${esc(fds(first.date))}</span>` : ''}</p>
+    ${ws.length > 1 ? wChart(ws) : ''}</section>`;
+}
+/** Небольшой график веса (как в кабинете клиента). */
+function wChart(ws) {
+  const W = 340, H = 150, L = 40, R = 12, Tp = 12, B = 24, D = 86400000;
+  const t0 = Date.parse(ws[0].date), t1 = Date.parse(ws[ws.length - 1].date), span = Math.max(t1 - t0, D);
+  let lo = Math.min(...ws.map((w) => w.kg)), hi = Math.max(...ws.map((w) => w.kg));
+  const pd = Math.max(0.5, (2 - (hi - lo)) / 2); lo = Math.floor((lo - pd) * 2) / 2; hi = Math.ceil((hi + pd) * 2) / 2;
+  const x = (dt) => L + (Date.parse(dt) - t0) / span * (W - L - R), y = (v) => Tp + (hi - v) / (hi - lo) * (H - Tp - B);
+  const path = ws.map((w, i) => `${i ? 'L' : 'M'}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join(' ');
+  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="График веса">${[lo, (lo + hi) / 2, hi].map((v) => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="yl" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}">${esc(kgf(v))}</text>`).join('')}
+    <path class="ln" d="${path}"/>${ws.map((w) => `<circle class="pt${w.by_client ? ' own' : ''}" cx="${x(w.date).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="3.5"><title>${esc(fds(w.date))}: ${esc(kgf(w.kg))} кг${w.by_client ? ' (клиент)' : ''}</title></circle>`).join('')}
+    <text class="xl" x="${L}" y="${H - 6}">${esc(fds(ws[0].date))}</text><text class="xl e" x="${W - R}" y="${H - 6}">${esc(fds(ws[ws.length - 1].date))}</text></svg>`;
 }
 /** В карточке клиента у последней подписки: напоминали ли о продлении, отмечено ли «не продлевает». */
 function renewNote(s, T) {
@@ -1208,9 +1230,9 @@ function payForm() {
 }
 
 /* ================= Настройки ================= */
-let staffCache = null, sysCache = null, smsCache = null;
+let staffCache = null, sysCache = null, smsCache = null, cabCache = null;
 /* ---------- SMS клиентам: подсказки в настройках ---------- */
-const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка' };
+const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка', code: 'код входа в кабинет' };
 const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части)
 const smsTel = () => String(C().sms.phone || (S.me && S.me.phone) || '').replace(/[^\d+]/g, '');
 const smsFillC = (text, v) => String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
@@ -1238,6 +1260,32 @@ function smsFields(c) {
     <label class="f">За сколько дней питания<select name="sms_r_d">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}"${d === +m.renew.days ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
     <label class="f">Во сколько${hours('sms_r_h', m.renew.hour)}</label>${tx('sms_r_t', 'r', m.renew.text)}
     <label class="chk wide"><input type="checkbox" name="sms_w_on"${m.welcome.on ? ' checked' : ''}> <span><b>Подписка оформлена</b> — в течение суток после оформления или продления</span></label>${tx('sms_w_t', 'w', m.welcome.text)}`;
+}
+/** Настройки кабинета клиента (в общей форме настроек). */
+function cabFields(c) {
+  const k = c.cabinet || {};
+  return `<header class="wide"><h2>Кабинет клиента</h2></header>
+    <label class="chk wide"><input type="checkbox" name="cab_on"${k.on !== false ? ' checked' : ''}> <span><b>Кабинет открыт</b> — клиенты входят по коду из SMS, видят подписку, записывают вес, покупают и оплачивают</span></label>
+    <label class="chk wide"><input type="checkbox" name="cab_signup"${k.signup !== false ? ' checked' : ''}> <span>Новые клиенты могут зарегистрироваться сами (имя и адрес) и купить подписку</span></label>
+    <label class="chk wide"><input type="checkbox" name="cab_cash"${k.cash ? ' checked' : ''}> <span>При покупке в кабинете можно выбрать «оплачу курьеру наличными»</span></label>
+    <label class="f">Заказ на завтра — до${'<select name="cab_cutoff">' + Array.from({ length: 11 }, (_, i) => i + 10).map((h) => `<option value="${h}"${h === +(k.cutoff || 15) ? ' selected' : ''}>${h}:00</option>`).join('') + '</select>'}<span class="hint">Позже — первый день не раньше, чем через день: кухня готовит на вечер днём</span></label>`;
+}
+/** Карточка «Кабинет клиента»: ссылка, кто пользуется, подключение Payme и Click, онлайн-заказы. */
+function cabCard() {
+  const x = cabCache;
+  if (!x) return '<section class="card"><header><h2>Кабинет клиента</h2></header><p class="mute">Загружаю…</p></section>';
+  const ST = { new: ['', 'не оплачен'], paid: ['ok', 'оплачен'], cash: ['warn', 'курьеру'], cancelled: ['', 'отменён'] };
+  const pv = (ok, name, how, on = 'подключено', off = 'не подключено') => `<li><span class="sp"><b>${name}</b><br><span class="small">${how}</span></span><span class="pill ${ok ? 'ok' : ''}">${ok ? on : off}</span></li>`;
+  return `<section class="card"><header><h2>Кабинет клиента</h2><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">${ic('send', 's')}Открыть</a></header>
+    <p>Ссылка для клиентов: <b>${esc(x.url)}</b> — отправьте её в Telegram, добавьте в Instagram и на наклейки. Заходили в кабинет: ${nf(x.users)} ${plural(x.users, 'клиент', 'клиента', 'клиентов')}, push включили: ${nf(x.push)}.</p>
+    ${x.sms === 'test' ? '<div class="warnbox">Вход в кабинет — по коду из SMS. Пока Eskiz не подключён, коды не уходят клиентам (их видно в журнале SMS выше) — не раздавайте ссылку до подключения.</div>' : ''}
+    <ul class="list">
+      ${pv(x.pay.payme.ready, `Payme${x.pay.payme.test ? ' · тестовая касса' : ''}`, `Railway → Variables: <b>PP_PAYME_ID</b> (ID кассы) и <b>PP_PAYME_KEY</b> (ключ). В кабинете Payme Business укажите адрес <b>${esc(x.pay.payme.url)}</b> и поле заказа <b>${esc(x.pay.payme.account)}</b>.`)}
+      ${pv(x.pay.click.ready, 'Click', `Railway → Variables: <b>PP_CLICK_SERVICE_ID</b>, <b>PP_CLICK_MERCHANT_ID</b>, <b>PP_CLICK_SECRET</b>. В кабинете Click укажите Prepare: <b>${esc(x.pay.click.prepare)}</b>, Complete: <b>${esc(x.pay.click.complete)}</b>.`)}
+      ${pv(x.pay.cash.ready, 'Наличными курьеру', 'Включается галочкой в настройках выше, в разделе «Кабинет клиента».', 'включено', 'выключено')}
+    </ul>
+    ${x.checkouts.length ? `<h3>Онлайн-заказы</h3><ul class="list">${x.checkouts.map((k) => { const [cls, t] = ST[k.status] || ['', k.status]; return `<li><span class="sp"><span class="t">№${k.no} · ${esc(k.name)}</span><br><span class="small mute">${esc(k.plan)} · ${k.days} ${plural(k.days, 'день', 'дня', 'дней')} с ${esc(fds(k.start))} · ${esc(k.provider === 'cash' ? 'наличные' : k.provider === 'payme' ? 'Payme' : k.provider === 'click' ? 'Click' : k.provider)}</span></span><b class="num">${money(k.amount)}</b><span class="pill ${cls}">${esc(t)}</span></li>`; }).join('')}</ul>` : ''}
+  </section>`;
 }
 function smsCard() {
   const x = smsCache, st = { sent: ['ok', 'отправлено'], test: ['info', 'тест — не отправлено'], error: ['bad', 'ошибка'], sending: ['', 'отправляется'] };
@@ -1291,6 +1339,7 @@ function vSettings() {
   if (!staffCache) { api('GET', '/api/staff').then((r) => { staffCache = r; render(true); }).catch(() => {}); }
   if (!sysCache) { api('GET', '/api/system').then((r) => { sysCache = r; render(true); }).catch(() => {}); }
   if (!smsCache) { api('GET', '/api/sms').then((r) => { smsCache = r; render(true); }).catch(() => {}); }
+  if (!cabCache) { api('GET', '/api/cabinet').then((r) => { cabCache = r; render(true); }).catch(() => {}); }
   const pr = S.data.menu.prices;
   return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
   <form class="card form" data-form="cfg"><header class="wide"><h2>Основное</h2></header>
@@ -1317,6 +1366,7 @@ function vSettings() {
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
     <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
     ${smsFields(c)}
+    ${cabFields(c)}
     <header class="wide"><h2>Рабочие дни и доставка</h2></header>
     <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
     <div class="f wide">Когда привозим каждый день питания
@@ -1325,6 +1375,7 @@ function vSettings() {
     <details class="wide"><summary><b>Цены продуктов для закупки, сум за кг</b></summary><div class="form mt">${Object.keys(pr).sort((a, b) => a.localeCompare(b, 'ru')).map((n) => `<label class="f">${esc(n)}<input name="ing_${esc(n)}" inputmode="numeric" value="${esc(nf(pr[n]))}"></label>`).join('')}</div></details>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
   ${smsCard()}
+  ${cabCard()}
   <section class="card"><header><h2>Команда</h2><button class="btn sm pri" data-act="staffnew">${ic('plus', 's')}Сотрудник</button></header>
     ${staffCache ? `<ul class="list">${staffCache.map((s) => `<li><span class="ava">${esc(initials(s.name))}</span><span class="sp"><span class="t">${esc(s.name)}</span> <span class="mute small">· ${esc(ROLE[s.role])} · ${esc(s.phone)}</span>${!s.is_active ? ' <span class="pill">отключён</span>' : ''}${s.must_change_password ? ' <span class="pill warn">временный пароль</span>' : ''}</span><button class="btn sm" data-act="staffedit" data-id="${s.id}">Изменить</button>${s.role !== 'owner' ? `<button class="btn sm" data-act="staffpw" data-id="${s.id}">Новый пароль</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">Загружаю…</p>'}
     <p class="note">Повар и курьер входят по своему телефону и паролю, аккаунты Claude, Railway или GitHub им не нужны. Повар видит кухню и витрину, курьер — маршрут и витрину; деньги видите только вы.</p></section>
@@ -1926,9 +1977,11 @@ document.addEventListener('submit', async (e) => {
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
         label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store },
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t },
-          renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t } } };
+          renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t } },
+        cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
+      cabCache = null;
       render(true);
     }
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }

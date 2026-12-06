@@ -1,0 +1,519 @@
+// Ritmo: личный кабинет клиента (/my). Вход по коду из SMS; данные приходят с сервера (/api/my).
+'use strict';
+(() => {
+/* ================= утилиты ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NB = ' ';
+const DAY = 86400000;
+const addD = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+const wd = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MONS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const dd = (d) => +d.slice(8, 10);
+const mm = (d) => +d.slice(5, 7) - 1;
+const fdl = (d) => `${dd(d)}${NB}${MON[mm(d)]}`;
+const fds = (d) => `${dd(d)}${NB}${MONS[mm(d)]}`;
+const nf = (n) => { const v = Math.round(+n || 0); return (v < 0 ? '−' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, NB); };
+const sum = (n) => `${nf(n)}${NB}сум`;
+const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
+const dn = (n) => `${n}${NB}${plural(n, 'день', 'дня', 'дней')}`;
+const kgf = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+const daysTxt = (ds) => (ds.length === 1 ? fds(ds[0]) : ds.slice(0, -1).map(dd).join(', ') + ' и ' + fds(ds[ds.length - 1]));
+const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const fmtPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : String(p || ''); };
+const telHref = (p) => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
+const tgHref = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return 'https://t.me/+' + d; };
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) { /* приватный режим */ } };
+
+const P = {
+  sub: '<path d="M4 7h16v13H4z"/><path d="M8 3v4M16 3v4M4 11h16"/>',
+  weight: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a3.5 3.5 0 017 0"/><path d="M12 10l1.5-2"/>',
+  buy: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6a3 3 0 016 0v2"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z"/>',
+  send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>',
+  truck: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
+const brand = '<span class="brand"><span class="mark">R<i></i></span><span class="wm">Ritmo</span></span>';
+
+/** Рационы: что входит в день и для чего (названия и калории приходят с сервера). */
+const PLAN_D = { mini: 'Мягкое снижение веса', lite: 'Снижение веса', bal: 'Баланс и поддержание формы', bal2: 'Поддержание при активном дне', sport: 'Для тренировок', max: 'Много движения и набор', mass: 'Набор массы', ou: 'Обед и ужин', brk: 'Завтрак и перекус' };
+const MEALS_T = { mini: 'завтрак, перекус, обед, ужин', lite: 'завтрак, перекус, обед, ужин', ou: 'обед и ужин', brk: 'завтрак и перекус' };
+const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, полдник, ужин';
+
+/* ================= сервер ================= */
+async function api(method, url, body) {
+  let r;
+  try {
+    r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-PP-CSRF': '1' }, body: body ? JSON.stringify(body) : undefined });
+  } catch (_) { throw Object.assign(new Error('Нет связи с сервером. Проверьте интернет'), { code: 'offline' }); }
+  let data = null;
+  try { data = await r.json(); } catch (_) { /* не JSON */ }
+  if (!r.ok) {
+    const e = new Error((data && data.error && data.error.message) || `Ошибка ${r.status}`);
+    Object.assign(e, { code: data && data.error && data.error.code, status: r.status, retry: data && data.error && data.error.retry });
+    throw e;
+  }
+  return data;
+}
+
+/* ================= состояние ================= */
+let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
+const S = { d: null, tab: lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false } };
+const app = $('#app');
+let toastT = null;
+function toast(t) {
+  let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200);
+}
+async function load() {
+  try {
+    S.d = await api('GET', '/api/my' + (S.cid ? '?cid=' + encodeURIComponent(S.cid) : ''));
+  } catch (e) {
+    if (e.status === 401) { S.d = null; return renderLogin(); }
+    app.innerHTML = `<div class="auth"><div class="box">${brand}<p>${esc(e.message)}</p><button class="btn pri" data-act="retry" type="button">Повторить</button></div></div>`;
+    return;
+  }
+  S.cid = S.d.cid; lsSet('rt_cid', S.cid);
+  if (!S.d.cid) return renderRegister();
+  render();
+  // вернулись из Payme или Click (в том числе после входа): показываем, прошла ли оплата
+  if (paidNo) { const n = paidNo; paidNo = null; paidFlow(n); }
+}
+
+/* ================= вход ================= */
+function renderLogin() {
+  const L = S.login;
+  const left = Math.max(0, Math.ceil((L.until - Date.now()) / 1000));
+  app.innerHTML = `<div class="auth"><div class="box">
+    ${brand}
+    <div><h1 class="ah">Личный кабинет</h1><p class="mute">Подписка, доставка, вес и оплата — в одном месте.</p></div>
+    ${L.step === 'phone' ? `<form class="stack" data-form="phone" novalidate>
+      <label class="f">Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" value="${esc(L.phone)}" required></label>
+      <p class="err" id="err" hidden></p>
+      <button class="btn pri block" type="submit">Получить код в SMS</button>
+      <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя и адрес.</p>
+    </form>` : `<form class="stack" data-form="code" novalidate>
+      <p>Отправили код на <b class="nw">${esc(fmtPhone(L.phone))}</b></p>
+      <label class="f">Код из SMS<input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
+      <p class="err" id="err" hidden></p>
+      <button class="btn pri block" type="submit">Войти</button>
+      <div class="row split"><button class="btn ghost sm" type="button" data-act="phone">Другой номер</button>
+        <button class="btn ghost sm" type="button" data-act="resend" id="resend"${left ? ' disabled' : ''}>${left ? `Новый код через ${left} с` : 'Прислать новый код'}</button></div>
+      ${L.test ? '<p class="warnbox small">SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — «Настройки» → «SMS клиентам» → журнал.</p>' : ''}
+    </form>`}
+  </div></div>`;
+  const inp = $('input', app); if (inp) inp.focus();
+  if (L.step === 'code') tickResend();
+}
+let resendT = null;
+function tickResend() {
+  clearInterval(resendT);
+  resendT = setInterval(() => {
+    const b = $('#resend'); if (!b) return clearInterval(resendT);
+    const left = Math.max(0, Math.ceil((S.login.until - Date.now()) / 1000));
+    b.disabled = left > 0; b.textContent = left ? `Новый код через ${left} с` : 'Прислать новый код';
+    if (!left) clearInterval(resendT);
+  }, 1000);
+}
+function showErr(m) { const e = $('#err'); if (e) { e.textContent = m; e.hidden = !m; } else if (m) toast(m); }
+async function sendCode(phone) {
+  const L = S.login;
+  try {
+    const r = await api('POST', '/api/my/code', { phone });
+    Object.assign(L, { phone, step: 'code', until: Date.now() + (r.retry || 60) * 1000, test: !!r.test });
+    lsSet('rt_phone', phone);
+    renderLogin();
+  } catch (e) {
+    if (e.retry && L.step === 'code') { L.until = Date.now() + e.retry * 1000; tickResend(); }
+    showErr(e.message);
+  }
+}
+
+/* ================= регистрация (новый номер) ================= */
+function renderRegister() {
+  app.innerHTML = `<div class="auth"><div class="box">
+    ${brand}
+    <div><h1 class="ah">Давайте познакомимся</h1><p class="mute">Номер ${esc(S.d.phone)} у нас впервые. Куда привозить питание?</p></div>
+    ${S.d.signup ? `<form class="form" data-form="register" novalidate>
+      <label class="f">Имя<input name="first_name" autocomplete="given-name" required></label>
+      <label class="f">Фамилия<input name="last_name" autocomplete="family-name"></label>
+      <label class="f">Район<input name="district" placeholder="Например, Центр"></label>
+      <label class="f wide">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира" required></label>
+      <label class="f wide">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label>
+      <p class="err wide" id="err" hidden></p>
+      <button class="btn pri block wide" type="submit">Продолжить</button>
+    </form>` : `<p class="warnbox">Пока новые клиенты оформляются по телефону: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`}
+    <button class="btn ghost sm" type="button" data-act="logout">Выйти</button>
+  </div></div>`;
+}
+
+/* ================= основной экран ================= */
+const TABS = [['sub', 'Подписка', 'sub'], ['weight', 'Вес', 'weight'], ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
+function render() {
+  const d = S.d;
+  if (!TABS.some(([k]) => k === S.tab)) S.tab = 'sub';
+  app.innerHTML = `<div class="mshell">
+    <header class="mtop">
+      <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${brand}</a><span class="sp"></span>
+      ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль">${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      <button class="iconbtn bell" type="button" data-tab="inbox" aria-label="Новости${d.unread ? `: ${d.unread} новых` : ''}">${ic('bell')}${d.unread ? `<span class="badge">${d.unread}</span>` : ''}</button>
+      <button class="me" type="button" data-act="profile" aria-label="Профиль">${esc(initials(d.client.name))}</button>
+    </header>
+    <main class="mcontent" id="view">${view()}</main>
+    <nav class="mnav" aria-label="Разделы">${TABS.map(([k, n, i]) => `<button type="button" data-tab="${k}"${S.tab === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'inbox' && d.unread ? '<b class="dot"></b>' : ''}</button>`).join('')}</nav>
+    <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
+  </div>`;
+  after();
+}
+function view() { return ({ sub: vSub, weight: vWeight, buy: vBuy, inbox: vInbox })[S.tab](); }
+function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
+function after() {
+  for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
+  if (S.tab === 'inbox' && S.d.unread) markRead();
+  if (S.tab === 'inbox') pushPaint();
+}
+function go(tab) {
+  S.tab = tab; lsSet('rt_tab', tab);
+  for (const b of $$('.mnav button')) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  redraw(); window.scrollTo(0, 0);
+}
+
+/* ---------- подписка ---------- */
+const relDay = (d) => { const T = S.d.today; return d === T ? 'Сегодня' : d === addD(T, 1) ? 'Завтра' : `${WD[wd(d)]}, ${fdl(d)}`; };
+const ST = { ok: 'доставлено', fail: 'не застали дома', wait: 'впереди', past: 'прошёл' };
+function vSub() {
+  const d = S.d, T = d.today, subs = d.subs;
+  const live = subs.filter((s) => s.status === 'on' || s.status === 'soon').sort((a, b) => a.first.localeCompare(b.first));
+  const cur = live[0];
+  const later = live.slice(1), past = subs.filter((s) => !live.includes(s));
+  const head = `<div class="mhead"><h1>Здравствуйте, ${esc(d.client.first_name)}!</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
+  if (!cur) {
+    return `${head}<section class="tile lime"><div class="lbl">Выберите рацион</div><p>Рацион, срок и первый день — оплатить можно здесь же, через Payme или Click. Привозим вечером накануне, с 19:00 до 22:00.</p>
+      <button class="btn pri" type="button" data-tab="buy">${ic('buy')} Выбрать рацион</button></section>${past.length ? histCard(past) : ''}${contactCard()}`;
+  }
+  const total = cur.cal.length || cur.days;
+  const pay = cur.pay === 'paid' ? ''
+    : cur.pay === 'courier' ? `<div class="warnbox">Оплата курьеру при доставке: <b>${sum(cur.collect)}</b></div>`
+      : cur.pay === 'debt' ? `<div class="warnbox">Ожидает оплаты: <b>${sum(cur.price)}</b>. Если вы уже оплатили, напишите нам — отметим.</div>` : '';
+  const nx = cur.next;
+  return `${head}
+  <section class="tile green hero">
+    <div class="lbl">${esc(cur.name)}</div>
+    <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>
+    <div class="big">${cur.left}<small> ${plural(cur.left, 'день', 'дня', 'дней')}</small></div>
+    <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
+    <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
+    <div class="sub">Доставлено ${cur.ok} из ${dn(total)}${cur.fail ? ` · не застали дома — ${dn(cur.fail)}` : ''}</div>
+    ${cur.pay === 'paid' ? `<div class="paid">${ic('check', 's')} Оплачено${cur.method ? ' · ' + esc(cur.method) : ''}</div>` : ''}
+  </section>
+  ${nx ? `<section class="tile lime next">
+    <div class="lbl">${ic('truck')} Ближайшая доставка</div>
+    <div class="big m">${esc(relDay(nx.eve))}</div>
+    <div>с 19:00 до 22:00 · питание на ${esc(daysTxt(nx.days))}</div>
+  </section>` : ''}
+  ${pay ? `<section class="card">${pay}</section>` : ''}
+  <section class="card">
+    <header><h2>Дни питания</h2><span class="mute small">${fds(cur.first)} — ${fds(cur.last)}</span></header>
+    <ol class="cal">${cur.cal.map((x) => `<li class="${x.st}${x.d === T ? ' today' : ''}" title="${esc(ST[x.st])}"><b>${dd(x.d)}</b><span>${WD[wd(x.d)]}</span>${x.st === 'ok' ? ic('check', 's') : ''}</li>`).join('')}</ol>
+    <div class="legend2"><span class="ok">доставлено</span><span class="wait">впереди</span>${cur.fail ? '<span class="fail">не застали</span>' : ''}</div>
+  </section>
+  ${later.length ? `<section class="card"><h2>Дальше</h2><ul class="list">${later.map((s) => `<li><span class="sp"><span class="t">${esc(s.name)}</span><br><span class="small mute">${fdl(s.first)} — ${fdl(s.last)}, ${dn(s.days)}</span></span>${s.pay === 'paid' ? '<span class="pill ok">оплачено</span>' : '<span class="pill warn">к оплате</span>'}</li>`).join('')}</ul></section>` : ''}
+  <button class="btn pri block" type="button" data-act="renew" data-plan="${esc(cur.plan)}">Продлить подписку</button>
+  ${past.length ? histCard(past) : ''}
+  ${contactCard()}`;
+}
+function histCard(list) {
+  const t = { done: 'завершена', stopped: 'остановлена' };
+  return `<section class="card"><details><summary>История подписок · ${list.length}</summary><ul class="list mt">${list.map((s) => `<li><span class="sp"><span class="t">${esc(s.name)}${s.trial ? ' · пробные' : ''}</span><br><span class="small mute">${fdl(s.first)} — ${fdl(s.last)}</span></span><span class="small mute">${esc(t[s.status] || '')} · ${s.ok}/${s.cal.length}</span></li>`).join('')}</ul></details></section>`;
+}
+function contactCard() {
+  const p = S.d.contact; if (!p) return '';
+  return `<section class="card contact"><div><b>Вопрос, пауза или замена блюда?</b><p class="small mute">Напишите или позвоните — поможем.</p></div>
+    <div class="row"><a class="btn sm" href="${esc(telHref(p))}">${ic('phone', 's')} Позвонить</a><a class="btn sm" href="${esc(tgHref(p))}" target="_blank" rel="noopener">${ic('send', 's')} Telegram</a></div></section>`;
+}
+
+/* ---------- вес ---------- */
+function vWeight() {
+  const d = S.d, ws = d.weights, T = d.today;
+  const last = ws[ws.length - 1], first = ws[0];
+  const diff = last && first ? last.kg - first.kg : 0;
+  const goal = d.client.goal;
+  const good = goal === 'gain' ? diff > 0 : diff < 0;
+  const head = '<div class="mhead"><h1>Мой вес</h1><p class="mute">Записывайте раз в неделю, утром натощак — так видна настоящая динамика.</p></div>';
+  const top = last ? `<section class="tile green">
+      <div class="lbl">Сейчас</div>
+      <div class="big">${kgf(last.kg)}<small> кг</small></div>
+      <div class="sub">${ws.length > 1 ? `${Math.abs(diff) < 0.05 ? 'Без изменений' : `${diff < 0 ? '−' : '+'}${kgf(Math.abs(diff))} кг`} с ${fdl(first.date)}${Math.abs(diff) >= 0.05 && goal && goal !== 'keep' ? (good ? ' — отличный результат!' : '') : ''}` : `записано ${fdl(last.date)}`}</div>
+    </section>` : '';
+  return `${head}${top}
+  ${ws.length > 1 ? `<section class="card"><h2>Динамика</h2>${chart(ws)}</section>` : ''}
+  <section class="card">
+    <h2>Записать вес</h2>
+    <form class="form wform" data-form="weight" novalidate>
+      <label class="f">Вес, кг<input name="kg" inputmode="decimal" placeholder="${last ? esc(kgf(last.kg)) : '70,5'}" required></label>
+      <label class="f">Талия, см<input name="waist_cm" inputmode="decimal" placeholder="необязательно"></label>
+      <label class="f">Дата<input type="date" name="date" value="${T}" max="${T}" min="${addD(T, -90)}"></label>
+      <p class="err wide" id="err" hidden></p>
+      <button class="btn pri wide" type="submit">Сохранить</button>
+    </form>
+  </section>
+  ${ws.length ? `<section class="card"><h2>Записи</h2><ul class="list wl">${ws.slice().reverse().map((w, i, a) => {
+    const prev = a[i + 1], df = prev ? w.kg - prev.kg : null;
+    return `<li><span class="dt">${fds(w.date)}</span><span class="sp"><b>${kgf(w.kg)} кг</b>${df !== null && Math.abs(df) >= 0.05 ? ` <span class="small ${df < 0 ? 'down' : 'up'}">${df < 0 ? '−' : '+'}${kgf(Math.abs(df))}</span>` : ''}${w.waist_cm ? `<span class="small mute"> · талия ${kgf(w.waist_cm)} см</span>` : ''}</span>
+      ${w.by_client ? `<button class="iconbtn sm" type="button" data-act="wdel" data-id="${esc(w.id)}" aria-label="Удалить запись ${fds(w.date)}">${ic('trash', 's')}</button>` : '<span class="small mute">менеджер</span>'}</li>`;
+  }).join('')}</ul></section>` : ''}`;
+}
+/** График веса: ось X — даты (пропорционально времени), Y — килограммы. */
+function chart(ws) {
+  const W = 340, H = 180, L = 40, R = 12, Tp = 14, B = 28;
+  const t0 = Date.parse(ws[0].date), t1 = Date.parse(ws[ws.length - 1].date), span = Math.max(t1 - t0, DAY);
+  let lo = Math.min(...ws.map((w) => w.kg)), hi = Math.max(...ws.map((w) => w.kg));
+  const pad = Math.max(0.5, (2 - (hi - lo)) / 2); lo = Math.floor((lo - pad) * 2) / 2; hi = Math.ceil((hi + pad) * 2) / 2;
+  const x = (d) => L + (Date.parse(d) - t0) / span * (W - L - R), y = (v) => Tp + (hi - v) / (hi - lo) * (H - Tp - B);
+  const ticks = [lo, (lo + hi) / 2, hi];
+  const path = ws.map((w, i) => `${i ? 'L' : 'M'}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join(' ');
+  const area = `${path} L${x(ws[ws.length - 1].date).toFixed(1)},${H - B} L${x(ws[0].date).toFixed(1)},${H - B} Z`;
+  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Вес с ${fdl(ws[0].date)} по ${fdl(ws[ws.length - 1].date)}: от ${kgf(ws[0].kg)} до ${kgf(ws[ws.length - 1].kg)} кг">
+    ${ticks.map((v) => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="yl" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}">${kgf(v)}</text>`).join('')}
+    <path class="area" d="${area}"/><path class="ln" d="${path}"/>
+    ${ws.map((w) => `<circle class="pt" cx="${x(w.date).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="4"><title>${fdl(w.date)}: ${kgf(w.kg)} кг</title></circle>`).join('')}
+    <text class="xl" x="${L}" y="${H - 8}">${fds(ws[0].date)}</text><text class="xl e" x="${W - R}" y="${H - 8}">${fds(ws[ws.length - 1].date)}</text>
+  </svg>`;
+}
+
+/* ---------- покупка ---------- */
+function buyState() {
+  const sh = S.d.shop;
+  if (!S.buy) S.buy = { plan: sh.currentPlan && sh.plans.some((p) => p.k === sh.currentPlan) ? sh.currentPlan : (sh.plans.find((p) => p.k === 'bal') || sh.plans[0] || {}).k, term: '12', start: sh.start };
+  const B = S.buy;
+  if (!sh.terms.some((t) => t.k === B.term)) B.term = '12';
+  if (!sh.starts.some((s) => s.d === B.start)) B.start = sh.start;
+  return B;
+}
+const eveTxt = (E) => { const T = S.d.today; return E === T ? 'сегодня вечером' : E === addD(T, 1) ? 'завтра вечером' : `${WD[wd(E)]}, ${fdl(E)}, вечером`; };
+/** Под выбором первого дня: когда привезём и до какого часа можно заказать на завтра. */
+function eveHint(B) {
+  const sh = S.d.shop, st = sh.starts.find((x) => x.d === B.start);
+  return `${st ? `Привезём ${eveTxt(st.eve)}, с 19:00 до 22:00 — питание приезжает накануне. ` : ''}Заказ до ${sh.cutoff}:00 — можно начать уже завтра.`;
+}
+function vBuy() {
+  const sh = S.d.shop;
+  if (!sh.plans.length) return '<div class="mhead"><h1>Купить подписку</h1></div><div class="empty">Цены пока не заданы — позвоните нам.</div>' + contactCard();
+  const B = buyState();
+  const full = sh.plans.filter((p) => p.meals >= 4), part = sh.plans.filter((p) => p.meals < 4);
+  const per24 = (p) => Math.round((p.price['24'] || p.day * 24) / 24 / 100) * 100;
+  const pcard = (p) => `<label class="pcard"><input type="radio" name="plan" value="${esc(p.k)}" class="vh"${p.k === B.plan ? ' checked' : ''}>
+    <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}</span>
+    <span class="small mute">${esc(p.meals >= 4 ? `${PLAN_D[p.k] || ''} · ${mealsOf(p.k)}` : PLAN_D[p.k] || mealsOf(p.k))}</span>
+    <span class="small">от <b>${sum(per24(p))}</b> в день</span></label>`;
+  return `<div class="mhead"><h1>Купить подписку</h1><p class="mute">Выберите рацион, срок и первый день. Подписка сразу встанет в график доставки.</p></div>
+  <form class="stack" data-form="buy" novalidate>
+    <section class="card"><h2>1. Рацион на весь день</h2><div class="plans">${full.map(pcard).join('')}</div>
+      ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
+    <section class="card"><h2>2. Сколько дней</h2><div class="seg terms" id="terms">${terms(B)}</div>
+      <p class="hint">Дни питания — с понедельника по субботу. Чем дольше, тем выгоднее.</p></section>
+    <section class="card"><h2>3. Первый день питания</h2>
+      <label class="f"><span class="vh-t">Первый день</span><select name="start">${sh.starts.map((x) => `<option value="${x.d}"${x.d === B.start ? ' selected' : ''}>${esc(`${WD[wd(x.d)]}, ${fdl(x.d)}`)}</option>`).join('')}</select></label>
+      <p class="hint" id="eve-hint">${esc(eveHint(B))}</p></section>
+    <section class="tile deep total" id="buy-sum">${buySum(B)}</section>
+    <section class="card"><h2>4. Оплата</h2>${payBtns()}</section>
+  </form>${contactCard()}`;
+}
+function terms(B) {
+  const p = S.d.shop.plans.find((x) => x.k === B.plan) || S.d.shop.plans[0];
+  return S.d.shop.terms.map((t) => `<label class="btn${t.k === B.term ? ' on' : ''}"><input type="radio" name="term" value="${t.k}" class="vh"${t.k === B.term ? ' checked' : ''}>
+    <span>${t.trial ? 'Пробные 2 дня' : dn(t.days)}</span><span class="hint">${sum(p.price[t.k])}${t.pct ? ` · −${String(t.pct).replace('.', ',')}%` : ''}</span></label>`).join('');
+}
+function buySum(B) {
+  const sh = S.d.shop, p = sh.plans.find((x) => x.k === B.plan), t = sh.terms.find((x) => x.k === B.term), st = sh.starts.find((x) => x.d === B.start);
+  if (!p || !t) return '';
+  const total = p.price[t.k];
+  return `<div class="lbl">Итого</div><div class="big m">${nf(total)}<small> сум</small></div>
+    <div class="sub">«${esc(p.name)}» · ${t.trial ? 'пробные 2 дня' : dn(t.days)} · ≈${sum(Math.round(total / t.days / 100) * 100)} в день</div>
+    ${st ? `<div class="sub">Первый день — ${esc(fdl(st.d))}, первая доставка — ${esc(st.eve === S.d.today ? 'сегодня' : fdl(st.eve))} с 19:00 до 22:00</div>` : ''}`;
+}
+function payBtns() {
+  const pr = S.d.shop.providers;
+  if (!pr.length) return `<p class="warnbox">Онлайн-оплата скоро появится. Чтобы оформить подписку сейчас, позвоните или напишите нам: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`;
+  return `<div class="paybtns">${pr.map((p) => `<button class="btn ${p.online ? 'pri' : ''} block pay-${esc(p.id)}" type="submit" name="provider" value="${esc(p.id)}">${p.online ? `Оплатить через ${esc(p.name)}` : 'Оформить, оплачу курьеру наличными'}${p.test ? ' (тест)' : ''}</button>`).join('')}</div>
+    <p class="hint">${pr.some((p) => p.online) ? 'Откроется страница платёжной системы. После оплаты вернётесь сюда — подписка появится сразу.' : ''}</p>`;
+}
+
+/* ---------- новости и push ---------- */
+function vInbox() {
+  const ns = S.d.notices;
+  return `<div class="mhead"><h1>Новости</h1><p class="mute">Доставка, оплата, окончание подписки.</p></div>
+  <section class="card" id="push">${pushCard()}</section>
+  ${ns.length ? `<section class="card"><ul class="list nl">${ns.map((n) => `<li class="${n.read ? '' : 'new'}"><div class="nh"><span class="t">${esc(n.title)}</span><span class="small mute">${esc(when(n.created_at))}</span></div>${n.body ? `<p class="small">${esc(n.body)}</p>` : ''}</li>`).join('')}</ul></section>`
+    : '<div class="empty">Пока новостей нет. Здесь появятся сообщения о доставке и оплате.</div>'}`;
+}
+const when = (iso) => {
+  const t = Date.parse(iso), loc = new Date(t + 5 * 3600000).toISOString(), d = loc.slice(0, 10), hm = loc.slice(11, 16);
+  return d === S.d.today ? `сегодня, ${hm}` : d === addD(S.d.today, -1) ? `вчера, ${hm}` : `${fds(d)}, ${hm}`;
+};
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let pushSub = null;
+function pushCard() {
+  if (!pushOK) {
+    if (isIOS && !standalone()) return `<h2>Уведомления на телефон</h2><p class="small">На iPhone уведомления работают, когда кабинет добавлен на экран «Домой»:</p>
+      <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmo с экрана «Домой» и включите уведомления здесь.</li></ol>`;
+    return '<h2>Уведомления на телефон</h2><p class="small mute">Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS.</p>';
+  }
+  if (Notification.permission === 'denied') return '<h2>Уведомления на телефон</h2><p class="small">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</p>';
+  return pushSub ? `<div class="row"><span class="sp"><b>Уведомления включены</b><br><span class="small mute">Сообщим о доставке и окончании подписки.</span></span>
+      <button class="btn sm" type="button" data-act="push-test">Проверить</button><button class="btn ghost sm" type="button" data-act="push-off">Выключить</button></div>`
+    : `<div class="row"><span class="sp"><b>Уведомления на телефон</b><br><span class="small mute">Сообщим, когда везём питание и когда подписка заканчивается.</span></span>
+      <button class="btn pri sm" type="button" data-act="push-on">${ic('bell', 's')} Включить</button></div>`;
+}
+async function pushPaint() {
+  if (!pushOK) return;
+  try { const reg = await navigator.serviceWorker.ready; pushSub = await reg.pushManager.getSubscription(); } catch (_) { pushSub = null; }
+  const el = $('#push'); if (el) el.innerHTML = pushCard();
+}
+const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+async function pushOn() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Уведомления не разрешены'); return pushPaint(); }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(S.d.push.key) };
+  try { if (!sub) sub = await reg.pushManager.subscribe(opts); } catch (_) { if (sub) await sub.unsubscribe(); sub = await reg.pushManager.subscribe(opts); }
+  await api('POST', '/api/my/push', { sub: sub.toJSON(), ua: navigator.userAgent.slice(0, 160) });
+  toast('Уведомления включены');
+  pushPaint();
+}
+async function pushOff() {
+  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (sub) { await api('POST', '/api/my/push/off', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+  toast('Уведомления выключены');
+  pushPaint();
+}
+let reading = false;
+async function markRead() {
+  if (reading) return; reading = true;
+  try { await api('POST', '/api/my/notices/read', { cid: S.d.cid }); S.d.unread = 0; const b = $('.bell .badge'); if (b) b.remove(); const dot = $('.mnav .dot'); if (dot) dot.remove(); } catch (_) { /* не страшно */ }
+  reading = false;
+}
+
+/* ---------- окна ---------- */
+function sheet(html) { const w = $('#sheet'); $('#sh-body').innerHTML = html; w.hidden = false; const f = $('#sh-body button, #sh-body a'); if (f) f.focus(); }
+function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; }
+function profileSheet() {
+  const c = S.d.client;
+  sheet(`<div class="sh"><div><h2 id="sh-title">${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    <dl class="info-grid mt"><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd>${esc(c.excl)}</dd>` : ''}</dl>
+    <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
+    ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
+    <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
+}
+const contactBtns = () => (S.d.contact ? `<a class="btn sm" href="${esc(telHref(S.d.contact))}">${ic('phone', 's')} Позвонить</a>` : '');
+/** Возврат из Payme или Click: ждём подтверждения оплаты от платёжной системы. */
+async function paidFlow(no) {
+  history.replaceState(null, '', '/my');
+  sheet(`<div class="sh"><div><h2 id="sh-title">Проверяем оплату</h2><div class="sub">Заказ №${esc(no)}</div></div></div><p class="mt" id="paid-msg">Ждём подтверждения от платёжной системы — обычно это несколько секунд…</p>`);
+  for (let i = 0; i < 30; i++) {
+    let r = null;
+    try { r = await api('GET', '/api/my/checkout/' + encodeURIComponent(no)); } catch (e) { if (e.status === 404) break; }
+    if (r && (r.status === 'paid' || r.status === 'cash')) {
+      if (r.cid) { S.cid = r.cid; lsSet('rt_cid', r.cid); }
+      S.tab = 'sub'; S.buy = null; await load();
+      return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="mt">Подписка «${esc(r.name)}» на ${dn(r.days)} оформлена. Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p>
+        <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+    }
+    if (r && r.status === 'cancelled') break;
+    await new Promise((ok) => setTimeout(ok, 2000));
+  }
+  const m = $('#paid-msg');
+  if (m) m.innerHTML = `Оплата пока не подтверждена. Если деньги списались, подписка появится здесь в течение нескольких минут. Если нет — попробуйте ещё раз или напишите нам.<div class="row mt"><button class="btn pri" type="button" data-act="close">Понятно</button>${contactBtns()}</div>`;
+}
+
+/* ================= события ================= */
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
+  if (t.dataset.tab) { e.preventDefault(); closeSheet(); return go(t.dataset.tab); }
+  const a = t.dataset.act;
+  if (a === 'retry') return load();
+  if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }
+  if (a === 'resend') { t.disabled = true; return sendCode(S.login.phone); }
+  if (a === 'close' || (t.id === 'sheet')) return closeSheet();
+  if (a === 'profile') return profileSheet();
+  if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
+  if (a === 'renew') { S.buy = null; buyState(); S.buy.plan = t.dataset.plan; return go('buy'); }
+  if (a === 'wdel') {
+    t.disabled = true;
+    try { await api('POST', '/api/my/weight/delete', { cid: S.d.cid, id: t.dataset.id }); await load(); toast('Запись удалена'); } catch (err) { toast(err.message); t.disabled = false; }
+    return;
+  }
+  try {
+    if (a === 'push-on') { t.disabled = true; await pushOn(); }
+    if (a === 'push-off') { t.disabled = true; await pushOff(); }
+    if (a === 'push-test') { const r = await api('POST', '/api/my/push/test'); toast(r.sent ? 'Отправили — уведомление сейчас придёт' : 'Не получилось — выключите и включите уведомления'); }
+  } catch (err) { toast(err.message); t.disabled = false; }
+});
+document.addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('change', async (e) => {
+  const t = e.target;
+  if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
+  const f = t.form; if (!f || f.dataset.form !== 'buy') return;
+  const B = buyState();
+  if (t.name === 'plan') { B.plan = t.value; $('#terms').innerHTML = terms(B); for (const l of $$('.pcard', f)) l.classList.toggle('on', l.querySelector('input').checked); }
+  if (t.name === 'term') { B.term = t.value; for (const l of $$('#terms label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
+  if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
+  $('#buy-sum').innerHTML = buySum(B);
+});
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.name === 'code' && t.form && t.form.dataset.form === 'code') { t.value = t.value.replace(/\D/g, '').slice(0, 6); if (t.value.length === 6) { if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } }
+});
+document.addEventListener('submit', async (e) => {
+  const f = e.target; e.preventDefault();
+  const kind = f.dataset.form, btn = e.submitter || $('button[type=submit]', f);
+  const data = Object.fromEntries(new FormData(f));
+  showErr('');
+  if (btn) btn.disabled = true;
+  try {
+    if (kind === 'phone') { await sendCode(data.phone); return; }
+    if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code }); S.login.step = 'phone'; await load(); return; }
+    if (kind === 'register') { await api('POST', '/api/my/register', data); await load(); toast('Готово! Теперь можно выбрать рацион'); go('buy'); return; }
+    if (kind === 'weight') {
+      await api('POST', '/api/my/weight', { cid: S.d.cid, kg: data.kg, waist_cm: data.waist_cm, date: data.date });
+      await load(); toast('Вес записан'); return;
+    }
+    if (kind === 'buy') {
+      const B = buyState(), tm = S.d.shop.terms.find((x) => x.k === B.term);
+      const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, provider: btn && btn.value });
+      if (r.url) { location.href = r.url; return; }
+      S.buy = null; await load(); go('sub');
+      sheet(`<div class="sh"><div><h2 id="sh-title">Подписка оформлена</h2><div class="sub">Заказ №${esc(r.no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="mt">Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00. Оплата — курьеру при доставке.</p><button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      return;
+    }
+  } catch (err) {
+    if (err.status === 401) { S.d = null; return renderLogin(); }
+    showErr(err.message);
+  } finally { if (btn && document.contains(btn)) btn.disabled = false; }
+});
+/** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и «Вес». */
+const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'weight';
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && quiet()) load(); });
+
+/* ================= запуск ================= */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+load();
+setInterval(() => { if (document.visibilityState === 'visible' && quiet()) load(); }, 120000);
+})();

@@ -7,6 +7,7 @@ const auth = require('./auth');
 const geo = require('./geo');
 const MENU = require('./menu.json');
 const sms = require('./sms');
+const notices = require('./notices');
 
 const PLANS = ['mini', 'lite', 'bal', 'bal2', 'sport', 'max', 'mass', 'ou', 'brk'];
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
@@ -40,6 +41,8 @@ const DEF_CFG = {
     renew: { on: true, hour: 11, days: 2, text: 'Здравствуйте, {имя}! Ваша подписка {рацион} заканчивается {дата}. Будем рады продлить её для вас: {телефон}. Ritmo' },
     welcome: { on: true, text: 'Здравствуйте, {имя}! Спасибо, что выбрали Ritmo. Подписка {рацион} оформлена, первая доставка {доставка} с 19:00 до 22:00.' },
   },
+  // кабинет клиента (/my): открыт; наличные курьеру при покупке — выключены; заказ на завтра — до 15:00; новые клиенты могут зарегистрироваться
+  cabinet: { on: true, cash: false, cutoff: 15, signup: true },
 };
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
 const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
@@ -72,7 +75,7 @@ function cfg() {
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms) };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) } };
 }
 function menu() {
   const c = cfg();
@@ -130,13 +133,20 @@ function state(me) {
   }
   const subs = subRows.map((s) => {
     const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [] };
-    if (isO) Object.assign(o, { goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
+    if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
     else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
     return o;
   });
   const needed = new Set(subs.map((s) => s.client_id));
+  // кабинет клиента: когда заходил (по номеру телефона) и включены ли push-уведомления
+  const seen = new Map(), pushOn = new Set();
+  if (isO) {
+    for (const r of db.all('SELECT phone, max(last_seen_at) AS t FROM client_sessions GROUP BY phone')) seen.set(r.phone, r.t);
+    for (const r of db.all('SELECT DISTINCT phone FROM push_subs')) pushOn.add(r.phone);
+  }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
-    if (isO) return { id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off };
+    const pn = isO ? sms.normPhone(c.phone) : null;
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -163,6 +173,7 @@ function state(me) {
     out.reminders = db.all('SELECT client_id, kind, ref_id, date FROM reminders WHERE date >= ? ORDER BY date', time.addDays(T, -120));
     out.payments = db.all('SELECT id, date, amount, method, kind, ref_id, who, cancelled_at, cancel_reason, demo FROM payments WHERE date >= ?', time.addDays(T, -800));
     out.expenses = db.all('SELECT id, date, cat, amount, note, cancelled_at, cancel_reason, demo FROM expenses WHERE date >= ?', time.addDays(T, -800));
+    out.weights = db.all('SELECT client_id, date, kg, waist_cm, by_client FROM weights ORDER BY date');
   }
   return out;
 }
@@ -248,7 +259,7 @@ function checkin(me, id, body) {
   }
   if (text) parts.push(text);
   return db.tx(() => {
-    if (w !== null) db.run('UPDATE clients SET weight_kg = ?, updated_at = ? WHERE id = ?', w, now(), id);
+    if (w !== null) logWeight(id, w);
     db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), parts.join(' · '), me.id, now());
     bump(); auth.audit(me.id, 'client_checkin', 'client', id, 'ok');
     return { ok: true };
@@ -278,6 +289,34 @@ function unremind(me, body) {
 const ACTS = ['min', 'low', 'mid', 'high', 'max'];
 const GOALS = ['lose', 'keep', 'gain'];
 const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Дневник веса (его видит и клиент в кабинете): одна запись в день; текущий вес клиента — последняя по дате. */
+function syncWeight(clientId) {
+  const r = db.get('SELECT kg FROM weights WHERE client_id = ? ORDER BY date DESC LIMIT 1', clientId);
+  db.run('UPDATE clients SET weight_kg = ?, updated_at = ? WHERE id = ?', r ? r.kg : null, now(), clientId);
+}
+function logWeight(clientId, w, date = time.today()) {
+  db.run(`INSERT INTO weights(id, client_id, date, kg, by_client, created_at) VALUES (?,?,?,?,0,?)
+    ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg, by_client = 0`, uuid(), clientId, date, w, now());
+  syncWeight(clientId);
+}
+/** Один раз при запуске 1.21: вес из заметок («Вес: 82,5 → 81 кг») и карточек переносится в дневник веса. */
+function fillWeights() {
+  if (db.getMeta('weights_filled') === '1') return 0;
+  let n = 0;
+  const re = /Вес(?: на старте)?: (?:\d{2,3}(?:,\d)? → )?(\d{2,3}(?:,\d)?) кг/;
+  const put = (cid, date, w) => { db.run('INSERT INTO weights(id, client_id, date, kg, by_client, created_at) VALUES (?,?,?,?,0,?) ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg', uuid(), cid, date, w, now()); n++; };
+  db.tx(() => {
+    for (const r of db.all('SELECT client_id, date, text FROM client_notes ORDER BY created_at')) {
+      const m = String(r.text).match(re); if (!m) continue;
+      const w = Number(m[1].replace(',', '.')); if (w >= 30 && w <= 300) put(r.client_id, r.date, w);
+    }
+    for (const c of db.all('SELECT id, weight_kg, created_at FROM clients WHERE weight_kg IS NOT NULL')) {
+      if (!db.get('SELECT 1 FROM weights WHERE client_id = ?', c.id) && c.weight_kg >= 30 && c.weight_kg <= 300) put(c.id, time.businessDate(c.created_at), c.weight_kg);
+    }
+    db.setMeta('weights_filled', '1');
+  });
+  return n;
+}
 /** Параметры для расчёта калорий. Изменение веса записывается в заметки клиента — видно динамику. */
 function saveBody(me, id, body) {
   owner(me);
@@ -297,7 +336,7 @@ function saveBody(me, id, body) {
     let text = '';
     if (c.weight_kg == null) text = `Вес на старте: ${kg(weight)} кг`;
     else if (Math.abs(c.weight_kg - weight) >= 0.05) { const d = weight - c.weight_kg; text = `Вес: ${kg(c.weight_kg)} → ${kg(weight)} кг (${d > 0 ? '+' : '−'}${kg(Math.abs(d))})`; }
-    if (text) db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now());
+    if (text) { db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now()); logWeight(id, weight); }
     bump(); auth.audit(me.id, 'client_body', 'client', id, 'ok');
     return { ok: true };
   });
@@ -588,7 +627,15 @@ function setDelivery(me, body) {
             ON CONFLICT(date, kind, ref_id) DO UPDATE SET status = excluded.status, note = excluded.note, cash = excluded.cash, staff_id = excluded.staff_id, updated_at = excluded.updated_at,
               days = excluded.days, meals = excluded.meals`,
       date, kind, ref, status, note, cash, cur.cash_accepted, me.id, now(), bag.days, bag.meals);
-    bump(); return { ok: true, days: bag.days, meals: bag.meals };
+    bump();
+    // курьер отметил «доставлено» — клиенту в кабинет и push: что привезли и сколько осталось
+    // (исправление старых отметок задним числом уведомлений не шлёт)
+    if (s && status === 'ok' && cur.status !== 'ok' && bag.days && date >= time.addDays(time.today(), -1)) {
+      const c = cfg(), ds = eatDaysOf(s, c), got = ds.filter((d) => eveOfSub(s, d, c) === date), left = ds.filter((d) => { const E = eveOfSub(s, d, c); return E && E > date; }).length;
+      notices.notify(s.client_id, { kind: 'delivered', ref: `${s.id}|${date}`, title: 'Питание доставлено',
+        body: `Привезли «${PLAN_N[s.plan] || ''}» на ${daysTxt(got)}.${left ? ` Осталось доставить ${left} ${left === 1 ? 'день' : left < 5 ? 'дня' : 'дней'}.` : ' Это последняя доставка по подписке.'} Приятного аппетита!` });
+    }
+    return { ok: true, days: bag.days, meals: bag.meals };
   });
 }
 function acceptCash(me, body) {
@@ -663,10 +710,10 @@ function smsFit(text) {
   return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–—-]+$/, '');
 }
 /** Отправить одно SMS и записать в журнал. С тем же kind и ref второе не уходит (уникальный индекс). */
-async function smsSend({ kind, ref = '', client: cl = null, phone, text: raw, staff = null }) {
+async function smsSend({ kind, ref = '', client: cl = null, phone, text: raw, staff = null, logText = null }) {
   const id = uuid(), text = smsFit(raw);
   try {
-    db.run("INSERT INTO sms_log(id, created_at, client_id, kind, ref, phone, text, status, staff_id) VALUES (?,?,?,?,?,?,?,'sending',?)", id, now(), cl ? cl.id : null, kind, ref, phone || '', text, staff);
+    db.run("INSERT INTO sms_log(id, created_at, client_id, kind, ref, phone, text, status, staff_id) VALUES (?,?,?,?,?,?,?,'sending',?)", id, now(), cl ? cl.id : null, kind, ref, phone || '', logText || text, staff);
   } catch (e) { if (/UNIQUE/i.test(e.message)) return { skipped: true }; throw e; }
   try {
     const r = await sms.send(phone, text);
@@ -783,6 +830,10 @@ function saveSettings(me, body) {
       w: Math.round(num(l.w ?? D.w, 25, 120, 'Ширина наклейки, мм')), h: Math.round(num(l.h ?? D.h, 15, 120, 'Высота наклейки, мм')),
       shelf: Math.round(num(l.shelf ?? D.shelf, 6, 240, 'Срок годности, часов')),
       store: typeof l.store === 'string' && l.store.trim() ? l.store.trim().slice(0, 40) : D.store }; })(),
+    cabinet: (() => {
+      const x = body.cabinet && typeof body.cabinet === 'object' ? body.cabinet : cfg().cabinet;
+      return { on: x.on !== false, cash: !!x.cash, signup: x.signup !== false, cutoff: Math.round(num(x.cutoff ?? DEF_CFG.cabinet.cutoff, 8, 20, 'Заказ на завтра в кабинете — до какого часа')) };
+    })(),
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');
@@ -949,5 +1000,5 @@ module.exports = {
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT,
+  METHODS, ECAT, PLANS, GOAL_PLAN, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };
