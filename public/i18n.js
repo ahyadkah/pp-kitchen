@@ -154,13 +154,15 @@
   function detect() {
     const saved = get(KEY);
     if (saved && LANGS[saved]) return saved;
+    // программа сотрудников по умолчанию по-русски: другой язык — только если человек сам его выбрал
+    if (KEY !== 'rt_lang') return 'ru';
+    // кабинет клиента: узбекский телефон — узбекский; английский только по выбору (в Намангане телефоны часто на английском)
     const nav = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (const l of nav) {
       const x = String(l || '').toLowerCase();
       if (x.startsWith('uz-cyrl')) return 'uzc';
       if (x.startsWith('uz')) return 'uz';
       if (x.startsWith('ru')) return 'ru';
-      if (x.startsWith('en')) return 'en';
     }
     return 'ru';
   }
