@@ -67,7 +67,7 @@ SMS-шлюз ещё в тестовом режиме: сообщения не у
 Настройки ¦ Sozlamalar ¦ Settings
 SMS клиентам ¦ Mijozlarga SMS ¦ SMS to clients
 Ritmo: код для входа в кабинет {1}. Никому его не сообщайте. ¦ Ritmo: kabinetga kirish kodi {1}. Uni hech kimga aytmang. ¦ Ritmo: your sign-in code is {1}. Do not share it with anyone.
-Введите номер телефона, например +{1} {2} {3} {4} ¦ Telefon raqamini kiriting, masalan +{1} {2} {3} {4} ¦ Enter your phone number, e.g. +{1} {2} {3} {4}
+Введите номер телефона, например {1} ¦ Telefon raqamini kiriting, masalan {1} ¦ Enter your phone number, e.g. {1}
 Введите {1} цифр из SMS ¦ SMS dagi {1} ta raqamni kiriting ¦ Enter the {1} digits from the SMS
 Неверный код. Осталось попыток: {1} ¦ Kod noto‘g‘ri. Qolgan urinishlar: {1} ¦ Wrong code. Attempts left: {1}
 Неверный код. Запросите новый ¦ Kod noto‘g‘ri. Yangisini so‘rang ¦ Wrong code. Request a new one
@@ -86,7 +86,7 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 
 # ---------- регистрация ----------
 Давайте познакомимся ¦ Keling, tanishaylik ¦ Let’s get acquainted
-Номер +{1} {2} {3} {4} у нас впервые. Куда привозить питание? ¦ +{1} {2} {3} {4} raqami bizda birinchi marta. Ovqatni qayerga olib kelaylik? ¦ The number +{1} {2} {3} {4} is new to us. Where should we deliver your meals?
+Номер {1} у нас впервые. Куда привозить питание? ¦ {1} raqami bizda birinchi marta. Ovqatni qayerga olib kelaylik? ¦ The number {1} is new to us. Where should we deliver your meals?
 Имя ¦ Ism ¦ First name
 Фамилия ¦ Familiya ¦ Last name
 Район ¦ Tuman ¦ District

@@ -1,0 +1,51 @@
+# Продукты для закупки и наклеек. Названия блюд пока остаются по-русски.
+банан ¦ banan ¦ banana
+брынза ¦ brinza ¦ feta cheese
+булгур ¦ bulg‘ur ¦ bulgur
+говядина мякоть ¦ mol go‘shti (lahm) ¦ beef, boneless
+горошек зелёный ¦ ko‘k no‘xat ¦ green peas
+гранат ¦ anor ¦ pomegranate
+грецкий орех ¦ yong‘oq ¦ walnut
+гречка ¦ grechka ¦ buckwheat
+зелень ¦ ko‘kat ¦ herbs
+зелёная редька ¦ ko‘k turp ¦ green radish
+изюм ¦ mayiz ¦ raisins
+йогурт натуральный ¦ tabiiy yogurt ¦ plain yogurt
+кабачок ¦ qovoqcha ¦ zucchini
+какао ¦ kakao ¦ cocoa
+капуста ¦ karam ¦ cabbage
+картофель ¦ kartoshka ¦ potatoes
+кефир/катык {1}% ¦ kefir/qatiq {1}% ¦ kefir/katyk {1}%
+кунжут ¦ kunjut ¦ sesame
+курага ¦ o‘rik qoqi ¦ dried apricots
+куриное бедро б/к ¦ tovuq soni (suyaksiz, terisiz) ¦ chicken thigh, boneless skinless
+куриное филе ¦ tovuq filesi ¦ chicken breast
+лук ¦ piyoz ¦ onion
+мандарин ¦ mandarin ¦ tangerine
+масло растительное ¦ o‘simlik yog‘i ¦ vegetable oil
+маш ¦ mosh ¦ mung beans
+молоко {1}% ¦ sut {1}% ¦ milk {1}%
+морковь ¦ sabzi ¦ carrots
+мёд ¦ asal ¦ honey
+нут ¦ no‘xat ¦ chickpeas
+овсяные хлопья ¦ suli yormasi ¦ rolled oats
+огурец ¦ bodring ¦ cucumber
+перец болгарский ¦ bolgar qalampiri ¦ bell pepper
+помидор ¦ pomidor ¦ tomato
+рис ¦ guruch ¦ rice
+свёкла ¦ lavlagi ¦ beetroot
+сметана {1}% ¦ smetana {1}% ¦ sour cream {1}%
+соевый соус ¦ soya sousi ¦ soy sauce
+творог {1}% ¦ tvorog {1}% ¦ cottage cheese {1}%
+томатная паста ¦ tomat pastasi ¦ tomato paste
+тыква ¦ qovoq ¦ pumpkin
+фарш говяжий постный ¦ yog‘siz mol qiymasi ¦ lean ground beef
+хурма ¦ xurmo ¦ persimmon
+цветная капуста ¦ gulkaram ¦ cauliflower
+яблоко ¦ olma ¦ apple
+яйцо ¦ tuxum ¦ egg
+фасоль красная ¦ qizil loviya ¦ red beans
+шампиньоны ¦ shampinyon ¦ champignons
+филе индейки ¦ kurka filesi ¦ turkey breast
+рыба ¦ baliq ¦ fish
+орехи ¦ yong‘oqlar ¦ nuts

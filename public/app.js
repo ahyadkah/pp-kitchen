@@ -10,6 +10,9 @@ const DAY = 86400000;
 const addD = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const wd = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+/* Языки: программа пишет по-русски, public/i18n.js переводит экран на лету (узбекский, кириллица, английский). */
+const I18 = window.RtI18n || { LANGS: { ru: 'Русский' }, lang: 'ru', ready: () => Promise.resolve(), set() {}, tr: (s) => s };
+const langBar = () => (Object.keys(I18.LANGS).length > 1 ? `<div class="langs" role="group" aria-label="Язык">${Object.entries(I18.LANGS).map(([k, n]) => `<button type="button" class="btn sm${k === I18.lang ? ' on' : ''}" data-act="lang" data-l="${k}" data-raw lang="${k === 'uzc' ? 'uz-Cyrl' : k}">${esc(n)}</button>`).join('')}</div>` : '');
 const WDV = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
 const WDS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
 const W7 = [1, 2, 3, 4, 5, 6, 0];
@@ -541,7 +544,7 @@ function vToday() {
   const ords = [...S.orders.values()].filter((o) => o.date === T);
   const L = sum(ords, (o) => o.lunch + o.iftar), Sn = sum(ords, (o) => o.snack);
   const hello = S.me.name.split(' ')[0];
-  const head = `<div class="head"><div><h1>${T === S.data.today ? 'Здравствуйте, ' + esc(hello) : esc(WDF[wd(T)][0].toUpperCase() + WDF[wd(T)].slice(1)) + ', ' + esc(fdl(T))}</h1>
+  const head = `<div class="head"><div><h1>${T === S.data.today ? 'Здравствуйте, <span data-raw>' + esc(hello) + '</span>' : esc(WDF[wd(T)][0].toUpperCase() + WDF[wd(T)].slice(1)) + ', ' + esc(fdl(T))}</h1>
     <div class="sub">${T === S.data.today ? esc(WDF[wd(T)]) + ', ' + esc(fdl(T)) + ' · ' : ''}${isWork(T) ? 'рабочий день' : 'выходной по графику'}${inRamadan(T) ? ' · Рамадан: наборы для ифтара, реклама на минимуме' : ''}</div></div></div>`;
   const tiles = [];
   const go = (href, label) => `<a class="go" href="${href}" aria-label="${esc(label)}">${ic('arrow')}</a>`;
@@ -1408,14 +1411,14 @@ function vSettings() {
   ${verLine()}`;
 }
 /** Строка версии: номер, ссылка «Что нового», сборка для разработчика. */
-function verLine(extra = '') { return `<p class="ver${extra}">Ritmo, версия ${esc(S.data.version)} · <button class="linkbtn" data-act="changelog">Что нового</button><br><span class="small">сборка ${esc(S.data.build)}</span></p>`; }
+function verLine(extra = '') { return `<p class="ver${extra}">Ritmo, версия ${esc(S.data.version)} · <button class="linkbtn" data-act="changelog">Что нового</button><br><span class="small">сборка <span data-raw>${esc(S.data.build)}</span></span></p>`; }
 let chlogCache = null;
 /** «Что нового»: все версии из CHANGELOG.md, сверху — текущая. */
 async function changelogSheet() {
-  const head = `<div class="sh"><div><h2 id="sh-title">Что нового</h2><div class="sub">Сейчас — версия ${esc(S.data.version)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>`;
+  const head = `<div class="sh"><div><h2 id="sh-title">Что нового</h2><div class="sub">Сейчас — версия ${esc(S.data.version)}</div>${I18.lang !== 'ru' ? '<div class="small mute">Список изменений ведётся на русском.</div>' : ''}</div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>`;
   if (!chlogCache) { sheet(head + '<p class="mute">Загружаю…</p>'); try { chlogCache = await api('GET', '/api/changelog'); } catch (e) { sheet(head + '<p class="err">Не удалось загрузить список изменений.</p>'); return; } }
   const vs = chlogCache.versions || [];
-  sheet(head + (vs.length ? `<div class="stack">${vs.map((v) => `<section class="card chlog"><header><h2>${esc(v.version)}${v.version === S.data.version ? ' <span class="pill ok">сейчас</span>' : ''}</h2><span class="mute small">${esc(v.date)}</span></header><ul>${v.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="mute">Список изменений пуст.</p>'));
+  sheet(head + (vs.length ? `<div class="stack">${vs.map((v) => `<section class="card chlog"><header><h2>${esc(v.version)}${v.version === S.data.version ? ' <span class="pill ok">сейчас</span>' : ''}</h2><span class="mute small" data-raw>${esc(v.date)}</span></header><ul data-raw>${v.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('')}</div>` : '<p class="mute">Список изменений пуст.</p>'));
 }
 function staffForm(id) {
   const s = id ? staffCache.find((x) => x.id === id) : { role: 'cook', is_active: true };
@@ -1739,9 +1742,10 @@ function setDate(d) { if (!d) return; S.date = d; render(true); }
 const pending = {}; const ptimers = {};
 function moreSheet() {
   const nav = navFor(), bk = BOTTOM[S.me.role] || [];
-  sheet(`<div class="sh"><div><h2 id="sh-title">${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <div class="stack">${nav.filter(([k]) => !bk.includes(k)).map(([k, n]) => `<a class="btn block" href="#${k}">${ic(k, 's')}${n}</a>`).join('')}
-  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div>${verLine(' mt')}`);
+  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div>
+  <div class="mt"><div class="small mute">Язык программы</div>${langBar()}</div>${verLine(' mt')}`);
 }
 function quickSheet() {
   sheet(`<div class="sh"><h2 id="sh-title">Добавить</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -1758,6 +1762,11 @@ document.addEventListener('click', async (e) => {
     case 'dshift': setDate(addD(S.date, +el.dataset.n)); break;
     case 'dtoday': setDate(S.data.today); break;
     case 'close': closeSheet(); break;
+    case 'lang': {
+      const l = el.dataset.l; if (!I18.LANGS[l] || l === I18.lang) break;
+      if (S.me) { try { await api('PUT', '/api/me/lang', { lang: l }); } catch (_) { /* запомним хотя бы на этом телефоне */ } } else { try { sessionStorage.setItem('rt_lang_pick', '1'); } catch (_) { /* приватный режим */ } }
+      I18.set(l); break;
+    }
     case 'askno': { const r = sheetCtx.ask; closeSheet(); if (r) r(null); break; }
     case 'more': moreSheet(); break;
     case 'quick': quickSheet(); break;
@@ -2016,7 +2025,7 @@ document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const
 
 /* ================= вход ================= */
 function authBox(inner) {
-  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm">ritmo<b>.</b></span></div>${inner}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm">ritmo<b>.</b></span></div>${inner}${langBar()}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
 function loginScreen() {
   authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
@@ -2059,6 +2068,10 @@ async function boot() {
   try {
     const me = await api('GET', '/api/me');
     S.me = me.staff;
+    // язык: выбранный на экране входа — запоминаем у сотрудника; иначе — тот, что сохранён у него (с другого телефона)
+    let picked = false; try { picked = sessionStorage.getItem('rt_lang_pick') === '1'; sessionStorage.removeItem('rt_lang_pick'); } catch (_) { /* приватный режим */ }
+    const mine = S.me.lang || 'ru';
+    if (picked) { if (mine !== I18.lang) api('PUT', '/api/me/lang', { lang: I18.lang }).catch(() => {}); } else if (S.me.lang && mine !== I18.lang && I18.LANGS[mine]) { I18.set(mine); return; }
     if (S.me.must_change_password) return pwScreen(true);
     S.data = null; $('#app').innerHTML = '';
     await reload();
@@ -2073,5 +2086,5 @@ async function boot() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.me && S.data) check(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-boot();
+I18.ready().then(boot, boot);
 })();

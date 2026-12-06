@@ -82,6 +82,7 @@ route('POST', '/api/auth/login', async (c) => { const r = await auth.login(c.bod
 route('POST', '/api/auth/logout', (c) => { auth.logout(c.auth); c.clearCookie(); return { ok: true }; }, ALLOW_TEMP);
 route('POST', '/api/auth/change-password', async (c) => { const r = await auth.changeOwnPassword(c.auth, c.body); c.setCookie(r.token); return { ok: true }; }, ALLOW_TEMP);
 route('GET', '/api/me', (c) => ({ staff: dom.pubStaff(c.me), today: time.today(), now: time.nowIso(), ...version() }), ALLOW_TEMP);
+route('PUT', '/api/me/lang', (c) => dom.setStaffLang(c.me, c.body), ALLOW_TEMP);
 route('GET', '/api/state', (c) => ({ ...dom.state(c.me), ...version() }));
 route('GET', '/api/rev', () => ({ rev: dom.rev(), today: time.today(), ...version() }));
 

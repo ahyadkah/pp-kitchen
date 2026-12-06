@@ -58,6 +58,10 @@
   // ---------- числа, даты, названия ----------
   const TOKEN = new RegExp([
     '«[^«»]*»',
+    // названия рационов — как есть: «Ritmo Lite, 12 дней» → «{1}, {2} дней»
+    'Ritmo (?:Start|Lite|Balance|Standard|Pro|Max|Ultra|Duo|Morning)\\b',
+    // телефоны: +998 90 123 45 67 и 90 123 45 67 — как есть (иначе «90 123» прочитается как число 90123)
+    '\\+\\d[\\d\\s\\u00a0()-]{6,}\\d|\\b\\d{2}[\\s\\u00a0]\\d{3}[\\s\\u00a0]\\d{2}[\\s\\u00a0]\\d{2}\\b',
     `(\\d{1,2})[\\s\\u00a0](${MON_RU.join('|')}|${MONS_RU.join('|')})(?![а-яё])`,
     `(^|[^А-Яа-яЁё])(${WD_RU.join('|')})(?![А-Яа-яЁё])`,
     '\\d+(?:[\\s\\u00a0]\\d{3})*(?:[.,]\\d+)?',
@@ -68,6 +72,8 @@
     // без ретроспективных проверок (?<=…): старый Safari на iPhone их не понимает
     const key = text.replace(TOKEN, (m, day, mon, pre, wd) => {
       if (m[0] === '«') vals.push({ t: 'q', v: m.slice(1, -1) });
+      else if (m[0] === 'R') vals.push({ t: 'p', v: m });
+      else if (m[0] === '+' || (m.length >= 12 && !day && !wd && /^\d{2}\s\d{3}\s/.test(m.replace(/\u00a0/g, ' ')))) vals.push({ t: 'p', v: m });
       else if (day) { const full = MON_RU.includes(mon); vals.push({ t: 'd', day: +day, m: full ? MON_RU.indexOf(mon) : MONS_RU.indexOf(mon), full }); }
       else if (wd) { vals.push({ t: 'w', v: WD_RU.indexOf(wd) }); return `${pre}{${vals.length}}`; }
       else vals.push({ t: 'n', v: m });
@@ -79,6 +85,7 @@
   const num = (v, lang) => (lang === 'en' ? v.replace(/,/g, '.').replace(/[\s\u00a0]/g, ',') : v);
   function val(x, lang) {
     if (x.t === 'n') return num(x.v, lang);
+    if (x.t === 'p') return x.v;
     if (x.t === 'd') return lang === 'en' ? `${x.day} ${(x.full ? MON_EN : MONS_EN)[x.m]}` : `${x.day}-${(x.full ? MON_UZ : MONS_UZ)[x.m]}`;
     if (x.t === 'w') return (lang === 'en' ? WD_EN : WD_UZ)[x.v];
     const inner = tr(x.v, lang);
@@ -95,23 +102,35 @@
     if (lang === 'uzc') t = toCyr(t);
     return t.replace(/\{(\d+)\}/g, (m, i) => { const x = vals[+i - 1]; if (!x) return m; const v = val(x, lang === 'uzc' ? 'uz' : lang); return lang === 'uzc' && (x.t === 'd' || x.t === 'w') ? toCyr(v) : v; });
   }
-  const SEP = /( · | — | – |[.!?:;]\s+)/;
+  // если целой фразы нет в словаре — переводим по предложениям, потом по частям между «·» и «—»
+  const SEP1 = /([.!?:;]\s+)/;
+  const SEP2 = /( · | — | – )/;
+  const SEP3 = /(, )/; // списки: «гречка 60, куриное филе 120»
+  const NUM_TAIL = /^([\s\S]*?[А-Яа-яЁё%)])(\s+\d[\d\s.,]*)$/; // «гречка 60» → «гречка» + « 60»
+  const has = (D, k) => Object.prototype.hasOwnProperty.call(D, k);
+  /** Список через запятую переводим, только если переведён каждый пункт: «Яблоко, грецкий орех» — название блюда, не трогаем. */
+  const allParts = (parts, lang) => { const o = parts.map((p, i) => (i % 2 || !CYR.test(p) ? p : trCore(p, lang))); return o.every((x, i) => i % 2 || !CYR.test(parts[i]) || x !== parts[i]) ? o.join('') : null; };
+  const byParts = (parts, lang) => parts.map((p, i) => (i % 2 ? p : p && CYR.test(p) ? trCore(p, lang) : p)).join('');
   function trCore(core, lang) {
     const C = cache[lang];
     if (C.has(core)) return C.get(core);
     const D = dictOf(lang);
     let out = null;
-    {
-      const { key, vals } = normalize(core);
-      if (Object.prototype.hasOwnProperty.call(D, key)) out = fill(D[key], vals, lang);
-      else if (!CYR.test(key)) out = fill(key, vals, lang);
-      else {
-        if (missing) missing.add(key);
-        const parts = core.split(SEP);
-        if (parts.length > 1) {
-          out = parts.map((p, i) => (i % 2 ? p : p && CYR.test(p) ? trCore(p, lang) : p)).join('');
-        } else out = core;
-      }
+    const { key, vals } = normalize(core);
+    if (has(D, key)) out = fill(D[key], vals, lang);
+    else if (!CYR.test(key)) out = fill(key, vals, lang);
+    else if (has(D, key + '.')) out = fill(D[key + '.'], vals, lang).replace(/\.$/, ''); // «…техкарт» перед «. »
+    else {
+      // «· Поддержание», «(ключ)», «Обед:» — знаки по краям не мешают найти перевод
+      const edge = core.match(/^([\s·•,;:(—–-]*)([\s\S]*?)([\s:;,.)·—–-]*)$/);
+      let parts;
+      if (edge && (edge[1] || edge[3]) && CYR.test(edge[2]) && (out = edge[1] + trCore(edge[2], lang) + edge[3]) !== core) { /* перевели середину */ }
+      else if ((parts = core.split(SEP1)).length > 1) out = byParts(parts, lang);
+      else if ((parts = core.split(SEP2)).length > 1) out = byParts(parts, lang);
+      else if ((parts = core.split(SEP3)).length > 1) out = allParts(parts, lang) || core;
+      else if ((parts = core.match(NUM_TAIL))) { const h = trCore(parts[1], lang); out = h !== parts[1] ? h + parts[2] : core; }
+      else out = core;
+      if (missing && out === core) missing.add(key);
     }
     if (C.size > 5000) C.clear();
     C.set(core, out);
@@ -128,10 +147,12 @@
   }
 
   // ---------- выбор языка ----------
+  // у кабинета клиента и у программы сотрудников — свой выбор языка (один адрес сайта, разные люди на одном телефоне)
+  const KEY = (() => { try { const m = root.document && root.document.querySelector('meta[name="pp-lang-key"]'); return (m && m.content) || 'rt_lang'; } catch (_) { return 'rt_lang'; } })();
   const get = (k) => { try { return root.localStorage && root.localStorage.getItem(k); } catch (_) { return null; } };
   const put = (k, v) => { try { root.localStorage.setItem(k, v); } catch (_) { /* приватный режим */ } };
   function detect() {
-    const saved = get('rt_lang');
+    const saved = get(KEY);
     if (saved && LANGS[saved]) return saved;
     const nav = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (const l of nav) {
@@ -158,9 +179,14 @@
     done.set(n, out);
     if (out !== v) n.nodeValue = out;
   }
+  const doneA = new WeakMap(); // уже переведённые значения атрибутов (кириллица узбекского не переводится второй раз)
   function trAttrs(el) {
     if (skipped(el)) return;
-    for (const a of ATTRS) { const v = el.getAttribute(a); if (v && CYR.test(v)) { const o = tr(v); if (o !== v) el.setAttribute(a, o); } }
+    for (const a of ATTRS) {
+      const v = el.getAttribute(a); if (!v || !CYR.test(v)) continue;
+      const seen = doneA.get(el); if (seen && seen[a] === v) continue;
+      const o = tr(v); doneA.set(el, { ...(seen || {}), [a]: o }); if (o !== v) el.setAttribute(a, o);
+    }
   }
   function walk(node) {
     if (node.nodeType === 3) return trText(node);
@@ -202,7 +228,7 @@
   /** Перед первым показом экрана: загрузить словарь и включить перевод страницы. */
   function ready() { return loadDict(current).then(() => { if (root.document.body) bind(); else root.document.addEventListener('DOMContentLoaded', bind); }); }
   /** Сменить язык: запоминаем и перезагружаем страницу (так переводится всё, включая уже открытые окна). */
-  function set(lang, reload = true) { if (!LANGS[lang]) return; put('rt_lang', lang); current = lang; if (reload && root.location) root.location.reload(); }
+  function set(lang, reload = true) { if (!LANGS[lang]) return; put(KEY, lang); current = lang; if (reload && root.location) root.location.reload(); }
   function collect() { missing = missing || new Set(); return missing; }
 
   const api = { LANGS, tr, toCyr, normalize, ready, set, collect, get lang() { return current; }, use(l) { if (LANGS[l]) current = l; }, months: { MON_UZ, MONS_UZ, MON_EN, MONS_EN } };

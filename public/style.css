@@ -552,3 +552,5 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 .wchart .pt{fill:var(--surface);stroke:var(--brand);stroke-width:2.5}
 .wchart .pt.own{fill:var(--brand)}
 .ok-t{color:var(--brand)}
+.langs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.auth .langs{justify-content:center;margin-top:18px}
+.langs .btn{min-height:34px;padding:0 12px;font-size:13.5px}

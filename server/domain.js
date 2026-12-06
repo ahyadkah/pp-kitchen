@@ -952,7 +952,13 @@ function saveSettings(me, body) {
 }
 
 // ---------- команда ----------
-const pubStaff = (s) => ({ id: s.id, name: s.name, phone: s.phone, role: s.role, is_active: !!s.is_active, must_change_password: !!s.must_change_password, created_at: s.created_at });
+const pubStaff = (s) => ({ id: s.id, name: s.name, phone: s.phone, role: s.role, is_active: !!s.is_active, must_change_password: !!s.must_change_password, created_at: s.created_at, lang: s.lang || '' });
+/** Язык программы у сотрудника: запоминается, чтобы на другом телефоне программа открылась на нём же. */
+function setStaffLang(me, body) {
+  const lang = V.oneOf(body, 'lang', i18n.LANGS, { label: 'Язык' });
+  db.run('UPDATE staff SET lang = ?, updated_at = ? WHERE id = ?', lang === 'ru' ? '' : lang, now(), me.id);
+  return { ok: true, lang };
+}
 function listStaff(me) { owner(me); return db.all('SELECT * FROM staff ORDER BY role, name').map(pubStaff); }
 async function createStaff(me, body) {
   owner(me);
@@ -1088,7 +1094,7 @@ function exportJson(me) {
 module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
-  saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
   METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

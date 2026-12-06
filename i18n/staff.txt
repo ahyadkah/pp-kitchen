@@ -1,0 +1,795 @@
+# Программа сотрудников: владелец, повар, курьер.
+# Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, дни недели, «названия».
+
+# ---------- вход и меню ----------
+Вход ¦ Kirish ¦ Sign in
+Телефон ¦ Telefon ¦ Phone
+Пароль ¦ Parol ¦ Password
+Первичная настройка ¦ Dastlabki sozlash ¦ Initial setup
+Код настройки ¦ Sozlash kodi ¦ Setup code
+Ваше имя ¦ Ismingiz ¦ Your name
+Телефон для входа ¦ Kirish uchun telefon ¦ Sign-in phone
+Создать владельца ¦ Egasini yaratish ¦ Create owner
+Код настройки — в переменной PP_SETUP_TOKEN на Railway или в журнале запуска сервиса. ¦ Sozlash kodi — Railway dagi PP_SETUP_TOKEN o‘zgaruvchisida yoki xizmat ishga tushish jurnalida. ¦ The setup code is in the PP_SETUP_TOKEN variable on Railway or in the service start log.
+Не короче {1} символов ¦ Kamida {1} ta belgi ¦ At least {1} characters
+Придумайте свой пароль ¦ O‘z parolingizni o‘ylab toping ¦ Create your own password
+Вы вошли с временным паролем. Смените его, чтобы продолжить. ¦ Siz vaqtinchalik parol bilan kirdingiz. Davom etish uchun uni almashtiring. ¦ You signed in with a temporary password. Change it to continue.
+Смена пароля ¦ Parolni almashtirish ¦ Change password
+Текущий пароль ¦ Joriy parol ¦ Current password
+Новый пароль ¦ Yangi parol ¦ New password
+Сменить пароль ¦ Parolni almashtirish ¦ Change password
+Пароль изменён ¦ Parol almashtirildi ¦ Password changed
+Текущий пароль указан неверно ¦ Joriy parol noto‘g‘ri ¦ The current password is wrong
+Нет связи ¦ Aloqa yo‘q ¦ No connection
+Язык программы ¦ Dastur tili ¦ Program language
+Ещё ¦ Yana ¦ More
+Больше ¦ Ko‘proq ¦ More
+Меньше ¦ Kamroq ¦ Less
+меню ¦ menyu ¦ menu
+владелец ¦ egasi ¦ owner
+повар ¦ oshpaz ¦ cook
+курьер ¦ kuryer ¦ courier
+Владелец ¦ Egasi ¦ Owner
+Повар ¦ Oshpaz ¦ Cook
+Курьер ¦ Kuryer ¦ Courier
+Ritmo — на главную ¦ Ritmo — bosh sahifaga ¦ Ritmo — home
+Здравствуйте, {1} ¦ Assalomu alaykum, {1} ¦ Hello, {1}
+Список изменений ведётся на русском. ¦ O‘zgarishlar ro‘yxati rus tilida yuritiladi. ¦ The list of changes is kept in Russian.
+Что нового ¦ Nima yangilik ¦ What’s new
+Сейчас — версия {1}.{2} ¦ Hozir — {1}.{2} versiya ¦ Current version: {1}.{2}
+Ritmo, версия {1}.{2} ¦ Ritmo, versiya {1}.{2} ¦ Ritmo, version {1}.{2}
+сборка ¦ yig‘ma ¦ build
+Программа обновлена до версии {1}.{2}. ¦ Dastur {1}.{2} versiyasiga yangilandi. ¦ The program was updated to version {1}.{2}.
+Не удалось загрузить список изменений. ¦ O‘zgarishlar ro‘yxatini yuklab bo‘lmadi. ¦ Could not load the list of changes.
+Список изменений пуст. ¦ O‘zgarishlar ro‘yxati bo‘sh. ¦ The list of changes is empty.
+сейчас ¦ hozir ¦ now
+Загружаю… ¦ Yuklanmoqda… ¦ Loading…
+Готово ¦ Tayyor ¦ Done
+Изменить ¦ O‘zgartirish ¦ Edit
+Удалить ¦ O‘chirish ¦ Delete
+Добавить ¦ Qo‘shish ¦ Add
+Открыть ¦ Ochish ¦ Open
+Отменить ¦ Bekor qilish ¦ Cancel
+Записать ¦ Yozish ¦ Save
+Печать ¦ Chop etish ¦ Print
+Список ¦ Ro‘yxat ¦ List
+Все ¦ Hammasi ¦ All
+Всего ¦ Jami ¦ Total
+Итого: ¦ Jami: ¦ Total:
+Другое ¦ Boshqa ¦ Other
+Прочее ¦ Boshqa ¦ Other
+Быстро: ¦ Tezkor: ¦ Quick:
+Сумма ¦ Summa ¦ Amount
+Сумма, сум ¦ Summa, so‘m ¦ Amount, UZS
+Текст ¦ Matn ¦ Text
+Комментарий ¦ Izoh ¦ Comment
+Заметка ¦ Eslatma ¦ Note
+Цель ¦ Maqsad ¦ Goal
+Точка ¦ Nuqta ¦ Location
+Статья ¦ Modda ¦ Category
+От кого ¦ Kimdan ¦ From
+Способ ¦ Usul ¦ Method
+Способ оплаты ¦ To‘lov usuli ¦ Payment method
+наличные ¦ naqd ¦ cash
+перевод ¦ o‘tkazma ¦ transfer
+не указана ¦ ko‘rsatilmagan ¦ not set
+указать ¦ ko‘rsatish ¦ set
+выключено ¦ o‘chirilgan ¦ off
+включено ¦ yoqilgan ¦ on
+не подключено ¦ ulanmagan ¦ not connected
+подключено ¦ ulangan ¦ connected
+и ¦ va ¦ and
+без ¦ istisno ¦ without
+Без ¦ Istisno ¦ Without
+Без: {1} ¦ Istisno: {1} ¦ Without: {1}
+ещё {1} ¦ yana {1} ¦ {1} more
+{1} из {2} ¦ {2} dan {1} ¦ {1} of {2}
+{1} шт ¦ {1} dona ¦ {1} pcs
+{1} тыс ¦ {1} ming ¦ {1}k
+{1} млн ¦ {1} mln ¦ {1}M
+млн ¦ mln ¦ M
+{1} ккал ¦ {1} kkal ¦ {1} kcal
+Ж {1} ¦ Y {1} ¦ F {1}
+Б {1} ¦ O {1} ¦ P {1}
+У {1} ¦ U {1} ¦ C {1}
+сегодня ¦ bugun ¦ today
+накануне ¦ bir kun oldin ¦ the day before
+выходной ¦ dam olish kuni ¦ day off
+выходной по графику ¦ jadval bo‘yicha dam olish kuni ¦ day off by schedule
+рабочий день ¦ ish kuni ¦ working day
+понедельник, {1} ¦ dushanba, {1} ¦ Monday, {1}
+понедельник, {1} · рабочий день ¦ dushanba, {1} · ish kuni ¦ Monday, {1} · working day
+Воскресенье, {1} ¦ Yakshanba, {1} ¦ Sunday, {1}
+в понедельник ¦ dushanbaga ¦ Monday
+во вторник ¦ seshanbaga ¦ Tuesday
+в среду ¦ chorshanbaga ¦ Wednesday
+в четверг ¦ payshanbaga ¦ Thursday
+в пятницу ¦ jumaga ¦ Friday
+в субботу ¦ shanbaga ¦ Saturday
+в воскресенье ¦ yakshanbaga ¦ Sunday
+Предыдущий день ¦ Oldingi kun ¦ Previous day
+Следующий день ¦ Keyingi kun ¦ Next day
+Предыдущий месяц ¦ Oldingi oy ¦ Previous month
+Следующий месяц ¦ Keyingi oy ¦ Next month
+Рабочая дата ¦ Ish sanasi ¦ Working date
+Весь месяц ¦ Butun oy ¦ Whole month
+Январь {1} ¦ Yanvar {1} ¦ January {1}
+Февраль {1} ¦ Fevral {1} ¦ February {1}
+Март {1} ¦ Mart {1} ¦ March {1}
+Апрель {1} ¦ Aprel {1} ¦ April {1}
+Май {1} ¦ May {1} ¦ May {1}
+Июнь {1} ¦ Iyun {1} ¦ June {1}
+Июль {1} ¦ Iyul {1} ¦ July {1}
+Август {1} ¦ Avgust {1} ¦ August {1}
+Сентябрь {1} ¦ Sentabr {1} ¦ September {1}
+Октябрь {1} ¦ Oktabr {1} ¦ October {1}
+Ноябрь {1} ¦ Noyabr {1} ¦ November {1}
+Декабрь {1} ¦ Dekabr {1} ¦ December {1}
+Январь ¦ Yanvar ¦ January
+Февраль ¦ Fevral ¦ February
+Март ¦ Mart ¦ March
+Апрель ¦ Aprel ¦ April
+Май ¦ May ¦ May
+Июнь ¦ Iyun ¦ June
+Июль ¦ Iyul ¦ July
+Август ¦ Avgust ¦ August
+Сентябрь ¦ Sentabr ¦ September
+Октябрь ¦ Oktabr ¦ October
+Ноябрь ¦ Noyabr ¦ November
+Декабрь ¦ Dekabr ¦ December
+янв ¦ yan ¦ Jan
+фев ¦ fev ¦ Feb
+мар ¦ mar ¦ Mar
+апр ¦ apr ¦ Apr
+мая ¦ may ¦ May
+июн ¦ iyn ¦ Jun
+июл ¦ iyl ¦ Jul
+авг ¦ avg ¦ Aug
+сен ¦ sen ¦ Sep
+окт ¦ okt ¦ Oct
+ноя ¦ noy ¦ Nov
+дек ¦ dek ¦ Dec
+
+# ---------- разделы ----------
+Клиенты ¦ Mijozlar ¦ Clients
+Клиент ¦ Mijoz ¦ Client
+Клиента ¦ Mijoz ¦ Client
+Подписки ¦ Obunalar ¦ Subscriptions
+Заказы ¦ Buyurtmalar ¦ Orders
+Заказ ¦ Buyurtma ¦ Order
+Кухня ¦ Oshxona ¦ Kitchen
+Доставка ¦ Yetkazish ¦ Delivery
+доставка ¦ yetkazish ¦ delivery
+Деньги ¦ Pul ¦ Money
+Сегодня · Ritmo ¦ Bugun · Ritmo ¦ Today · Ritmo
+Клиенты · Ritmo ¦ Mijozlar · Ritmo ¦ Clients · Ritmo
+Подписки · Ritmo ¦ Obunalar · Ritmo ¦ Subscriptions · Ritmo
+Заказы · Ritmo ¦ Buyurtmalar · Ritmo ¦ Orders · Ritmo
+Кухня · Ritmo ¦ Oshxona · Ritmo ¦ Kitchen · Ritmo
+Доставка · Ritmo ¦ Yetkazish · Ritmo ¦ Delivery · Ritmo
+Деньги · Ritmo ¦ Pul · Ritmo ¦ Money · Ritmo
+Настройки · Ritmo ¦ Sozlamalar · Ritmo ¦ Settings · Ritmo
+владелец · Ritmo ¦ egasi · Ritmo ¦ owner · Ritmo
+повар · Ritmo ¦ oshpaz · Ritmo ¦ cook · Ritmo
+курьер · Ritmo ¦ kuryer · Ritmo ¦ courier · Ritmo
+Кухня · {1} ¦ Oshxona · {1} ¦ Kitchen · {1}
+Доставка · {1} ¦ Yetkazish · {1} ¦ Delivery · {1}
+Цены, график, команда и резервные копии ¦ Narxlar, jadval, jamoa va zaxira nusxalar ¦ Prices, schedule, team and backups
+Новый клиент ¦ Yangi mijoz ¦ New client
+Новый заказ ¦ Yangi buyurtma ¦ New order
+Изменить заказ ¦ Buyurtmani o‘zgartirish ¦ Edit order
+Разовый заказ ¦ Bir martalik buyurtma ¦ One-off order
+Разовые заказы ¦ Bir martalik buyurtmalar ¦ One-off orders
+Частный заказ ¦ Shaxsiy buyurtma ¦ Private order
+Поступление ¦ Kirim ¦ Income
+Поступления ¦ Kirimlar ¦ Income
+Расход ¦ Xarajat ¦ Expense
+Расходы ¦ Xarajatlar ¦ Expenses
+расходы ¦ xarajatlar ¦ expenses
+Выручка ¦ Tushum ¦ Revenue
+выручка ¦ tushum ¦ revenue
+прибыль ¦ foyda ¦ profit
+налог ¦ soliq ¦ tax
+
+# ---------- сегодня ----------
+Готовим сегодня ¦ Bugun tayyorlaymiz ¦ Cooking today
+Вечер: рационы ¦ Kechqurun: ratsionlar ¦ Evening: meal plans
+Вечером доставка ¦ Kechqurun yetkazish ¦ Evening delivery
+Вечером адресов ¦ Kechqurun manzillar ¦ Evening addresses
+Утром заказы ¦ Ertalab buyurtmalar ¦ Morning orders
+Утро ¦ Ertalab ¦ Morning
+Вечер ¦ Kechqurun ¦ Evening
+Утро, до {1}:{2}: заказы на сегодня ¦ Ertalab, {1}:{2} gacha: bugungi buyurtmalar ¦ Morning, by {1}:{2}: today’s orders
+Утро: заказы до {1}:{2} ¦ Ertalab: {1}:{2} gacha buyurtmalar ¦ Morning: orders by {1}:{2}
+заказы до {1}:{2} ¦ {1}:{2} gacha buyurtmalar ¦ orders by {1}:{2}
+заказы на сегодня ¦ bugungi buyurtmalar ¦ today’s orders
+Вечер {1}:{2}–{3}:{4}, рационы на {5} и {6} ¦ Kechqurun {1}:{2}–{3}:{4}, {5} va {6} uchun ratsionlar ¦ Evening {1}:{2}–{3}:{4}, meal plans for {5} and {6}
+Вечер {1}:{2}–{3}:{4}, рационы на {5} ¦ Kechqurun {1}:{2}–{3}:{4}, {5} uchun ratsionlar ¦ Evening {1}:{2}–{3}:{4}, meal plans for {5}
+{1}:{2}–{3}:{4}, питание на {5} и {6} ¦ {1}:{2}–{3}:{4}, {5} va {6} uchun ovqat ¦ {1}:{2}–{3}:{4}, meals for {5} and {6}
+{1}:{2}–{3}:{4}, питание на {5} ¦ {1}:{2}–{3}:{4}, {5} uchun ovqat ¦ {1}:{2}–{3}:{4}, meals for {5}
+Питание на {1}, {2} ¦ {1}, {2} uchun ovqat ¦ Meals for {1}, {2}
+Готовим рационы на {1}, {2} и {3}, {4} — доставка сегодня {5}:{6}–{7}:{8} ¦ {1}, {2} va {3}, {4} uchun ratsionlar tayyorlaymiz — yetkazish bugun {5}:{6}–{7}:{8} ¦ Cooking meal plans for {1}, {2} and {3}, {4} — delivery today {5}:{6}–{7}:{8}
+Готовим рационы на {1}, {2} — доставка сегодня {3}:{4}–{5}:{6} ¦ {1}, {2} uchun ratsionlar tayyorlaymiz — yetkazish bugun {3}:{4}–{5}:{6} ¦ Cooking meal plans for {1}, {2} — delivery today {3}:{4}–{5}:{6}
+на {1}, {2} и {3}, {4} ¦ {1}, {2} va {3}, {4} uchun ¦ for {1}, {2} and {3}, {4}
+на {1}, {2} ¦ {1}, {2} uchun ¦ for {1}, {2}
+на {1} ¦ {1} uchun ¦ for {1}
+{1} вечером ¦ {1} kechqurun ¦ {1} evening
+{1}, {2} · сегодня ¦ {1}, {2} · bugun ¦ {1}, {2} · today
+По графику сегодня вечером рационы не везём ¦ Jadval bo‘yicha bugun kechqurun ratsion olib bormaymiz ¦ No meal plan delivery tonight by schedule
+Вечером по графику доставки нет ¦ Jadval bo‘yicha kechqurun yetkazish yo‘q ¦ No evening delivery by schedule
+по графику вечером не везём ¦ jadval bo‘yicha kechqurun olib bormaymiz ¦ no evening delivery by schedule
+сегодня вечером доставки нет ¦ bugun kechqurun yetkazish yo‘q ¦ no delivery tonight
+Сегодня готовить нечего: нет ни рационов по графику, ни заказов на утро. ¦ Bugun tayyorlash kerak emas: jadval bo‘yicha ratsion ham, ertalabki buyurtma ham yo‘q. ¦ Nothing to cook today: no scheduled meal plans and no morning orders.
+Сегодня никому не нужно убирать продукты или менять блюда. ¦ Bugun hech kimga mahsulotni olib tashlash yoki taomni almashtirish kerak emas. ¦ Nobody needs foods removed or dishes swapped today.
+Исключения и замены ¦ Istisnolar va almashtirishlar ¦ Exclusions and swaps
+Открыть задание кухни ¦ Oshxona topshirig‘ini ochish ¦ Open kitchen task
+Открыть кухню ¦ Oshxonani ochish ¦ Open kitchen
+Открыть маршрут ¦ Marshrutni ochish ¦ Open route
+Открыть маршрут → ¦ Marshrutni ochish → ¦ Open route →
+Открыть список → ¦ Ro‘yxatni ochish → ¦ Open list →
+Открыть витрину → ¦ Vitrinani ochish → ¦ Open showcase →
+Заканчиваются ¦ Tugayapti ¦ Ending soon
+Закончились ¦ Tugagan ¦ Ended
+Должны клиенты ¦ Mijozlar qarzi ¦ Owed by clients
+Продления · {1} ¦ Uzaytirishlar · {1} ¦ Renewals · {1}
+Продлить ¦ Uzaytirish ¦ Renew
+Продлить {1} ¦ {1}ni uzaytirish ¦ Renew {1}
+продлить ¦ uzaytirish ¦ renew
+продлить · написали {1} ¦ uzaytirish · {1}da yozildi ¦ renew · messaged {1}
+пора продлить ¦ uzaytirish vaqti ¦ time to renew
+Не продлевает ¦ Uzaytirmaydi ¦ Not renewing
+Напомнить ¦ Eslatish ¦ Remind
+Написали {1}. ¦ {1}da yozildi. ¦ Messaged {1}.
+написали {1} ¦ {1}da yozildi ¦ messaged {1}
+написали сегодня ¦ bugun yozildi ¦ messaged today
+Кому уже написали за последние {1} дня — внизу списка, ждём ответ. ¦ Oxirgi {1} kun ichida yozilganlar — ro‘yxat pastida, javob kutyapmiz. ¦ Those messaged in the last {1} days are at the bottom, awaiting a reply.
+Еженедельный опрос · {1} ¦ Haftalik so‘rovnoma · {1} ¦ Weekly check-in · {1}
+Еженедельный опрос ¦ Haftalik so‘rovnoma ¦ Weekly check-in
+Опрос ¦ So‘rovnoma ¦ Check-in
+Опрос {1} ¦ So‘rovnoma {1} ¦ Check-in {1}
+опрос ¦ so‘rovnoma ¦ check-in
+пора опрос ¦ so‘rovnoma vaqti ¦ check-in due
+ещё не спрашивали ¦ hali so‘ralmagan ¦ not asked yet
+Спросить ¦ So‘rash ¦ Ask
+Раз в неделю спрашивайте вес и самочувствие — программа напомнит. ¦ Haftada bir marta vazn va kayfiyatni so‘rang — dastur eslatadi. ¦ Ask about weight and well-being once a week; the program will remind you.
+Контакты и самочувствие ¦ Aloqalar va kayfiyat ¦ Contacts and well-being
+Текст для Telegram ¦ Telegram uchun matn ¦ Text for Telegram
+Скопируйте текст ¦ Matnni nusxalang ¦ Copy the text
+Новый вес запишется в заметки — будет видна динамика ¦ Yangi vazn eslatmalarga yoziladi — o‘zgarish ko‘rinadi ¦ The new weight goes into the notes so the trend is visible
+Идут сейчас ¦ Hozir davom etmoqda ¦ Active now
+Идут и скоро ¦ Davom etmoqda va tez orada ¦ Active and upcoming
+Без подписки ¦ Obunasiz ¦ No subscription
+С подпиской ¦ Obunali ¦ With subscription
+Без точки ¦ Nuqtasiz ¦ No location
+Не оплачено ¦ To‘lanmagan ¦ Not paid
+Не оплачены ¦ To‘lanmagan ¦ Not paid
+не оплачено ¦ to‘lanmagan ¦ not paid
+оплачено, Click ¦ to‘langan, Click ¦ paid, Click
+оплачено · Click · {1} ¦ to‘langan · Click · {1} ¦ paid · Click · {1}
+оплата получена ¦ to‘lov qabul qilindi ¦ payment received
+{1} оплаты ¦ {1} to‘lov ¦ {1} payments
+{1} активных подписок ¦ {1} ta faol obuna ¦ {1} active subscriptions
+{1} в базе · {2} активных подписок ¦ bazada {1} · {2} ta faol obuna ¦ {1} in the database · {2} active subscriptions
+{1} в базе ¦ bazada {1} ¦ {1} in the database
+{1} подписки на ¦ {1} ta obuna — ¦ {1} subscriptions for
+{1} подписок на ¦ {1} ta obuna — ¦ {1} subscriptions for
+{1} подписки, часть — курьеру ¦ {1} ta obuna, bir qismi — kuryerga ¦ {1} subscriptions, some paid to the courier
+Сроки и оплата всех подписок · на {1} ¦ Barcha obunalar muddati va to‘lovi · {1} holatiga ¦ Terms and payment of all subscriptions · as of {1}
+Сроки и оплата всех подписок ¦ Barcha obunalar muddati va to‘lovi ¦ Terms and payment of all subscriptions
+Имя или телефон ¦ Ism yoki telefon ¦ Name or phone
+Имя, телефон или адрес ¦ Ism, telefon yoki manzil ¦ Name, phone or address
+
+# ---------- клиент ----------
+Адрес доставки ¦ Yetkazish manzili ¦ Delivery address
+Ориентир для курьера ¦ Kuryer uchun mo‘ljal ¦ Landmark for the courier
+Район или махалля ¦ Tuman yoki mahalla ¦ District or mahalla
+Точка на карте ¦ Xaritadagi nuqta ¦ Map location
+Выбрать на карте ¦ Xaritadan tanlash ¦ Pick on map
+На карте ¦ Xaritada ¦ On map
+Я здесь — запомнить точку ¦ Men shu yerdaman — nuqtani saqlash ¦ I’m here — save location
+Я у клиента — по GPS ¦ Mijoz oldidaman — GPS bo‘yicha ¦ I’m at the client — by GPS
+Ссылка на точку или координаты ¦ Nuqta havolasi yoki koordinatalar ¦ Location link or coordinates
+…или вставьте ссылку из Google/Яндекс Карт, Telegram или координаты ¦ …yoki Google/Yandex Xaritalar, Telegram havolasini yoki koordinatalarni qo‘ying ¦ …or paste a link from Google/Yandex Maps, Telegram, or coordinates
+— курьер поедет прямо к воротам ¦ — kuryer to‘g‘ri darvozagacha boradi ¦ — the courier will go straight to the gate
+Точка не указана — курьер будет искать по адресу и ориентиру ¦ Nuqta ko‘rsatilmagan — kuryer manzil va mo‘ljal bo‘yicha qidiradi ¦ No location set — the courier will search by address and landmark
+без точки на карте: {1} ¦ xaritada nuqtasiz: {1} ¦ no map location: {1}
+Откуда пришёл ¦ Qayerdan kelgan ¦ Source
+Откуда пришёл: {1} ¦ Qayerdan kelgan: {1} ¦ Source: {1}
+Канал ¦ Kanal ¦ Channel
+Канал: {1} ¦ Kanal: {1} ¦ Channel: {1}
+Сарафанное радио ¦ Og‘izdan-og‘izga ¦ Word of mouth
+Реклама ¦ Reklama ¦ Advertising
+Тренер (промокод) ¦ Murabbiy (promokod) ¦ Trainer (promo code)
+Промокод тренера ¦ Murabbiy promokodi ¦ Trainer promo code
+Исключить ¦ Chiqarib tashlash ¦ Exclude
+Исключить из блюд ¦ Taomlardan chiqarib tashlash ¦ Exclude from dishes
+Аллергия или {1} — повар увидит это в задании ¦ Allergiya yoki {1} — oshpaz buni topshiriqda ko‘radi ¦ Allergy or {1} — the cook will see it in the task
+Заметка: например, просит меньше гречки ¦ Eslatma: masalan, grechkani kamroq so‘raydi ¦ Note: e.g. asks for less buckwheat
+Не отправлять SMS этому клиенту ¦ Bu mijozga SMS yubormaslik ¦ Don’t send SMS to this client
+Язык SMS и уведомлений ¦ SMS va bildirishnomalar tili ¦ SMS and notification language
+Язык SMS и уведомлений: {1} ¦ SMS va bildirishnomalar tili: {1} ¦ SMS and notification language: {1}
+Клиент может сменить сам в кабинете ¦ Mijoz o‘zi kabinetda almashtirishi mumkin ¦ The client can change it in their account
+Удалить клиента ¦ Mijozni o‘chirish ¦ Delete client
+Калории и рацион ¦ Kaloriya va ratsion ¦ Calories and meal plan
+Данные для расчёта калорий ¦ Kaloriya hisobi uchun ma’lumotlar ¦ Data for the calorie calculation
+Рассчитать калории ¦ Kaloriyani hisoblash ¦ Calculate calories
+Укажите пол, возраст, рост, вес, активность и цель — посчитаем норму калорий и подберём рацион. ¦ Jins, yosh, bo‘y, vazn, faollik va maqsadni kiriting — kaloriya me’yorini hisoblab, ratsion tanlaymiz. ¦ Enter sex, age, height, weight, activity and goal — we will calculate the calorie target and pick a meal plan.
+Заполните пол, возраст, рост и вес — норма и рацион посчитаются сразу. ¦ Jins, yosh, bo‘y va vaznni kiriting — me’yor va ratsion darhol hisoblanadi. ¦ Fill in sex, age, height and weight and the target and meal plan are calculated right away.
+{1}–{2} тренировки в неделю или много ходит ¦ haftasiga {1}–{2} ta mashg‘ulot yoki ko‘p yuradi ¦ {1}–{2} workouts a week or walks a lot
+ккал в день — норма для цели {1} ¦ kuniga kkal — {1} maqsadi uchun me’yor ¦ kcal a day — target for {1}
+ккал тратит за день ¦ kuniga sarflaydigan kkal ¦ kcal burned per day
+ИМТ ¦ TVI ¦ BMI
+избыточный вес ¦ ortiqcha vazn ¦ overweight
+нормальный вес ¦ normal vazn ¦ normal weight
+недостаток веса ¦ vazn yetishmasligi ¦ underweight
+ожирение ¦ semizlik ¦ obesity
+белка в день ¦ kuniga oqsil ¦ protein a day
+{1} г ¦ {1} g ¦ {1} g
+{1}/день ¦ {1}/kun ¦ {1}/day
+{1} к норме ¦ me’yorga {1} ¦ {1} vs target
+рекомендуем ¦ tavsiya qilamiz ¦ recommended
+Рацион подобран по норме калорий. Нажмите на другой, чтобы оформить его. ¦ Ratsion kaloriya me’yori bo‘yicha tanlangan. Boshqasini rasmiylashtirish uchun ustiga bosing. ¦ The meal plan is matched to the calorie target. Tap another to sign up for it.
+Изменить данные ¦ Ma’lumotlarni o‘zgartirish ¦ Edit data
+Замена блюд ¦ Taomlarni almashtirish ¦ Dish swaps
+Запасные блюда для замены ¦ Almashtirish uchun zaxira taomlar ¦ Backup dishes for swaps
+Выбрать блюда ¦ Taomlarni tanlash ¦ Choose dishes
+Если клиент не ест какое-то блюдо из меню, отметьте его: в эти дни повар положит запасное блюдо того же приёма. ¦ Agar mijoz menyudagi biror taomni yemasa, uni belgilang: o‘sha kunlari oshpaz shu mahal uchun zaxira taom qo‘yadi. ¦ If the client doesn’t eat a dish from the menu, mark it: on those days the cook will pack a backup dish for the same meal.
+Блюдо ¦ Taom ¦ Dish
+День {1} ¦ {1}-kun ¦ Day {1}
+День меню {1} из {2} ¦ Menyu kuni: {2} dan {1} ¦ Menu day {1} of {2}
+
+# ---------- подписки ----------
+Пауза ¦ Tanaffus ¦ Pause
+Оплата подписки ¦ Obuna to‘lovi ¦ Subscription payment
+Оплата заказа ¦ Buyurtma to‘lovi ¦ Order payment
+Отметить оплату ¦ To‘lovni belgilash ¦ Mark as paid
+Снять оплату ¦ To‘lovni bekor qilish ¦ Remove payment
+По прайсу ¦ Narxnoma bo‘yicha ¦ List price
+по прайсу ¦ narxnoma bo‘yicha ¦ list price
+По прайсу: {1} сум ¦ Narxnoma bo‘yicha: {1} so‘m ¦ List price: {1} UZS
+Примерно на сумму ¦ Taxminan summaga ¦ Approximate amount
+Позже — первый день не раньше, чем через день ¦ Keyinroq — birinchi kun kamida bir kundan keyin ¦ Later — the first day is at least a day away
+Позже — первый день не раньше, чем через день: кухня готовит на вечер днём ¦ Keyinroq — birinchi kun kamida bir kundan keyin: oshxona kechki yetkazish uchun kunduzi tayyorlaydi ¦ Later — the first day is at least a day away: the kitchen cooks for the evening during the day
+Через день — сразу на {1} дня ¦ Kun ora — birdaniga {1} kunga ¦ Every other day — {1} days at once
+Каждый вечер — на завтра ¦ Har kuni kechqurun — ertangi kunga ¦ Every evening — for the next day
+Первая доставка — сегодня вечером, по графику этот день уже отвезли — добавим в сегодняшнюю доставку ¦ Birinchi yetkazish — bugun kechqurun: jadval bo‘yicha bu kun allaqachon yetkazilgan — bugungi yetkazishga qo‘shamiz ¦ First delivery is tonight: this day was already delivered by schedule, so we add it to today’s delivery
+Поддержание ¦ Vaznni saqlash ¦ Maintenance
+Похудение ¦ Ozish ¦ Weight loss
+Спорт ¦ Sport ¦ Sport
+проба ¦ sinov ¦ trial
+осталось {1} дней, до {2} ¦ yana {1} kun, {2} gacha ¦ {1} days left, until {2}
+осталось {1} дня, до {2} ¦ yana {1} kun, {2} gacha ¦ {1} days left, until {2}
+осталось {1} день, до {2} ¦ yana {1} kun, {2} gacha ¦ {1} day left, until {2}
+с {1}, {2} дней ¦ {1}dan, {2} kun ¦ from {1}, {2} days
+с {1}, {2} дня ¦ {1}dan, {2} kun ¦ from {1}, {2} days
+с {1}, {2} день ¦ {1}dan, {2} kun ¦ from {1}, {2} day
+{1} дн. ¦ {1} kun ¦ {1} d
+доставлено {1} из {2} · ещё {3} ¦ {2} dan {1} yetkazildi · yana {3} ¦ delivered {1} of {2} · {3} more
+доставлено {1} из {2} ¦ {2} dan {1} yetkazildi ¦ delivered {1} of {2}
+Доставлено {1} из {2} дней, ещё доставить {3} ¦ {2} kundan {1} kuni yetkazildi, yana {3} kun yetkaziladi ¦ Delivered {1} of {2} days, {3} more to deliver
+Ещё доставить ¦ Yana yetkazish ¦ Still to deliver
+без отметки курьера — {1} день ¦ kuryer belgisisiz — {1} kun ¦ not marked by courier — {1} day|not marked by courier — {1} days
+без отметки курьера — {1} дня ¦ kuryer belgisisiz — {1} kun ¦ not marked by courier — {1} days
+без отметки курьера — {1} дней ¦ kuryer belgisisiz — {1} kun ¦ not marked by courier — {1} days
+курьеру наличными ¦ kuryerga naqd ¦ cash to courier
+Наличными курьеру ¦ Kuryerga naqd ¦ Cash to courier
+наличными курьеру ¦ kuryerga naqd ¦ cash to courier
+из кабинета ¦ kabinetdan ¦ from account
+Ваша подписка {1} заканчивается {2} ¦ {1} obunangiz {2} kuni tugaydi ¦ Your {1} subscription ends on {2}
+Будем рады продлить её для вас ¦ Uni siz uchun uzaytirishdan xursand bo‘lamiz ¦ We will be glad to renew it for you
+Спасибо, что выбрали Ritmo ¦ Ritmo ni tanlaganingiz uchun rahmat ¦ Thank you for choosing Ritmo
+Приятного аппетита ¦ Yoqimli ishtaha ¦ Enjoy your meal
+Сегодня с {1}:{2} до {3}:{4} привезём ваше питание на {5} и {6} ¦ Bugun {1}:{2} dan {3}:{4} gacha {5} va {6} uchun ovqatingizni olib kelamiz ¦ Today from {1}:{2} to {3}:{4} we will deliver your meals for {5} and {6}
+Сегодня с {1}:{2} до {3}:{4} привезём ваше питание на {5} ¦ Bugun {1}:{2} dan {3}:{4} gacha {5} uchun ovqatingizni olib kelamiz ¦ Today from {1}:{2} to {3}:{4} we will deliver your meals for {5}
+Подписка {1} оформлена, первая доставка {2} с {3}:{4} до {5}:{6}. ¦ {1} obunasi rasmiylashtirildi, birinchi yetkazish {2}, {3}:{4} dan {5}:{6} gacha. ¦ Your {1} subscription is set up, first delivery {2} from {3}:{4} to {5}:{6}.
+Один раз на клиента. Сейчас {1} — {2} сум за {3} дня ¦ Har bir mijozga bir marta. Hozir {1} — {3} kunga {2} so‘m ¦ Once per client. Now {1} — {2} UZS for {3} days
+Сейчас {1} — {2} сум за {3} дня ¦ Hozir {1} — {3} kunga {2} so‘m ¦ Now {1} — {2} UZS for {3} days
+Один раз на клиента ¦ Har bir mijozga bir marta ¦ Once per client
+{1} — {2} сум за день ¦ {1} — kuniga {2} so‘m ¦ {1} — {2} UZS per day
+за {1} дня ¦ {1} kunga ¦ for {1} days
+из {1} дней ¦ {1} kundan ¦ of {1} days
+{1}, день ¦ {1}, kuniga ¦ {1}, per day
+Скидки за срок ¦ Muddat uchun chegirmalar ¦ Term discounts
+Скидка за {1} дней, % ¦ {1} kunga chegirma, % ¦ Discount for {1} days, %
+Скидка за {1} дня, % ¦ {1} kunga chegirma, % ¦ Discount for {1} days, %
+Пробные {1} дня, % ¦ Sinov {1} kun, % ¦ Trial {1} days, %
+Чем длиннее подписка, тем дешевле день — так клиенты берут месяц, а не неделю ¦ Obuna qancha uzun bo‘lsa, kun shuncha arzon — shunda mijozlar haftani emas, oyni oladi ¦ The longer the subscription, the cheaper the day — so clients take a month, not a week
+Если месячная скидка не даёт больше продлений за {1}–{2} месяца, верните прежние {3}/{4}/{5}%. ¦ Agar oylik chegirma {1}–{2} oy ichida ko‘proq uzaytirish bermasa, avvalgi {3}/{4}/{5}% ga qaytaring. ¦ If the monthly discount doesn’t bring more renewals within {1}–{2} months, go back to {3}/{4}/{5}%.
+
+# ---------- заказы и витрина ----------
+Кто заказал ¦ Kim buyurtma berdi ¦ Ordered by
+Офис, клиника, имя ¦ Ofis, klinika, ism ¦ Office, clinic, name
+Доставить утром до {1}:{2} ¦ Ertalab {1}:{2} gacha yetkazish ¦ Deliver in the morning by {1}:{2}
+доставить до {1}:{2} ¦ {1}:{2} gacha yetkazish ¦ deliver by {1}:{2}
+до {1}:{2} ¦ {1}:{2} gacha ¦ by {1}:{2}
+Заказ на завтра — до ¦ Ertangi buyurtma — gacha ¦ Order for tomorrow — by
+Заказ на завтра — до: {1}:{2} ¦ Ertangi buyurtma — {1}:{2} gacha ¦ Order for tomorrow — by {1}:{2}
+заказ на {1} ¦ {1} uchun buyurtma ¦ order for {1}
+Ланч-бокс ¦ Lanch-boks ¦ Lunch box
+Ланч-боксов ¦ Lanch-bokslar ¦ Lunch boxes
+Ланч-боксы утром ¦ Ertalab lanch-bokslar ¦ Morning lunch boxes
+Ланч-бокс — обед дня ×{1} и салат или фрукт. ¦ Lanch-boks — kunning tushligi ×{1} va salat yoki meva. ¦ Lunch box: the day’s lunch ×{1} plus a salad or fruit.
+Набор для ифтара ¦ Iftorlik to‘plami ¦ Iftar set
+Наборов для ифтара ¦ Iftorlik to‘plamlari ¦ Iftar sets
+Ифтар ¦ Iftor ¦ Iftar
+Детский перекус ¦ Bolalar tamaddisi ¦ Kids’ snack
+Ланч-боксы офисам, предзаказы в Ocean, Uzum Tezkor, наборы для ифтара ¦ Ofislarga lanch-bokslar, Ocean da oldindan buyurtmalar, Uzum Tezkor, iftorlik to‘plamlari ¦ Lunch boxes for offices, Ocean pre-orders, Uzum Tezkor, iftar sets
+ланч × {1} ¦ lanch × {1} ¦ lunch × {1}
+ланч × {1}, перекус × {2} ¦ lanch × {1}, tamaddi × {2} ¦ lunch × {1}, snack × {2}
+Витрина в Ocean · {1} ¦ Ocean dagi vitrina · {1} ¦ Ocean showcase · {1}
+Витрина в Ocean ¦ Ocean dagi vitrina ¦ Ocean showcase
+Отметьте, сколько привезли и продали — кнопками {1} и {2} ¦ Qancha olib kelinganini va sotilganini {1} va {2} tugmalari bilan belgilang ¦ Mark how many were brought and sold with {1} and {2}
+Отмечайте кнопками {1} и {2}: сохраняется само. Бассейну — {3}% с продаж. ¦ {1} va {2} tugmalari bilan belgilang: o‘zi saqlanadi. Basseynga — sotuvdan {3}%. ¦ Mark with {1} and {2}: it saves by itself. The pool gets {3}% of sales.
+Бассейну — {1}% с продаж. ¦ Basseynga — sotuvdan {1}%. ¦ The pool gets {1}% of sales.
+Привезли ¦ Olib kelindi ¦ Brought
+Продали ¦ Sotildi ¦ Sold
+Списали ¦ Hisobdan chiqarildi ¦ Written off
+списано от привезённого ¦ olib kelinganidan hisobdan chiqarilgan ¦ written off of what was brought
+сум бассейну ¦ so‘m basseynga ¦ UZS to the pool
+сум выручка за день ¦ so‘m kunlik tushum ¦ UZS revenue for the day
++ витрина ¦ + vitrina ¦ + showcase
+и бассейну ¦ va basseynga ¦ and to the pool
+Ocean, предзаказ ¦ Ocean, oldindan buyurtma ¦ Ocean, pre-order
+
+# ---------- кухня ----------
+Закупка ¦ Xarid ¦ Shopping list
+Продукт ¦ Mahsulot ¦ Product
+Продукты ¦ Mahsulotlar ¦ Groceries
+Нужно ¦ Kerak ¦ Needed
+Куплено ¦ Sotib olindi ¦ Bought
+Цена за кг ¦ Kg narxi ¦ Price per kg
+Штук ¦ Dona ¦ Pieces
+Порций ¦ Porsiya ¦ Portions
+Перекусов ¦ Tamaddilar ¦ Snacks
+Рационы на завтра ¦ Ertangi ratsionlar ¦ Meal plans for tomorrow
+рационы ¦ ratsionlar ¦ meal plans
+рационо-дней в сумках ¦ sumkalardagi ratsion-kunlar ¦ meal-plan days in bags
+Список продуктов на {1}, {2} или {3} дней с запасом {4}% ¦ {1}, {2} yoki {3} kunlik {4}% zaxirali mahsulotlar ro‘yxati ¦ Grocery list for {1}, {2} or {3} days with a {4}% margin
+На {1} рабочий день с {2}, с запасом {3}%. Цены продуктов меняются в {4}. ¦ {2}dan {1} ish kuniga, {3}% zaxira bilan. Mahsulot narxlari {4}da o‘zgaradi. ¦ For {1} working day from {2}, with a {3}% margin. Grocery prices are changed in {4}.
+На {1} рабочих дня с {2}, с запасом {3}%. Цены продуктов меняются в {4}. ¦ {2}dan {1} ish kuniga, {3}% zaxira bilan. Mahsulot narxlari {4}da o‘zgaradi. ¦ For {1} working days from {2}, with a {3}% margin. Grocery prices are changed in {4}.
+На {1} рабочих дней с {2}, с запасом {3}%. Цены продуктов меняются в {4}. ¦ {2}dan {1} ish kuniga, {3}% zaxira bilan. Mahsulot narxlari {4}da o‘zgaradi. ¦ For {1} working days from {2}, with a {3}% margin. Grocery prices are changed in {4}.
+Цены продуктов меняются в {1}. ¦ Mahsulot narxlari {1}da o‘zgaradi. ¦ Grocery prices are changed in {1}.
+Наклейки для термопринтера ¦ Termoprinter uchun yorliqlar ¦ Thermal printer labels
+На коробки ¦ Qutilarga ¦ For boxes
+На контейнеры ¦ Konteynerlarga ¦ For containers
+{1} коробок и {2} контейнера · наклейка {3}×{4} мм ¦ {1} quti va {2} konteyner · yorliq {3}×{4} mm ¦ {1} boxes and {2} containers · label {3}×{4} mm
+{1} коробок и {2} контейнеров · наклейка {3}×{4} мм ¦ {1} quti va {2} konteyner · yorliq {3}×{4} mm ¦ {1} boxes and {2} containers · label {3}×{4} mm
+наклейка {1}×{2} мм ¦ yorliq {1}×{2} mm ¦ label {1}×{2} mm
+{1} контейнеров ¦ {1} konteyner ¦ {1} containers
+Коробка — клиент на один день питания, номер как в маршруте курьера ¦ Quti — mijozning bir kunlik ovqati, raqami kuryer marshrutidagidek ¦ A box is one client’s meals for one day, numbered as in the courier route
+Контейнеры идут по приёмам ¦ Konteynerlar ovqatlanish mahallari bo‘yicha ¦ Containers go by meal
+фасуете блюдо и сразу клеите, имя клиента на каждой наклейке ¦ taomni joylab, darhol yopishtirasiz, har bir yorliqda mijoz ismi bor ¦ pack the dish and stick the label right away; the client’s name is on every label
+В окне печати выберите термопринтер, поля — {1}, масштаб — {2}%. ¦ Chop etish oynasida termoprinterni tanlang, chekkalar — {1}, masshtab — {2}%. ¦ In the print dialog choose the thermal printer, margins: {1}, scale: {2}%.
+Изг. {1} · годен до {2} · хранить +{3}…+{4} °C ¦ Tay. {1} · {2} gacha yaroqli · +{3}…+{4} °C da saqlang ¦ Made {1} · best before {2} · store at +{3}…+{4} °C
+Изг ¦ Tay ¦ Made
+годен до {1} ¦ {1} gacha yaroqli ¦ best before {1}
+хранить +{1}…+{2} °C ¦ +{1}…+{2} °C da saqlang ¦ store at +{1}…+{2} °C
+Состав ¦ Tarkibi ¦ Ingredients
+Ширина наклейки, мм ¦ Yorliq kengligi, mm ¦ Label width, mm
+Высота наклейки, мм ¦ Yorliq balandligi, mm ¦ Label height, mm
+Срок годности, часов ¦ Yaroqlilik muddati, soat ¦ Shelf life, hours
+Условия хранения ¦ Saqlash sharoiti ¦ Storage conditions
+{1} = день готовки + этот срок, округлённо до дня ¦ {1} = tayyorlangan kun + shu muddat, kungacha yaxlitlangan ¦ {1} = cooking day + this period, rounded to a day
+Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-{1}B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд. ¦ Windows yoki macOS drayveri bor istalgan yorliq termoprinteri mos keladi, masalan Xprinter XP-{1}B. Drayverda qog‘oz o‘lchamini shu yerdagidek yarating. Yaroqlilik muddati va saqlash sharoitini tayyor taomlar uchun SanQvaM bo‘yicha aniqlang. ¦ Any thermal label printer with a Windows or macOS driver will do, e.g. Xprinter XP-{1}B. Create a paper size in the driver matching the one here. Check shelf life and storage conditions against the sanitary rules for ready meals.
+Порции пересчитаны в {1}: {2} ×{3} (без полдника), {4} ×{5}, {6} ×{7}, {8} — только обед и ужин. Фасуйте по весу из техкарт. ¦ Porsiyalar {1}da qayta hisoblangan: {2} ×{3} (peshin tamaddisiz), {4} ×{5}, {6} ×{7}, {8} — faqat tushlik va kechki ovqat. Texnik kartalardagi vazn bo‘yicha joylang. ¦ Portions are recalculated in {1}: {2} ×{3} (no afternoon snack), {4} ×{5}, {6} ×{7}, {8} — lunch and dinner only. Pack by the weights in the recipe cards.
+Порции пересчитаны в {1} ¦ Porsiyalar {1}da qayta hisoblangan ¦ Portions are recalculated in {1}
+Фасуйте по весу из техкарт. ¦ Texnik kartalardagi vazn bo‘yicha joylang. ¦ Pack by the weights in the recipe cards.
+Завтрак ¦ Nonushta ¦ Breakfast
+Перекус ¦ Tamaddi ¦ Snack
+Обед ¦ Tushlik ¦ Lunch
+Полдник ¦ Peshin tamaddisi ¦ Afternoon snack
+Ужин ¦ Kechki ovqat ¦ Dinner
+завтрак, перекус, обед, полдник, ужин · {1} ккал ¦ nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat · {1} kkal ¦ breakfast, snack, lunch, afternoon snack, dinner · {1} kcal
+завтрак, перекус, обед, ужин · {1} ккал ¦ nonushta, tamaddi, tushlik, kechki ovqat · {1} kkal ¦ breakfast, snack, lunch, dinner · {1} kcal
+обед, ужин · {1} ккал ¦ tushlik, kechki ovqat · {1} kkal ¦ lunch, dinner · {1} kcal
+завтрак, перекус · {1} ккал ¦ nonushta, tamaddi · {1} kkal ¦ breakfast, snack · {1} kcal
+обед, ужин ¦ tushlik, kechki ovqat ¦ lunch, dinner
+Меню на {1} дней и себестоимость порции {2} ¦ {1} kunlik menyu va {2} porsiya tannarxi ¦ {1}-day menu and portion cost {2}
+Калорийность рационов, ккал в день ¦ Ratsionlar kaloriyasi, kuniga kkal ¦ Meal plan calories, kcal per day
+{1} готовится ровно по техкартам (~{2} ккал) ¦ {1} aynan texnik kartalar bo‘yicha tayyorlanadi (~{2} kkal) ¦ {1} is cooked exactly to the recipe cards (~{2} kcal)
+Остальные порции кухня считает из калорий выше, после сохранения: Start ×{1} (без полдника), Lite ×{2} (без полдника), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6} ¦ Boshqa porsiyalarni oshxona yuqoridagi kaloriyalardan saqlangandan keyin hisoblaydi: Start ×{1} (peshin tamaddisiz), Lite ×{2} (peshin tamaddisiz), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6} ¦ The kitchen calculates the other portions from the calories above after saving: Start ×{1} (no afternoon snack), Lite ×{2} (no afternoon snack), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}
+{1} и {2} — порции Balance, только свои приёмы ¦ {1} va {2} — Balance porsiyalari, faqat o‘z mahallari ¦ {1} and {2} are Balance portions, only their own meals
+Рацион в карточке клиента подбирается из рационов на весь день. ¦ Mijoz kartasidagi ratsion butun kunlik ratsionlar orasidan tanlanadi. ¦ The meal plan in the client card is picked from the full-day plans.
+обед — {1} ккал, перекус — {2}, полдник — {3}. ¦ tushlik — {1} kkal, tamaddi — {2}, peshin tamaddisi — {3}. ¦ lunch {1} kcal, snack {2}, afternoon snack {3}.
+поменяли калории — поменялись и граммовки ¦ kaloriya o‘zgardi — grammlar ham o‘zgardi ¦ calories changed, so did the gram weights
+Первый день цикла меню ¦ Menyu siklining birinchi kuni ¦ First day of the menu cycle
+Цены продуктов для закупки, сум за кг ¦ Xarid uchun mahsulot narxlari, kg uchun so‘m ¦ Grocery prices for shopping, UZS per kg
+
+# ---------- доставка ----------
+Маршрут ¦ Marshrut ¦ Route
+Маршрут по {1} точкам ¦ {1} nuqta bo‘yicha marshrut ¦ Route through {1} stops
+Маршрут текстом ¦ Marshrut matn ko‘rinishida ¦ Route as text
+маршрут для курьера. ¦ kuryer uchun marshrut. ¦ route for the courier.
+адресов ¦ manzil ¦ addresses
+адресов доставлено ¦ manzil yetkazildi ¦ addresses delivered
+Адресов нет. ¦ Manzillar yo‘q. ¦ No addresses.
+Доставлено ¦ Yetkazildi ¦ Delivered
+Не дома ¦ Uyda emas ¦ Not home
+Взять оплату: ¦ To‘lov olish: ¦ Collect payment:
+Взять наличными: ¦ Naqd olish: ¦ Collect cash:
+Собрать наличными ¦ Naqd yig‘ish ¦ Collect in cash
+сум собрать наличными ¦ so‘m naqd yig‘ish ¦ UZS to collect in cash
+Деньги у меня ¦ Pul menda ¦ I have the money
+Отмечено: деньги у курьера ¦ Belgilandi: pul kuryerda ¦ Marked: the courier has the money
+деньги у курьера ¦ pul kuryerda ¦ the courier has the money
+Получил {1} ¦ {1} oldim ¦ Received {1}
+{1} адрес с оплатой курьеру ¦ kuryerga to‘lov bilan {1} manzil ¦ {1} address with payment to the courier|{1} addresses with payment to the courier
+{1} адреса с оплатой курьеру ¦ kuryerga to‘lov bilan {1} manzil ¦ {1} addresses with payment to the courier
+{1} адресов с оплатой курьеру ¦ kuryerga to‘lov bilan {1} manzil ¦ {1} addresses with payment to the courier
+Курьеру за адрес ¦ Kuryerga har manzil uchun ¦ Courier pay per address
+сум курьеру по {1} за адрес ¦ so‘m kuryerga, har manzil uchun {1}dan ¦ UZS to the courier, {1} per address
+Курьер (сдельно) ¦ Kuryer (ishbay) ¦ Courier (piece rate)
+Отметки за {1} меняет только владелец. Свои отметки вы ставите на сегодняшней странице. ¦ {1}dagi belgilarni faqat egasi o‘zgartiradi. O‘z belgilaringizni bugungi sahifada qo‘yasiz. ¦ Only the owner changes the marks for {1}. You put your marks on today’s page.
+Отметки за {1} меняет только владелец ¦ {1}dagi belgilarni faqat egasi o‘zgartiradi ¦ Only the owner changes the marks for {1}
+Свои отметки вы ставите на сегодняшней странице. ¦ O‘z belgilaringizni bugungi sahifada qo‘yasiz. ¦ You put your marks on today’s page.
+Исправить прошлые дни может только владелец. ¦ O‘tgan kunlarni faqat egasi tuzata oladi. ¦ Only the owner can correct past days.
+Комментарий для владельца ¦ Egasi uchun izoh ¦ Comment for the owner
+Когда привозим каждый день питания ¦ Har bir ovqatlanish kunini qachon olib boramiz ¦ When we deliver each meal day
+Дни питания — когда клиенты едят наши рационы ¦ Ovqatlanish kunlari — mijozlar ratsionimizni yeydigan kunlar ¦ Meal days are when clients eat our meal plans
+Рабочие дни и доставка ¦ Ish kunlari va yetkazish ¦ Working days and delivery
+Курьер выезжает {1} раза в неделю: ¦ Kuryer haftasiga {1} marta chiqadi: ¦ The courier goes out {1} times a week:
+Курьер выезжает {1} раз в неделю: ¦ Kuryer haftasiga {1} marta chiqadi: ¦ The courier goes out {1} times a week:
+Доставка на понедельник ¦ Dushanba uchun yetkazish ¦ Delivery for Monday
+Доставка на вторник ¦ Seshanba uchun yetkazish ¦ Delivery for Tuesday
+Доставка на среда ¦ Chorshanba uchun yetkazish ¦ Delivery for Wednesday
+Доставка на четверг ¦ Payshanba uchun yetkazish ¦ Delivery for Thursday
+Доставка на пятница ¦ Juma uchun yetkazish ¦ Delivery for Friday
+Доставка на суббота ¦ Shanba uchun yetkazish ¦ Delivery for Saturday
+Доставка на воскресенье ¦ Yakshanba uchun yetkazish ¦ Delivery for Sunday
+Направления ¦ Yo‘nalishlar ¦ Directions
+
+# ---------- деньги ----------
+Выручка и расходы за полгода ¦ Yarim yillik tushum va xarajatlar ¦ Revenue and expenses for six months
+Выручка — оплаты клиентов и витрина в Ocean по дате оплаты. Прибыль — до оплаты вашего труда. ¦ Tushum — mijozlar to‘lovlari va Ocean vitrinasi, to‘lov sanasi bo‘yicha. Foyda — mehnatingiz haqi to‘lanmasdan oldin. ¦ Revenue is client payments and the Ocean showcase by payment date. Profit is before paying for your own work.
+Выручка — оплаты клиентов и витрина в Ocean по дате оплаты ¦ Tushum — mijozlar to‘lovlari va Ocean vitrinasi, to‘lov sanasi bo‘yicha ¦ Revenue is client payments and the Ocean showcase by payment date
+Прибыль — до оплаты вашего труда. ¦ Foyda — mehnatingiz haqi to‘lanmasdan oldin. ¦ Profit is before paying for your own work.
+Выручка, {1} ¦ Tushum, {1} ¦ Revenue, {1}
+{1}: по дням ¦ {1}: kunlar bo‘yicha ¦ {1}: by day
+по дням ¦ kunlar bo‘yicha ¦ by day
+Оплачено в {1} ¦ {1}da to‘langan ¦ Paid in {1}
+выручка, млн сум ¦ tushum, mln so‘m ¦ revenue, M UZS
+расходы · продукты {1}% выручки ¦ xarajatlar · mahsulotlar tushumning {1}% ¦ expenses · groceries {1}% of revenue
+продукты {1}% выручки ¦ mahsulotlar tushumning {1}% ¦ groceries {1}% of revenue
+оплаты и витрина Ocean ¦ to‘lovlar va Ocean vitrinasi ¦ payments and the Ocean showcase
+Расходы по статьям ¦ Moddalar bo‘yicha xarajatlar ¦ Expenses by category
+Расходов за месяц не записано. ¦ Oy uchun xarajat yozilmagan. ¦ No expenses recorded this month.
+Расходов нет. ¦ Xarajat yo‘q. ¦ No expenses.
+Аренда ¦ Ijara ¦ Rent
+Зарплата ¦ Ish haqi ¦ Salaries
+Коммуналка ¦ Kommunal ¦ Utilities
+Оборудование ¦ Jihozlar ¦ Equipment
+Упаковка ¦ Qadoq ¦ Packaging
+Чорсу: курица, овощи ¦ Chorsu: tovuq, sabzavot ¦ Chorsu: chicken, vegetables
+Оплаты подписок и заказов записываются сами, когда вы отмечаете их оплаченными. Здесь — всё остальное. ¦ Obuna va buyurtma to‘lovlari ularni to‘langan deb belgilaganingizda o‘zi yoziladi. Bu yerda — qolgan hammasi. ¦ Subscription and order payments are recorded automatically when you mark them paid. Everything else goes here.
+Здесь — всё остальное. ¦ Bu yerda — qolgan hammasi. ¦ Everything else goes here.
+CSV за месяц ¦ Oy uchun CSV ¦ CSV for the month
+Все данные в JSON ¦ Barcha ma’lumotlar JSON da ¦ All data as JSON
+Пороги налогов за {1} год ¦ {1} yil uchun soliq chegaralari ¦ Tax thresholds for {1}
+Оборот с начала года по конец месяца. Сверх {1} млрд в расчёте {2}%; порядок перехода уточните у бухгалтера. ¦ Yil boshidan oy oxirigacha aylanma. {1} mlrd dan oshganda hisobda {2}%; o‘tish tartibini buxgalterdan aniqlang. ¦ Turnover from the start of the year to month end. Above {1} bn the calculation uses {2}%; check the transition with your accountant.
+{1}% до {2} млрд ¦ {2} mlrd gacha {1}% ¦ {1}% up to {2} bn
+НДС с {1} млрд ¦ {1} mlrd dan QQS ¦ VAT from {1} bn
+Налог до {1} млрд, % ¦ {1} mlrd gacha soliq, % ¦ Tax up to {1} bn, %
+Налог сверх {1} млрд, % ¦ {1} mlrd dan ortiq soliq, % ¦ Tax above {1} bn, %
+Бассейну с продаж, % ¦ Basseynga sotuvdan, % ¦ To the pool from sales, %
+Тренерам ({1}%) ¦ Murabbiylarga ({1}%) ¦ To trainers ({1}%)
+Когда нанимать ¦ Qachon yollash kerak ¦ When to hire
+рационов в день до найма: повара-заготовщика ¦ yollashgacha kuniga ratsion: tayyorlovchi oshpaz ¦ meal plans a day before hiring: a prep cook
+Вариант плана для сравнения: A — цех, {1} млн ¦ Taqqoslash uchun reja varianti: A — sex, {1} mln ¦ Plan option for comparison: A — workshop, {1}M
+A — цех, {1} млн ¦ A — sex, {1} mln ¦ A — workshop, {1}M
+B — кухня, {1} млн ¦ B — oshxona, {1} mln ¦ B — kitchen, {1}M
+
+# ---------- настройки ----------
+Основное ¦ Asosiy ¦ General
+Название бизнеса ¦ Biznes nomi ¦ Business name
+Цены, сум ¦ Narxlar, so‘m ¦ Prices, UZS
+Сохранить настройки ¦ Sozlamalarni saqlash ¦ Save settings
+Команда ¦ Jamoa ¦ Team
+Сотрудник ¦ Xodim ¦ Staff member
+Новый сотрудник ¦ Yangi xodim ¦ New staff member
+Роль ¦ Rol ¦ Role
+Роль: {1} ¦ Rol: {1} ¦ Role: {1}
+Временный пароль ¦ Vaqtinchalik parol ¦ Temporary password
+временный пароль ¦ vaqtinchalik parol ¦ temporary password
+Может входить ¦ Kira oladi ¦ Can sign in
+Не короче {1} символов. При первом входе сотрудник сменит его. ¦ Kamida {1} ta belgi. Birinchi kirishda xodim uni almashtiradi. ¦ At least {1} characters. The staff member will change it at first sign-in.
+При первом входе сотрудник сменит его. ¦ Birinchi kirishda xodim uni almashtiradi. ¦ The staff member will change it at first sign-in.
+Повар и курьер входят по своему телефону и паролю, аккаунты Claude, Railway или GitHub им не нужны. Повар видит кухню и витрину, курьер — маршрут и витрину; деньги видите только вы. ¦ Oshpaz va kuryer o‘z telefoni va paroli bilan kiradi, ularga Claude, Railway yoki GitHub akkaunti kerak emas. Oshpaz oshxona va vitrinani, kuryer marshrut va vitrinani ko‘radi; pulni faqat siz ko‘rasiz. ¦ The cook and courier sign in with their own phone and password; they don’t need Claude, Railway or GitHub accounts. The cook sees the kitchen and showcase, the courier the route and showcase; only you see the money.
+Повар видит кухню и витрину, курьер — маршрут и витрину ¦ Oshpaz oshxona va vitrinani, kuryer marshrut va vitrinani ko‘radi ¦ The cook sees the kitchen and showcase, the courier the route and showcase
+деньги видите только вы. ¦ pulni faqat siz ko‘rasiz. ¦ only you see the money.
+Резервные копии и выгрузка ¦ Zaxira nusxalar va eksport ¦ Backups and export
+Создать копию сейчас ¦ Hozir nusxa yaratish ¦ Back up now
+Копий ещё не было. ¦ Hali nusxa olinmagan. ¦ No backups yet.
+Копия делается каждый день после {1}:{2}, хранятся {3} последних. Для копии вне сервера включите Backups у тома в Railway. ¦ Nusxa har kuni {1}:{2} dan keyin olinadi, oxirgi {3} tasi saqlanadi. Serverdan tashqari nusxa uchun Railway da tom uchun Backups ni yoqing. ¦ A backup is made every day after {1}:{2}; the last {3} are kept. For an off-server copy, turn on Backups for the volume in Railway.
+Пример данных ¦ Namuna ma’lumotlar ¦ Sample data
+Загрузить пример ¦ Namunani yuklash ¦ Load sample
+Удалить пример ¦ Namunani o‘chirish ¦ Delete sample
+Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает. ¦ Dasturni ishda ko‘rish uchun beshta mijoz, buyurtmalar, vitrina va xarajatlar. Namuna belgilangan va bitta tugma bilan o‘chiriladi, yozuvlaringizga tegmaydi. ¦ Five clients, orders, showcase and expenses to see the program in action. The sample is marked and deleted with one button; your records are untouched.
+Неделя до и {1} после ¦ Bir hafta oldin va {1} keyin ¦ A week before and {1} after
+Кабинет клиента ¦ Mijoz kabineti ¦ Client account
+Кабинет открыт ¦ Kabinet ochiq ¦ Account is open
+Новые клиенты могут зарегистрироваться сами (имя и адрес) и купить подписку ¦ Yangi mijozlar o‘zlari ro‘yxatdan o‘tib (ism va manzil), obuna sotib olishi mumkin ¦ New clients can sign up themselves (name and address) and buy a subscription
+При покупке в кабинете можно выбрать {1} ¦ Kabinetda sotib olishda {1}ni tanlash mumkin ¦ When buying in the account, the client can choose {1}
+Ссылка для клиентов: ¦ Mijozlar uchun havola: ¦ Link for clients:
+— отправьте её в Telegram, добавьте в Instagram и на наклейки. Заходили в кабинет: {1} клиентов, push включили: {2}. ¦ — uni Telegram ga yuboring, Instagram va yorliqlarga qo‘shing. Kabinetga kirganlar: {1} mijoz, push yoqqanlar: {2}. ¦ — send it in Telegram, add it to Instagram and the labels. Signed in to the account: {1} clients, push turned on: {2}.
+— клиенты входят по коду из SMS, видят подписку, записывают вес, покупают и оплачивают ¦ — mijozlar SMS kodi bilan kiradi, obunani ko‘radi, vaznni yozadi, sotib oladi va to‘laydi ¦ — clients sign in with an SMS code, see their subscription, record weight, buy and pay
+Вход в кабинет — по коду из SMS. Пока Eskiz не подключён, коды не уходят клиентам (их видно в журнале SMS выше) — не раздавайте ссылку до подключения. ¦ Kabinetga kirish — SMS kodi orqali. Eskiz ulanmaguncha kodlar mijozlarga yuborilmaydi (ular yuqoridagi SMS jurnalida ko‘rinadi) — ulanmaguncha havolani tarqatmang. ¦ Sign-in to the account is by SMS code. Until Eskiz is connected, codes don’t reach clients (they are visible in the SMS log above), so don’t share the link until it is connected.
+Вход в кабинет — по коду из SMS ¦ Kabinetga kirish — SMS kodi orqali ¦ Sign-in to the account is by SMS code
+Включается галочкой в настройках выше, в разделе {1}. ¦ Yuqoridagi sozlamalarda, {1} bo‘limida belgi bilan yoqiladi. ¦ Turned on with a checkbox in the settings above, in the {1} section.
+Payme и Click начнут работать, когда вы добавите их ключи в Railway (подсказка — в {1} → {2}). ¦ Payme va Click ularning kalitlarini Railway ga qo‘shganingizda ishlay boshlaydi (maslahat — {1} → {2}da). ¦ Payme and Click will start working once you add their keys in Railway (see {1} → {2}).
+(ID кассы) и ¦ (kassa ID si) va ¦ (cashbox ID) and
+(ключ). В кабинете Payme Business укажите адрес ¦ (kalit). Payme Business kabinetida manzilni ko‘rsating ¦ (key). In the Payme Business account enter the address
+и поле заказа ¦ va buyurtma maydonini ¦ and the order field
+. В кабинете Click укажите Prepare: ¦ . Click kabinetida Prepare ni ko‘rsating: ¦ . In the Click account enter Prepare:
+и {1} начнутся ¦ va {1} boshlanadi ¦ and {1} will start
+Онлайн-заказы ¦ Onlayn buyurtmalar ¦ Online orders
+SMS-оповещения клиентов ¦ Mijozlarga SMS xabarnomalar ¦ SMS notifications to clients
+SMS: подключение и журнал ¦ SMS: ulanish va jurnal ¦ SMS: connection and log
+Проверить на мой номер ¦ Mening raqamimda tekshirish ¦ Test on my number
+SMS ещё не отправлялись. ¦ SMS hali yuborilmagan. ¦ No SMS sent yet.
+Тестовый режим. ¦ Sinov rejimi. ¦ Test mode.
+Шлюз Eskiz не подключён: SMS пишутся в журнал ниже, но клиентам не уходят. Чтобы подключить: зарегистрируйтесь на eskiz.uz и пополните баланс, затем в Railway → сервис → Variables добавьте ¦ Eskiz shlyuzi ulanmagan: SMS quyidagi jurnalga yoziladi, lekin mijozlarga yuborilmaydi. Ulash uchun: eskiz.uz da ro‘yxatdan o‘tib, balansni to‘ldiring, so‘ng Railway → xizmat → Variables ga qo‘shing ¦ The Eskiz gateway is not connected: SMS go to the log below but not to clients. To connect: sign up at eskiz.uz and top up the balance, then in Railway → service → Variables add
+— логин и пароль кабинета Eskiz (и ¦ — Eskiz kabineti login va paroli (va ¦ — the Eskiz account login and password (and
+, если Eskiz выдаст своё имя отправителя). Тексты SMS Eskiz проверяет: отправьте их на модерацию в кабинете; пока аккаунт в тестовом статусе, уходит только {1}. ¦ , agar Eskiz o‘z jo‘natuvchi nomini bersa). Eskiz SMS matnlarini tekshiradi: ularni kabinetda moderatsiyaga yuboring; akkaunt sinov holatida bo‘lsa, faqat {1} yuboriladi. ¦ , if Eskiz gives you its own sender name). Eskiz checks SMS texts: send them for moderation in the account; while the account is in test status, only {1} is sent.
+Отправлять SMS клиентам (с {1}:{2} до {3}:{4}, каждое — один раз) ¦ Mijozlarga SMS yuborish ({1}:{2} dan {3}:{4} gacha, har biri — bir marta) ¦ Send SMS to clients (from {1}:{2} to {3}:{4}, each one once)
+Телефон для ответа ¦ Javob uchun telefon ¦ Reply phone
+Подставляется вместо {телефон}; пусто — ваш номер ¦ {телефон} o‘rniga qo‘yiladi; bo‘sh bo‘lsa — sizning raqamingiz ¦ Used for {телефон}; empty means your number
+В текстах можно писать {имя}, {рацион}, {дата} — последний день подписки, {дни} — дни питания в доставке, {доставка} — дата первой доставки, {телефон}. Каждое сообщение — не больше {1} SMS ({2} знака кириллицей; до {3} знаков — одно SMS, вдвое дешевле). Программа проверяет текст с самым длинным именем и не сохранит длиннее. ¦ Matnlarda {имя}, {рацион}, {дата} — obunaning oxirgi kuni, {дни} — yetkazishdagi ovqatlanish kunlari, {доставка} — birinchi yetkazish sanasi, {телефон} yozish mumkin. Har bir xabar — {1} ta SMS dan oshmasin (kirillda {2} belgi; {3} belgigacha — bitta SMS, ikki baravar arzon). Dastur matnni eng uzun ism bilan tekshiradi va uzunrog‘ini saqlamaydi. ¦ Texts can use {имя}, {рацион}, {дата} (last day of the subscription), {дни} (meal days in the delivery), {доставка} (first delivery date), {телефон}. Each message is at most {1} SMS ({2} Cyrillic characters; up to {3} characters is one SMS, half the price). The program checks the text with the longest name and won’t save a longer one.
+Доставка сегодня вечером ¦ Bugun kechqurun yetkazish ¦ Delivery tonight
+— в дни доставки ¦ — yetkazish kunlari ¦ — on delivery days
+Подписка заканчивается ¦ Obuna tugayapti ¦ Subscription ending
+— кроме пробных и уже продливших ¦ — sinov va allaqachon uzaytirganlardan tashqari ¦ — except trials and those who already renewed
+— в течение суток после оформления или продления ¦ — rasmiylashtirish yoki uzaytirishdan keyin bir sutka ichida ¦ — within a day after signing up or renewing
+Во сколько ¦ Soat nechada ¦ At what time
+За сколько дней питания ¦ Ovqatlanish tugashiga necha kun qolganda ¦ How many meal days before
+Пример: {1} — {2} знака, {3} SMS. С самым длинным именем — до {4} из {5}. ¦ Namuna: {1} — {2} belgi, {3} SMS. Eng uzun ism bilan — {5} dan {4} gacha. ¦ Example: {1} — {2} characters, {3} SMS. With the longest name: up to {4} of {5}.
+Пример: {1} — {2} знаков, {3} SMS. С самым длинным именем — до {4} из {5}. ¦ Namuna: {1} — {2} belgi, {3} SMS. Eng uzun ism bilan — {5} dan {4} gacha. ¦ Example: {1} — {2} characters, {3} SMS. With the longest name: up to {4} of {5}.
+С самым длинным именем — до {1} из {2}. ¦ Eng uzun ism bilan — {2} dan {1} gacha. ¦ With the longest name: up to {1} of {2}.
+С самым длинным именем: до {1} из {2}. ¦ Eng uzun ism bilan: {2} dan {1} gacha. ¦ With the longest name: up to {1} of {2}.
+С самым длинным именем: латиницей до {1} из {2}, кириллицей до {3} из {4}. ¦ Eng uzun ism bilan: lotinda {2} dan {1} gacha, kirillda {4} dan {3} gacha. ¦ With the longest name: Latin up to {1} of {2}, Cyrillic up to {3} of {4}.
+Тексты на узбекском и английском ¦ O‘zbek va ingliz tilidagi matnlar ¦ Texts in Uzbek and English
+По-узбекски ¦ O‘zbekcha ¦ In Uzbek
+По-английски ¦ Inglizcha ¦ In English
+Клиент получает SMS на языке, который выбрал в кабинете (или который вы указали в его карточке). Пустое поле — стандартный текст, он показан серым. Узбекский пишите латиницей — клиентам на кириллице программа перепишет сама. Подстановки те же: {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон}. ¦ Mijoz SMS ni kabinetda tanlagan (yoki siz uning kartasida ko‘rsatgan) tilda oladi. Bo‘sh maydon — standart matn, u kulrangda ko‘rsatilgan. O‘zbekchani lotinda yozing — kirilldagi mijozlarga dastur o‘zi o‘girib beradi. Qo‘yiladigan so‘zlar o‘sha: {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон}. ¦ The client gets SMS in the language chosen in the account (or set by you in the client card). An empty field means the standard text, shown in grey. Write Uzbek in Latin script; the program converts it for Cyrillic clients. Same placeholders: {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон}.
+клиентов: {1} ¦ mijozlar: {1} ¦ clients: {1}
+узбекский (латиница) — {1} ¦ o‘zbekcha (lotin) — {1} ¦ Uzbek (Latin) — {1}
+узбекский (кириллица) — {1} ¦ o‘zbekcha (kirill) — {1} ¦ Uzbek (Cyrillic) — {1}
+английский — {1} ¦ inglizcha — {1} ¦ English — {1}
+отправлено ¦ yuborildi ¦ sent
+тест — не отправлено ¦ sinov — yuborilmadi ¦ test, not sent
+ошибка ¦ xato ¦ error
+отправляется ¦ yuborilmoqda ¦ sending
+доставка сегодня ¦ bugun yetkazish ¦ delivery today
+подписка заканчивается ¦ obuna tugayapti ¦ subscription ending
+подписка оформлена ¦ obuna rasmiylashtirildi ¦ subscription confirmed
+проверка ¦ tekshiruv ¦ test
+код входа в кабинет ¦ kabinetga kirish kodi ¦ account sign-in code
+сегодня привезём ¦ bugun olib kelamiz ¦ arriving today
+сегодня привезём питание ¦ bugun ovqat olib kelamiz ¦ meals arriving today
+питание доставлено ¦ ovqat yetkazildi ¦ meals delivered
+Заказ на завтра ¦ Ertangi buyurtma ¦ Order for tomorrow
+Записей ещё не было. ¦ Hali yozuvlar yo‘q. ¦ No entries yet.
+
+# ---------- месяцы в заголовках ----------
+Выручка, январь ¦ Tushum, yanvar ¦ Revenue, January
+Оплачено в январе ¦ Yanvarda to‘langan ¦ Paid in January
+Выручка, февраль ¦ Tushum, fevral ¦ Revenue, February
+Оплачено в феврале ¦ Fevralda to‘langan ¦ Paid in February
+Выручка, март ¦ Tushum, mart ¦ Revenue, March
+Оплачено в марте ¦ Martda to‘langan ¦ Paid in March
+Выручка, апрель ¦ Tushum, aprel ¦ Revenue, April
+Оплачено в апреле ¦ Aprelda to‘langan ¦ Paid in April
+Выручка, май ¦ Tushum, may ¦ Revenue, May
+Оплачено в мае ¦ Mayda to‘langan ¦ Paid in May
+Выручка, июнь ¦ Tushum, iyun ¦ Revenue, June
+Оплачено в июне ¦ Iyunda to‘langan ¦ Paid in June
+Выручка, июль ¦ Tushum, iyul ¦ Revenue, July
+Оплачено в июле ¦ Iyulda to‘langan ¦ Paid in July
+Выручка, август ¦ Tushum, avgust ¦ Revenue, August
+Оплачено в августе ¦ Avgustda to‘langan ¦ Paid in August
+Выручка, сентябрь ¦ Tushum, sentabr ¦ Revenue, September
+Оплачено в сентябре ¦ Sentabrda to‘langan ¦ Paid in September
+Выручка, октябрь ¦ Tushum, oktabr ¦ Revenue, October
+Оплачено в октябре ¦ Oktabrda to‘langan ¦ Paid in October
+Выручка, ноябрь ¦ Tushum, noyabr ¦ Revenue, November
+Оплачено в ноябре ¦ Noyabrda to‘langan ¦ Paid in November
+Выручка, декабрь ¦ Tushum, dekabr ¦ Revenue, December
+Оплачено в декабре ¦ Dekabrda to‘langan ¦ Paid in December
+
+# ---------- добавлено после второго сбора ----------
+Русский ¦ Ruscha ¦ Russian
+Здравствуйте ¦ Assalomu alaykum ¦ Hello
+Питание ¦ Ovqat ¦ Meals
+Годен до ¦ Yaroqli ¦ Best before
+не ест ¦ yemaydi ¦ doesn’t eat
+запишется в {1} сегодняшним днём ¦ {1}ga bugungi sana bilan yoziladi ¦ will be recorded in {1} with today’s date
+{1} оплата ¦ {1} to‘lov ¦ {1} payment|{1} payments
+{1} оплат ¦ {1} to‘lov ¦ {1} payments
+план {1} ¦ reja {1} ¦ plan {1}
+{1}, {2} дней ¦ {1}, {2} kun ¦ {1}, {2} days
+{1}, {2} дня ¦ {1}, {2} kun ¦ {1}, {2} days
+{1}, {2} день ¦ {1}, {2} kun ¦ {1}, {2} day
+{1}, {2} дн ¦ {1}, {2} kun ¦ {1}, {2} d
+{1}, {2} дн., курьеру наличными ¦ {1}, {2} kun, kuryerga naqd ¦ {1}, {2} d, cash to courier
+Офис ¦ Ofis ¦ Office
+
+# ---------- сообщения сервера ----------
+Доступно только владельцу ¦ Faqat egasi uchun ¦ Owner only
+Отметки за другие дни меняет только владелец ¦ Boshqa kunlardagi belgilarni faqat egasi o‘zgartiradi ¦ Only the owner changes marks for other days
+Клиент не найден ¦ Mijoz topilmadi ¦ Client not found
+Подписка не найдена ¦ Obuna topilmadi ¦ Subscription not found
+Запишите вес или самочувствие ¦ Vazn yoki kayfiyatni yozing ¦ Record the weight or well-being
+Подписка другого клиента ¦ Boshqa mijozning obunasi ¦ Another client’s subscription
+Список блюд не передан ¦ Taomlar ro‘yxati yuborilmadi ¦ No dish list was sent
+Не больше {1} блюд на замену ¦ Almashtirish uchun {1} tadan ko‘p taom emas ¦ No more than {1} dishes to swap
+Такого блюда нет в меню ¦ Menyuda bunday taom yo‘q ¦ This dish is not on the menu
+Укажите хотя бы одну позицию ¦ Kamida bitta pozitsiyani ko‘rsating ¦ Enter at least one item
+Поступление не найдено ¦ Kirim topilmadi ¦ Income entry not found
+Расход не найден ¦ Xarajat topilmadi ¦ Expense not found
+Деньги уже приняты владельцем в кассу ¦ Pulni egasi allaqachon kassaga qabul qilgan ¦ The owner has already taken the money into the till
+Курьер не отмечал получение денег ¦ Kuryer pul olganini belgilamagan ¦ The courier didn’t mark receiving the money
+Продали и списали больше, чем привезли ¦ Olib kelinganidan ko‘proq sotilgan va hisobdan chiqarilgan ¦ Sold and written off more than was brought
+Неверный номер телефона ¦ Telefon raqami noto‘g‘ri ¦ Invalid phone number
+Текст длиннее {1} знаков ¦ Matn {1} belgidan uzun ¦ The text is longer than {1} characters
+Отметьте хотя бы один рабочий день ¦ Kamida bitta ish kunini belgilang ¦ Mark at least one working day
+Сотрудник с таким телефоном уже есть ¦ Bu telefonli xodim allaqachon bor ¦ A staff member with this phone already exists
+Сотрудник не найден ¦ Xodim topilmadi ¦ Staff member not found
+Пример уже загружен ¦ Namuna allaqachon yuklangan ¦ The sample is already loaded
+Пароль должен содержать не менее {1} символов ¦ Parol kamida {1} ta belgidan iborat bo‘lishi kerak ¦ The password must be at least {1} characters
+Пароль должен содержать не более {1} символов ¦ Parol {1} ta belgidan oshmasligi kerak ¦ The password must be at most {1} characters
+Телефон: введите номер, например {1} ¦ Telefon: raqamni kiriting, masalan {1} ¦ Phone: enter a number, e.g. {1}
+Слишком много попыток входа. Подождите минуту ¦ Kirishga urinishlar juda ko‘p. Bir daqiqa kuting ¦ Too many sign-in attempts. Wait a minute
+Слишком много неудачных попыток. Повторите через {1} минут ¦ Muvaffaqiyatsiz urinishlar juda ko‘p. {1} daqiqadan keyin qaytaring ¦ Too many failed attempts. Try again in {1} minutes
+Новый пароль должен отличаться от текущего ¦ Yangi parol joriysidan farq qilishi kerak ¦ The new password must differ from the current one
+Пароль уже был изменён. Войдите заново ¦ Parol allaqachon almashtirilgan. Qaytadan kiring ¦ The password was already changed. Sign in again
+Первичная настройка уже выполнена ¦ Dastlabki sozlash allaqachon bajarilgan ¦ Initial setup is already done
+Код настройки истёк. Перезапустите сервис для нового кода ¦ Sozlash kodi eskirgan. Yangi kod uchun xizmatni qayta ishga tushiring ¦ The setup code has expired. Restart the service for a new code
+Неверный код настройки ¦ Sozlash kodi noto‘g‘ri ¦ Wrong setup code
+Точку на карте ставит владелец ¦ Xaritadagi nuqtani egasi qo‘yadi ¦ The owner sets the map location
+Вставьте ссылку на точку или координаты ¦ Nuqta havolasini yoki koordinatalarni qo‘ying ¦ Paste a location link or coordinates
+Неверные координаты ¦ Koordinatalar noto‘g‘ri ¦ Invalid coordinates
+неверные координаты ¦ koordinatalar noto‘g‘ri ¦ invalid coordinates
+Копия не найдена ¦ Nusxa topilmadi ¦ Backup not found
+Маршрут не найден ¦ Yo‘l topilmadi ¦ Route not found
+Неверный JSON ¦ JSON noto‘g‘ri ¦ Invalid JSON
+Слишком большой запрос ¦ So‘rov juda katta ¦ The request is too large
+неверный тип ¦ noto‘g‘ri tur ¦ wrong type
+минимум {1} символов ¦ kamida {1} ta belgi ¦ at least {1} characters
+не более {1} символов ¦ {1} ta belgidan ko‘p emas ¦ at most {1} characters
+разметка не допускается ¦ belgilash (HTML) mumkin emas ¦ markup is not allowed
+требуется целое число ¦ butun son kiriting ¦ whole number required
+не меньше {1} ¦ kamida {1} ¦ at least {1}
+не больше {1} ¦ ko‘pi bilan {1} ¦ at most {1}
+неверная календарная дата ¦ noto‘g‘ri sana ¦ invalid calendar date
+недопустимое значение ¦ noto‘g‘ri qiymat ¦ invalid value
+неверный идентификатор ¦ noto‘g‘ri identifikator ¦ invalid identifier
+Напоминание ¦ Eslatma ¦ Reminder
+Возраст ¦ Yosh ¦ Age
+Рост ¦ Bo‘y ¦ Height
+Рацион ¦ Ratsion ¦ Meal plan
+Дней питания ¦ Ovqatlanish kunlari ¦ Meal days
+Цена ¦ Narx ¦ Price
+Направление ¦ Yo‘nalish ¦ Program
+Оплата ¦ To‘lov ¦ Payment
+Ланч-боксы ¦ Lanch-bokslar ¦ Lunch boxes
+Перекусы ¦ Tamaddilar ¦ Snacks
+Тип ¦ Tur ¦ Type
+Запись ¦ Yozuv ¦ Entry
+Статус ¦ Holat ¦ Status
+Товар ¦ Mahsulot ¦ Item
+Количество ¦ Miqdor ¦ Quantity
+Вариант ¦ Variant ¦ Option
+Начало цикла меню ¦ Menyu sikli boshlanishi ¦ Menu cycle start
+Источник ¦ Manba ¦ Source
+Промокод ¦ Promokod ¦ Promo code
+Исключения ¦ Istisnolar ¦ Exclusions
+Самочувствие ¦ Kayfiyat ¦ Well-being
+Причина ¦ Sabab ¦ Reason
+Название ¦ Nomi ¦ Name
+Start ×{1} (без полдника), Lite ×{2} (без полдника), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6} ¦ Start ×{1} (peshin tamaddisiz), Lite ×{2} (peshin tamaddisiz), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6} ¦ Start ×{1} (no afternoon snack), Lite ×{2} (no afternoon snack), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}
+Остальные порции кухня считает из калорий выше, после сохранения ¦ Boshqa porsiyalarni oshxona yuqoridagi kaloriyalardan saqlangandan keyin hisoblaydi ¦ The kitchen calculates the other portions from the calories above after saving
+Вариант плана для сравнения ¦ Taqqoslash uchun reja varianti ¦ Plan option for comparison
+Карта ¦ Xarita ¦ Map
+бассейну ¦ basseynga ¦ to the pool
+Нет ¦ Yo‘q ¦ None
+Настройках ¦ Sozlamalar ¦ Settings
+оплачу курьеру наличными ¦ kuryerga naqd to‘layman ¦ I’ll pay the courier in cash

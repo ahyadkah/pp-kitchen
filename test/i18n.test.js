@@ -12,6 +12,7 @@ process.env.PP_QUIET = '1';
 for (const k of ['PP_SMS_EMAIL', 'PP_SMS_PASSWORD', 'PP_CANONICAL_HOST']) delete process.env[k];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-i18n-'));
 const I = require('../public/i18n.js');
+require('../public/i18n/uz.js'); require('../public/i18n/en.js');
 const i18n = require('../server/i18n');
 const build = require('../tools/i18n-build');
 const app = require('../server/app');
@@ -70,6 +71,24 @@ test('перевод фраз с числами, датами и днями не
   assert.equal(I.tr('NBSP не мешает', 'en'), 'NBSP не мешает');
 });
 
+test('телефоны, названия рационов, списки продуктов и знаки по краям', () => {
+  // телефон не превращается в число «90,111»
+  assert.equal(I.tr('Телефон: +998 90 111 22 33', 'en'), 'Phone: +998 90 111 22 33');
+  // название рациона — как есть, остальное переводится
+  assert.equal(I.tr('Поддержание · Ritmo Balance, 24 дней', 'en'), 'Maintenance · Ritmo Balance, 24 days');
+  assert.equal(I.tr('Ritmo Start, день', 'uz'), 'Ritmo Start, kuniga');
+  // список продуктов с граммами переводится, а название блюда через запятую — нет (не смешиваем языки)
+  assert.equal(I.tr('гречка 60, куриное филе 120', 'uz'), 'grechka 60, tovuq filesi 120');
+  assert.equal(I.tr('Яблоко, грецкий орех', 'uz'), 'Яблоко, грецкий орех');
+  // «· Похудение», «Обед:», «(без)» — знаки по краям не мешают
+  assert.equal(I.tr('· Похудение', 'en'), '· Weight loss');
+  assert.equal(I.tr('Обед:', 'uz'), 'Tushlik:');
+  // длинный текст переводится по предложениям, если целиком его нет в словаре
+  assert.equal(I.tr('Сохранить настройки. Фасуйте по весу из техкарт.', 'en'), 'Save settings. Pack by the weights in the recipe cards.');
+  // узбекская кириллица: дни недели тоже кириллицей
+  assert.equal(I.tr('вт, 15 декабря', 'uzc'), 'Се, 15-декабр');
+});
+
 test('узбекская кириллица из латиницы', () => {
   assert.equal(I.toCyr('O‘zbekcha'), 'Ўзбекча');
   assert.equal(I.toCyr('yetkazildi'), 'етказилди');
@@ -125,6 +144,18 @@ test('код входа приходит на выбранном языке, я�
   // заголовки уведомлений переводятся тем же словарём
   assert.equal(i18n.tr('Питание доставлено', 'en'), 'Meals delivered');
   assert.equal(i18n.tr('Привезли «Ritmo Lite» на 2 фев', 'uz'), '2-fev uchun «Ritmo Lite» olib kelindi');
+});
+
+test('язык программы сотрудника сохраняется и приходит в /api/me', async () => {
+  const owner = agent();
+  assert.equal((await owner('POST', '/api/auth/login', { phone: '+998 90 111 22 33', password: 'password1' })).status, 200);
+  assert.equal((await owner('GET', '/api/me')).body.staff.lang, '');
+  assert.equal((await owner('PUT', '/api/me/lang', { lang: 'uzc' })).status, 200);
+  assert.equal((await owner('GET', '/api/me')).body.staff.lang, 'uzc');
+  assert.equal((await owner('PUT', '/api/me/lang', { lang: 'de' })).status, 400);
+  assert.equal((await owner('PUT', '/api/me/lang', { lang: 'ru' })).status, 200);
+  assert.equal((await owner('GET', '/api/me')).body.staff.lang, '');
+  assert.equal((await agent()('PUT', '/api/me/lang', { lang: 'en' })).status, 401);
 });
 
 test('тексты SMS на узбекском и английском сохраняются в настройках и проверяются по длине', async () => {
