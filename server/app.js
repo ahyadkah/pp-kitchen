@@ -137,6 +137,7 @@ route('GET', '/api/my', (c) => cabinet.me(c), MY);
 route('POST', '/api/my/register', (c) => cabinet.register(c), MY);
 route('POST', '/api/my/buy', (c) => cabinet.buy(c), MY);
 route('GET', '/api/my/checkout/:no', (c) => cabinet.checkout(c), MY);
+route('POST', '/api/my/prefs', (c) => cabinet.savePrefs(c), MY);
 route('POST', '/api/my/weight', (c) => cabinet.addWeight(c), MY);
 route('POST', '/api/my/weight/delete', (c) => cabinet.delWeight(c), MY);
 route('POST', '/api/my/notices/read', (c) => cabinet.readNotices(c), MY);

@@ -88,6 +88,18 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 .paybtns{display:grid;gap:10px}
 .paybtns .btn{min-height:52px;font-size:16px}
 
+/* подбор рациона */
+.tile.rec .big.m{font-size:34px}
+.tile.rec p{margin:0}
+.tile.rec .row{margin-top:4px}
+.tile.rec .pill.ok{background:rgba(22,58,26,.1);color:#163a1a}
+.recb{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#b5e36b;color:#163a1a}
+.adv .form{margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:16px 10px}
+.adv .seg .btn{flex:1 1 auto}
+.adv .seg.acts{display:grid;grid-template-columns:1fr;gap:8px}
+.adv .seg.acts .btn{flex-direction:row;justify-content:space-between;text-align:left;min-height:48px;padding:8px 16px}
+.adv .seg.acts .btn .hint{text-align:right}
+
 /* новости */
 .row.split{justify-content:space-between;gap:4px}
 .row.split .btn{padding:0 10px}

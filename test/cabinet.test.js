@@ -174,6 +174,38 @@ test('первый день: до 15:00 — завтра, позже — бли�
   assert.equal(cabinet.priceOf(c, 'bal', 12, false), Math.round(89000 * 12 * 0.93 / 100) * 100);
 });
 
+test('подбор рациона: по цели, по норме калорий и для части дня', async () => {
+  assert.equal((await nig('GET', '/api/my')).body.shop.rec, null, 'анкета не заполнена — не советуем');
+  assert.equal((await nig('POST', '/api/my/prefs', { cid, goal: 'lose' })).status, 400);
+  let r = await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.rec.k, 'lite');
+  assert.equal(r.body.rec.precise, false);
+  assert.match(r.body.rec.why, /Укажите пол, возраст, рост, вес/);
+  assert.equal((await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full', sex: 'f' })).status, 400, 'данные тела — все вместе');
+  // женщина 32 года, 165 см, 78,4 кг, лёгкая активность: расход ~2050, для похудения норма 1640 → «Ritmo Balance» (1500)
+  r = await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full', sex: 'f', age: 32, height_cm: 165, weight_kg: '78,4', activity: 'low' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.rec.k, r.body.rec.target, r.body.rec.tdee, r.body.rec.precise], ['bal', 1640, 2050, true]);
+  assert.match(r.body.rec.why, /1 640 ккал/);
+  const me = (await nig('GET', '/api/my')).body;
+  assert.equal(me.shop.rec.k, 'bal');
+  assert.deepEqual([me.client.age, me.client.sex, me.client.pref_meals], [32, 'f', 'full']);
+  // владелец видит анкету в карточке клиента, вес — в дневнике
+  const st = (await owner('GET', '/api/state')).body;
+  const c = st.clients.find((x) => x.id === cid);
+  assert.deepEqual([c.goal, c.pref_meals, c.height_cm, c.weight_kg, c.activity], ['lose', 'full', 165, 78.4, 'low']);
+  assert.ok(st.weights.some((w) => w.client_id === cid && w.kg === 78.4 && w.by_client));
+  // набор массы — самый лёгкий не ниже нормы (2300 → «Ritmo Max», 2250)
+  r = await nig('POST', '/api/my/prefs', { cid, goal: 'gain', meals: 'full' });
+  assert.deepEqual([r.body.rec.k, r.body.rec.target], ['max', 2300]);
+  // только обед и ужин — «Ritmo Duo», остальное своё
+  r = await nig('POST', '/api/my/prefs', { cid, goal: 'keep', meals: 'ou' });
+  assert.equal(r.body.rec.k, 'ou');
+  assert.match(r.body.rec.why, /обед и ужин, ~820 ккал. Остальное — ~1 230 ккал/);
+  assert.equal((await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full' })).status, 200);
+});
+
 test('покупка: без ключей онлайн-оплата недоступна, со ссылкой Payme — правильный заказ', async () => {
   const me = (await nig('GET', '/api/my')).body;
   assert.deepEqual(me.shop.providers, []);

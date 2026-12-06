@@ -169,6 +169,72 @@ function subsOf(cl, c) {
   });
 }
 
+// ================= подбор рациона =================
+const GOAL_N = { lose: 'Похудеть', keep: 'Держать вес', gain: 'Набрать массу' };
+const MEALS_PREF = ['full', 'ou', 'brk'];
+const kc = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const kgs = (v) => String(Math.round(Math.abs(v) * 10) / 10).replace('.', ',');
+/** Рацион под анкету клиента: цель, какие приёмы пищи нужны, а если есть пол, возраст, рост, вес и активность —
+    по норме калорий (та же формула, что в карточке клиента у владельца). null — анкета не заполнена. */
+function recommend(cl, c) {
+  const goal = dom.GOALS.includes(cl.goal) ? cl.goal : null, meals = MEALS_PREF.includes(cl.pref_meals) ? cl.pref_meals : null;
+  if (!goal || !meals) return null;
+  const sell = (k) => +c.prices[k] > 0 && +c.kcal[k] > 0;
+  const n = dom.kcalNorm(cl, c);
+  const out = (k, why, x = {}) => ({ k, name: dom.PLAN_N[k], kcal: +c.kcal[k], goal, meals, precise: !!n, target: n ? n.target : null, tdee: n ? n.tdee : null,
+    bmi: n ? Math.round(n.bmi * 10) / 10 : null, warn: n ? n.warn : [], why, ...x });
+  const norm = n ? `Ваша норма — около ${kc(n.target)} ккал в день${n.goal === 'lose' ? ` (на 20% меньше, чем вы тратите, — ~${kc(n.tdee)})` : n.goal === 'gain' ? ` (на 12% больше, чем вы тратите, — ~${kc(n.tdee)})` : ''}.` : '';
+  if (meals !== 'full') {
+    if (!sell(meals)) return null;
+    const part = +c.kcal[meals];
+    return out(meals, `${norm} «${dom.PLAN_N[meals]}» — ${meals === 'ou' ? 'обед и ужин' : 'завтрак и перекус'}, ~${kc(part)} ккал.${n ? ` Остальное — ~${kc(Math.max(0, n.target - part))} ккал — ваши приёмы пищи.` : ''}`.trim());
+  }
+  if (!n) {
+    const k = [{ lose: 'lite', keep: 'bal', gain: 'max' }[goal], 'bal', ...dom.PLANS].find((x) => sell(x) && dom.MEALS_N[x] >= 4);
+    if (!k) return null;
+    return out(k, `Для цели «${GOAL_N[goal]}» обычно берут «${dom.PLAN_N[k]}» (~${kc(c.kcal[k])} ккал). Укажите пол, возраст, рост, вес и активность — подберём точно по вашей норме.`);
+  }
+  const b = n.best;
+  let why = `${norm} «${dom.PLAN_N[b.k]}» — ~${kc(b.kcal)} ккал: ${n.goal === 'lose' ? 'самый сытный рацион, который не выше нормы' : n.goal === 'gain' ? 'самый лёгкий рацион, который не ниже нормы' : 'ближе всего к норме'}.`;
+  const pace = (b.kcal - n.tdee) * 7 / 7700;
+  if (n.goal === 'lose' && pace < -0.05) why += ` Если есть только наш рацион — примерно −${kgs(pace)} кг в неделю.`;
+  if (n.goal === 'gain' && pace > 0.05) why += ` Примерно +${kgs(pace)} кг в неделю.`;
+  if (b.diff < -150 && n.goal !== 'lose') why += ` До нормы не хватает ~${kc(-b.diff)} ккал — добавьте свой перекус.`;
+  return out(b.k, why);
+}
+/** Анкета из кабинета: цель и приёмы пищи обязательно; пол, возраст, рост, вес и активность — вместе или никак. */
+function savePrefs(ctx) {
+  const cl = profile(ctx.my, ctx.body.cid), b = ctx.body;
+  const goal = V.oneOf(b, 'goal', dom.GOALS, { label: 'Цель' });
+  const meals = V.oneOf(b, 'meals', MEALS_PREF, { label: 'Приёмы пищи' });
+  const has = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '');
+  let body = null;
+  if (has) {
+    const sex = V.oneOf(b, 'sex', ['m', 'f'], { label: 'Пол' });
+    const age = V.int(b, 'age', { min: 14, max: 100, label: 'Возраст' });
+    const height = V.int(b, 'height_cm', { min: 120, max: 230, label: 'Рост' });
+    const kg = readKg(b.weight_kg, 'weight_kg', 'Вес, кг', 30, 300);
+    if (kg === null) throw err.validation('Вес: обязательное поле', { weight_kg: 'required' });
+    const activity = V.oneOf(b, 'activity', dom.ACTS, { label: 'Активность' });
+    body = { sex, birth_year: Number(time.today().slice(0, 4)) - age, height, kg, activity };
+  }
+  return db.tx(() => {
+    db.run('UPDATE clients SET goal = ?, pref_meals = ?, updated_at = ? WHERE id = ?', goal, meals, nowIso(), cl.id);
+    if (body) {
+      db.run('UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, activity = ? WHERE id = ?', body.sex, body.birth_year, body.height, body.activity, cl.id);
+      const last = db.get('SELECT kg FROM weights WHERE client_id = ? ORDER BY date DESC LIMIT 1', cl.id);
+      if (!last || Math.abs(last.kg - body.kg) >= 0.05) {
+        db.run(`INSERT INTO weights(id, client_id, date, kg, by_client, created_at) VALUES (?,?,?,?,1,?)
+          ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg, by_client = 1`, uuid(), cl.id, time.today(), body.kg, nowIso());
+        dom.syncWeight(cl.id);
+      }
+    }
+    dom.bump(); auth.audit(null, 'cabinet_prefs', 'client', cl.id, 'ok', { goal, meals, body: !!body });
+    const fresh = db.get('SELECT * FROM clients WHERE id = ?', cl.id);
+    return { ok: true, rec: recommend(fresh, dom.cfg()) };
+  });
+}
+
 // ================= покупка =================
 function priceOf(c, plan, days, trial) {
   const p = +c.prices[plan] || 0;
@@ -205,7 +271,7 @@ function shopOf(cl, c, subs) {
     plans: dom.PLANS.map((k) => ({ k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, day: +c.prices[k] || 0,
       price: Object.fromEntries([...(hadTrial ? [] : [['t', priceOf(c, k, 2, true)]]), ...TERMS.map((d) => [d, priceOf(c, k, d, false)])]) })).filter((p) => p.day > 0),
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],
-    starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), currentPlan: subs.length ? subs[0].plan : null,
+    starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
   };
 }
 const originOf = (ctx) => ctx.origin || 'https://ritmo-app.uz';
@@ -370,7 +436,8 @@ function me(ctx) {
   const ns = db.all('SELECT id, kind, title, body, created_at, read_at FROM notices WHERE client_id = ? ORDER BY created_at DESC LIMIT 40', cl.id);
   return {
     ...base, cid,
-    client: { id: cl.id, name: cl.name, first_name: cl.first_name || cl.name, last_name: cl.last_name || '', phone: cl.phone, district: cl.district, addr: cl.addr, mark: cl.mark, excl: cl.excl, height_cm: cl.height_cm, goal: cl.goal },
+    client: { id: cl.id, name: cl.name, first_name: cl.first_name || cl.name, last_name: cl.last_name || '', phone: cl.phone, district: cl.district, addr: cl.addr, mark: cl.mark, excl: cl.excl,
+      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '' },
     subs,
     weights: db.all('SELECT id, date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id).map((w) => ({ ...w, by_client: !!w.by_client })),
     notices: ns.map((n) => ({ ...n, read: !!n.read_at })), unread: db.get('SELECT count(*) AS n FROM notices WHERE client_id = ? AND read_at IS NULL', cl.id).n,
@@ -439,5 +506,5 @@ function ownerStatus(ctx) {
 
 module.exports = {
   COOKIE, authenticate, cookieHeader, clearCookieHeader, requestCode, login, logout, register, me, buy, checkout, fulfill, refund,
-  addWeight, delWeight, readNotices, pushOn, pushOff, pushTest, tick, due, minStart, priceOf, ownerStatus, subsOf,
+  addWeight, delWeight, savePrefs, recommend, readNotices, pushOn, pushOff, pushTest, tick, due, minStart, priceOf, ownerStatus, subsOf,
 };

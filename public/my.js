@@ -69,7 +69,7 @@ async function api(method, url, body) {
 
 /* ================= состояние ================= */
 let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
-const S = { d: null, tab: lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false } };
+const S = { d: null, tab: lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false } };
 const app = $('#app');
 let toastT = null;
 function toast(t) {
@@ -295,7 +295,8 @@ function chart(ws) {
 /* ---------- покупка ---------- */
 function buyState() {
   const sh = S.d.shop;
-  if (!S.buy) S.buy = { plan: sh.currentPlan && sh.plans.some((p) => p.k === sh.currentPlan) ? sh.currentPlan : (sh.plans.find((p) => p.k === 'bal') || sh.plans[0] || {}).k, term: '12', start: sh.start };
+  const has = (k) => k && sh.plans.some((p) => p.k === k);
+  if (!S.buy) S.buy = { plan: [sh.rec && sh.rec.k, sh.currentPlan, 'bal'].find(has) || (sh.plans[0] || {}).k, term: '12', start: sh.start };
   const B = S.buy;
   if (!sh.terms.some((t) => t.k === B.term)) B.term = '12';
   if (!sh.starts.some((s) => s.d === B.start)) B.start = sh.start;
@@ -314,10 +315,11 @@ function vBuy() {
   const full = sh.plans.filter((p) => p.meals >= 4), part = sh.plans.filter((p) => p.meals < 4);
   const per24 = (p) => Math.round((p.price['24'] || p.day * 24) / 24 / 100) * 100;
   const pcard = (p) => `<label class="pcard"><input type="radio" name="plan" value="${esc(p.k)}" class="vh"${p.k === B.plan ? ' checked' : ''}>
-    <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}</span>
+    <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}${sh.rec && sh.rec.k === p.k ? '<span class="recb">вам подходит</span>' : ''}</span>
     <span class="small mute">${esc(p.meals >= 4 ? `${PLAN_D[p.k] || ''} · ${mealsOf(p.k)}` : PLAN_D[p.k] || mealsOf(p.k))}</span>
     <span class="small">от <b>${sum(per24(p))}</b> в день</span></label>`;
   return `<div class="mhead"><h1>Купить подписку</h1><p class="mute">Выберите рацион, срок и первый день. Подписка сразу встанет в график доставки.</p></div>
+  ${advice()}
   <form class="stack" data-form="buy" novalidate>
     <section class="card"><h2>1. Рацион на весь день</h2><div class="plans">${full.map(pcard).join('')}</div>
       ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
@@ -329,6 +331,42 @@ function vBuy() {
     <section class="tile deep total" id="buy-sum">${buySum(B)}</section>
     <section class="card"><h2>4. Оплата</h2>${payBtns()}</section>
   </form>${contactCard()}`;
+}
+/* ---------- подбор рациона: анкета и рекомендация ---------- */
+const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
+const MEALS_O = [['full', 'Весь день', '4–5 приёмов'], ['ou', 'Обед и ужин', ''], ['brk', 'Завтрак и перекус', '']];
+const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
+  ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
+const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n, h]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${n}</span>${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div>`;
+/** Вверху «Купить»: анкета (если ещё не заполнена или клиент меняет ответы) или рекомендация с кнопкой «Выбрать». */
+function advice() {
+  const r = S.d.shop.rec, c = S.d.client, B = S.buy || {};
+  if (r && S.adv !== 'edit') {
+    const picked = B.plan === r.k;
+    return `<section class="tile lime rec">
+      <div class="lbl">${ic('check')} Вам подходит</div>
+      <div class="big m">${esc(r.name)}</div>
+      <div><b>~${nf(r.kcal)} ккал</b>${r.precise ? ` · ваша норма ~${nf(r.target)} ккал` : ''}</div>
+      <p class="small">${esc(r.why)}</p>${(r.warn || []).map((w) => `<p class="small"><b>${esc(w)}</b></p>`).join('')}
+      <div class="row">${picked ? `<span class="pill ok">${ic('check', 's')} выбран ниже</span>` : `<button class="btn pri" type="button" data-act="rec-pick" data-k="${esc(r.k)}">Выбрать «${esc(r.name)}»</button>`}<button class="btn ghost sm" type="button" data-act="adv-edit">Изменить ответы</button></div>
+    </section>`;
+  }
+  if (!r && S.adv === 'skip') return `<section class="card row"><span class="sp"><b>Не знаете, какой рацион взять?</b><br><span class="small mute">Ответьте на пару вопросов — подскажем.</span></span><button class="btn sm" type="button" data-act="adv-edit">Подобрать</button></section>`;
+  const w = c.weight_kg ? kgf(c.weight_kg) : '';
+  return `<section class="card adv"><h2>Подберём рацион под вас</h2>
+    <p class="small mute">Ответьте на несколько вопросов — посчитаем норму калорий и подскажем, какой рацион подходит.</p>
+    <form class="form" data-form="prefs" novalidate>
+      <div class="f wide">Ваша цель${seg('goal', GOAL_O, c.goal || '')}</div>
+      <div class="f wide">Что привозить${seg('meals', MEALS_O, c.pref_meals || 'full', 'wraps')}</div>
+      <div class="f wide">Пол${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], c.sex || '')}</div>
+      <label class="f">Возраст, лет<input name="age" inputmode="numeric" maxlength="3" value="${esc(c.age || '')}"></label>
+      <label class="f">Рост, см<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(c.height_cm || '')}"></label>
+      <label class="f">Вес, кг<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(w)}"></label>
+      <div class="f wide">Активность${seg('activity', ACT_O, c.activity || 'low', 'wraps acts')}</div>
+      <p class="hint wide">Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.</p>
+      <p class="err wide" id="err" hidden></p>
+      <div class="wide row"><button class="btn pri" type="submit">Подобрать рацион</button>${r ? '<button class="btn ghost" type="button" data-act="adv-cancel">Отмена</button>' : ''}<span class="sp"></span>${r ? '' : '<button class="btn ghost sm" type="button" data-act="adv-skip">Выберу сам</button>'}</div>
+    </form></section>`;
 }
 function terms(B) {
   const p = S.d.shop.plans.find((x) => x.k === B.plan) || S.d.shop.plans[0];
@@ -452,6 +490,9 @@ document.addEventListener('click', async (e) => {
   if (a === 'close' || (t.id === 'sheet')) return closeSheet();
   if (a === 'profile') return profileSheet();
   if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
+  if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
+  if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }
+  if (a === 'rec-pick') { buyState().plan = t.dataset.k; redraw(); const x = $('#terms'); if (x) x.scrollIntoView({ block: 'center' }); return; }
   if (a === 'renew') { S.buy = null; buyState(); S.buy.plan = t.dataset.plan; return go('buy'); }
   if (a === 'wdel') {
     t.disabled = true;
@@ -469,9 +510,14 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
-  const f = t.form; if (!f || f.dataset.form !== 'buy') return;
+  const f = t.form;
+  if (f && f.dataset.form === 'prefs' && t.type === 'radio') { for (const i of $$(`input[name="${t.name}"]`, f)) i.closest('label').classList.toggle('on', i.checked); return; }
+  if (!f || f.dataset.form !== 'buy') return;
   const B = buyState();
-  if (t.name === 'plan') { B.plan = t.value; $('#terms').innerHTML = terms(B); for (const l of $$('.pcard', f)) l.classList.toggle('on', l.querySelector('input').checked); }
+  if (t.name === 'plan') {
+    B.plan = t.value; $('#terms').innerHTML = terms(B); for (const l of $$('.pcard', f)) l.classList.toggle('on', l.querySelector('input').checked);
+    const rec = $('.tile.rec'); if (rec) rec.outerHTML = advice();
+  }
   if (t.name === 'term') { B.term = t.value; for (const l of $$('#terms label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
   if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
   $('#buy-sum').innerHTML = buySum(B);
@@ -490,6 +536,15 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'phone') { await sendCode(data.phone); return; }
     if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code }); S.login.step = 'phone'; await load(); return; }
     if (kind === 'register') { await api('POST', '/api/my/register', data); await load(); toast('Готово! Теперь можно выбрать рацион'); go('buy'); return; }
+    if (kind === 'prefs') {
+      if (!data.goal) throw new Error('Выберите цель');
+      const body = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => String(data[k] || '').trim());
+      const r = await api('POST', '/api/my/prefs', { cid: S.d.cid, goal: data.goal, meals: data.meals || 'full',
+        ...(body ? { sex: data.sex || '', age: data.age, height_cm: data.height_cm, weight_kg: data.weight_kg, activity: data.activity || 'low' } : {}) });
+      S.adv = ''; S.buy = null; await load(); window.scrollTo(0, 0);
+      toast(r.rec ? `Подобрали: «${r.rec.name}»` : 'Ответы сохранены');
+      return;
+    }
     if (kind === 'weight') {
       await api('POST', '/api/my/weight', { cid: S.d.cid, kg: data.kg, waist_cm: data.waist_cm, date: data.date });
       await load(); toast('Вес записан'); return;
