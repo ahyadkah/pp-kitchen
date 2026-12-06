@@ -44,12 +44,20 @@ const P = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
-const brand = '<span class="brand"><span class="mark">R<i></i></span><span class="wm">Ritmo</span></span>';
+/** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
+const brand = '<span class="brand"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm">ritmo<b>.</b></span></span>';
+const wordmark = '<span class="brand"><span class="wm">ritmo<b>.</b></span></span>';
 
 /** Рационы: что входит в день и для чего (названия и калории приходят с сервера). */
 const PLAN_D = { mini: 'Мягкое снижение веса', lite: 'Снижение веса', bal: 'Баланс и поддержание формы', bal2: 'Поддержание при активном дне', sport: 'Для тренировок', max: 'Много движения и набор', mass: 'Набор массы', ou: 'Обед и ужин', brk: 'Завтрак и перекус' };
 const MEALS_T = { mini: 'завтрак, перекус, обед, ужин', lite: 'завтрак, перекус, обед, ужин', ou: 'обед и ужин', brk: 'завтрак и перекус' };
 const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, полдник, ужин';
+
+/* ================= язык ================= */
+// Тексты здесь — по-русски; на узбекский и английский их переводит public/i18n.js прямо на странице.
+// Имена, адреса и другие данные клиента помечены data-raw — их не переводим.
+const I18 = window.RtI18n || { lang: 'ru', LANGS: { ru: 'Русский' }, ready: () => Promise.resolve(), set() {} };
+const langBar = () => (Object.keys(I18.LANGS).length > 1 ? `<div class="langs" role="group" aria-label="Язык">${Object.entries(I18.LANGS).map(([k, n]) => `<button type="button" class="btn sm${k === I18.lang ? ' on' : ''}" data-act="lang" data-l="${k}" data-raw lang="${k === 'uzc' ? 'uz-Cyrl' : k}">${esc(n)}</button>`).join('')}</div>` : '');
 
 /* ================= сервер ================= */
 async function api(method, url, body) {
@@ -112,6 +120,7 @@ function renderLogin() {
         <button class="btn ghost sm" type="button" data-act="resend" id="resend"${left ? ' disabled' : ''}>${left ? `Новый код через ${left} с` : 'Прислать новый код'}</button></div>
       ${L.test ? '<p class="warnbox small">SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — «Настройки» → «SMS клиентам» → журнал.</p>' : ''}
     </form>`}
+    ${langBar()}
   </div></div>`;
   const inp = $('input', app); if (inp) inp.focus();
   if (L.step === 'code') tickResend();
@@ -130,7 +139,7 @@ function showErr(m) { const e = $('#err'); if (e) { e.textContent = m; e.hidden 
 async function sendCode(phone) {
   const L = S.login;
   try {
-    const r = await api('POST', '/api/my/code', { phone });
+    const r = await api('POST', '/api/my/code', { phone, lang: I18.lang });
     Object.assign(L, { phone, step: 'code', until: Date.now() + (r.retry || 60) * 1000, test: !!r.test });
     lsSet('rt_phone', phone);
     renderLogin();
@@ -155,6 +164,7 @@ function renderRegister() {
       <button class="btn pri block wide" type="submit">Продолжить</button>
     </form>` : `<p class="warnbox">Пока новые клиенты оформляются по телефону: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`}
     <button class="btn ghost sm" type="button" data-act="logout">Выйти</button>
+    ${langBar()}
   </div></div>`;
 }
 
@@ -165,8 +175,8 @@ function render() {
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'sub';
   app.innerHTML = `<div class="mshell">
     <header class="mtop">
-      <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${brand}</a><span class="sp"></span>
-      ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль">${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
+      ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль" data-raw>${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
       <button class="iconbtn bell" type="button" data-tab="inbox" aria-label="Новости${d.unread ? `: ${d.unread} новых` : ''}">${ic('bell')}${d.unread ? `<span class="badge">${d.unread}</span>` : ''}</button>
       <button class="me" type="button" data-act="profile" aria-label="Профиль">${esc(initials(d.client.name))}</button>
     </header>
@@ -197,7 +207,7 @@ function vSub() {
   const live = subs.filter((s) => s.status === 'on' || s.status === 'soon').sort((a, b) => a.first.localeCompare(b.first));
   const cur = live[0];
   const later = live.slice(1), past = subs.filter((s) => !live.includes(s));
-  const head = `<div class="mhead"><h1>Здравствуйте, ${esc(d.client.first_name)}!</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
+  const head = `<div class="mhead"><h1>Здравствуйте, <span data-raw>${esc(d.client.first_name)}</span>!</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
   if (!cur) {
     return `${head}<section class="tile lime"><div class="lbl">Выберите рацион</div><p>Рацион, срок и первый день — оплатить можно здесь же, через Payme или Click. Привозим вечером накануне, с 19:00 до 22:00.</p>
       <button class="btn pri" type="button" data-tab="buy">${ic('buy')} Выбрать рацион</button></section>${past.length ? histCard(past) : ''}${contactCard()}`;
@@ -451,8 +461,9 @@ function sheet(html) { const w = $('#sheet'); $('#sh-body').innerHTML = html; w.
 function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; }
 function profileSheet() {
   const c = S.d.client;
-  sheet(`<div class="sh"><div><h2 id="sh-title">${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-    <dl class="info-grid mt"><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd>${esc(c.excl)}</dd>` : ''}</dl>
+  sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    <dl class="info-grid mt"><dt>Адрес</dt><dd data-raw>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd data-raw>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd data-raw>${esc(c.excl)}</dd>` : ''}</dl>
+    <div class="mt"><div class="small mute">Язык кабинета, SMS и уведомлений</div>${langBar()}</div>
     <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
     ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
     <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
@@ -489,6 +500,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'resend') { t.disabled = true; return sendCode(S.login.phone); }
   if (a === 'close' || (t.id === 'sheet')) return closeSheet();
   if (a === 'profile') return profileSheet();
+  if (a === 'lang') { if (S.d) await api('POST', '/api/my/lang', { lang: t.dataset.l }).catch(() => {}); return I18.set(t.dataset.l); }
   if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
   if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
   if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }
@@ -534,8 +546,8 @@ document.addEventListener('submit', async (e) => {
   if (btn) btn.disabled = true;
   try {
     if (kind === 'phone') { await sendCode(data.phone); return; }
-    if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code }); S.login.step = 'phone'; await load(); return; }
-    if (kind === 'register') { await api('POST', '/api/my/register', data); await load(); toast('Готово! Теперь можно выбрать рацион'); go('buy'); return; }
+    if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code, lang: I18.lang }); S.login.step = 'phone'; await load(); return; }
+    if (kind === 'register') { await api('POST', '/api/my/register', { ...data, lang: I18.lang }); await load(); toast('Готово! Теперь можно выбрать рацион'); go('buy'); return; }
     if (kind === 'prefs') {
       if (!data.goal) throw new Error('Выберите цель');
       const body = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => String(data[k] || '').trim());
@@ -569,6 +581,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ================= запуск ================= */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-load();
+I18.ready().then(load);
 setInterval(() => { if (document.visibilityState === 'visible' && quiet()) load(); }, 120000);
 })();

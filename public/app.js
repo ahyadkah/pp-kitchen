@@ -824,7 +824,7 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
   ${kcSection(c)}
   ${weightSection(c)}
   ${swapSection(c)}
@@ -912,6 +912,7 @@ function clientForm(id) {
     <label class="f">Промокод тренера<input name="promo" value="${esc(c.promo)}"></label>
     <label class="f wide">Исключить из блюд<input name="excl" value="${esc(c.excl)}" placeholder="рыба, орехи"><span class="hint">Аллергия или «не ест» — повар увидит это в задании</span></label>
     <label class="f wide">Заметка<textarea name="note">${esc(c.note)}</textarea></label>
+    <label class="f">Язык SMS и уведомлений<select name="lang" data-raw>${Object.entries((window.RtI18n || { LANGS: { ru: 'Русский' } }).LANGS).map(([k, n]) => `<option value="${k}"${k === (c.lang || 'ru') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="hint">Клиент может сменить сам в кабинете</span></label>
     <label class="chk wide"><input type="checkbox" name="sms_off"${c.sms_off ? ' checked' : ''}> Не отправлять SMS этому клиенту</label>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
@@ -1247,9 +1248,22 @@ function smsPreview(text) {
   const n = (t) => (t <= 70 ? 1 : Math.ceil(t / 67));
   return `Пример: «${x.ex}» — ${x.ex.length} ${plural(x.ex.length, 'знак', 'знака', 'знаков')}, ${n(x.ex.length)} SMS. С самым длинным именем — до ${x.worst} из ${SMS_MAX}${x.ok ? '' : `: сократите на ${x.worst - SMS_MAX}, иначе не сохранится`}.`;
 }
+/* SMS на узбекском и английском: латиница без особых знаков — до 306 знаков (2 SMS), кириллица — до 134. */
+const SMS_TXL = { uz: 'По-узбекски', en: 'По-английски' };
+const smsVarsL = (l) => ({ имя: l === 'uzc' ? 'Ш'.repeat(12) : 'Sh'.repeat(12), рацион: 'Ritmo Standard', дата: l === 'en' ? '26 Sep' : '26-sen', дни: l === 'en' ? '30, 31 and 1 Jan' : '30, 31 va 1-yan', доставка: l === 'en' ? '26 Sep' : '26-sen', телефон: smsTel() });
+function smsCheckL(text, lang) {
+  const max = (t) => (/[^\x00-\x7F]/.test(t) ? SMS_MAX : 306);
+  const lat = smsFillC(text, smsVarsL(lang)).replace(/[‘’ʻʼ`]/g, "'");
+  const r = [{ n: lat.length, m: max(lat), l: lang === 'uz' ? 'латиницей' : '' }];
+  if (lang === 'uz' && window.RtI18n) r.push({ n: RtI18n.toCyr(smsFillC(text, smsVarsL('uzc'))).length, m: SMS_MAX, l: 'кириллицей' });
+  return { ok: r.every((x) => x.n <= x.m), text: 'С самым длинным именем: ' + r.map((x) => `${x.l ? x.l + ' ' : ''}до ${x.n} из ${x.m}${x.n > x.m ? ` — сократите на ${x.n - x.m}` : ''}`).join(', ') + '.' };
+}
 function smsFields(c) {
   const m = c.sms, hours = (name, v) => `<select name="${name}">${Array.from({ length: 12 }, (_, i) => i + 9).map((h) => `<option value="${h}"${h === +v ? ' selected' : ''}>${h}:00</option>`).join('')}</select>`;
   const tx = (name, k, v) => `<label class="f wide">Текст<textarea name="${name}" data-smsprev="${k}" maxlength="200" rows="3">${esc(v)}</textarea><span class="hint${smsCheck(v).ok ? '' : ' err'}" id="smsprev-${k}">${esc(smsPreview(v))}</span></label>`;
+  const def = (smsCache && smsCache.defaults) || {}, langs = (smsCache && smsCache.langs) || {};
+  const txl = (k, key, l) => { const own = (m[key].tx || {})[l] || '', ch = smsCheckL(own || (def[key] || {})[l] || '', l); return `<label class="f wide">${SMS_TXL[l]}<textarea name="sms_${k}_${l}" data-smsprev="${k}_${l}" data-smslang="${l}" maxlength="480" rows="3" placeholder="${esc((def[key] || {})[l] || '')}">${esc(own)}</textarea><span class="hint${ch.ok ? '' : ' err'}" id="smsprev-${k}_${l}">${esc(ch.text)}</span></label>`; };
+  const nl = Object.entries(langs).filter(([, n]) => n).map(([l, n]) => `${({ uz: 'узбекский (латиница)', uzc: 'узбекский (кириллица)', en: 'английский' })[l] || l} — ${n}`).join(', ');
   return `<header class="wide"><h2>SMS-оповещения клиентов</h2></header>
     <label class="chk wide"><input type="checkbox" name="sms_on"${m.on ? ' checked' : ''}> Отправлять SMS клиентам (с 9:00 до 21:00, каждое — один раз)</label>
     <label class="f">Телефон для ответа<input name="sms_phone" value="${esc(m.phone)}" placeholder="${esc((S.me && S.me.phone) || '+998 90 123 45 67')}"><span class="hint">Подставляется вместо {телефон}; пусто — ваш номер</span></label>
@@ -1259,7 +1273,13 @@ function smsFields(c) {
     <label class="chk wide"><input type="checkbox" name="sms_r_on"${m.renew.on ? ' checked' : ''}> <span><b>Подписка заканчивается</b> — кроме пробных и уже продливших</span></label>
     <label class="f">За сколько дней питания<select name="sms_r_d">${[1, 2, 3, 4, 5].map((d) => `<option value="${d}"${d === +m.renew.days ? ' selected' : ''}>${d}</option>`).join('')}</select></label>
     <label class="f">Во сколько${hours('sms_r_h', m.renew.hour)}</label>${tx('sms_r_t', 'r', m.renew.text)}
-    <label class="chk wide"><input type="checkbox" name="sms_w_on"${m.welcome.on ? ' checked' : ''}> <span><b>Подписка оформлена</b> — в течение суток после оформления или продления</span></label>${tx('sms_w_t', 'w', m.welcome.text)}`;
+    <label class="chk wide"><input type="checkbox" name="sms_w_on"${m.welcome.on ? ' checked' : ''}> <span><b>Подписка оформлена</b> — в течение суток после оформления или продления</span></label>${tx('sms_w_t', 'w', m.welcome.text)}
+    <details class="wide smsl"><summary>Тексты на узбекском и английском${nl ? ` <span class="small mute">· клиентов: ${esc(nl)}</span>` : ''}</summary>
+      <p class="hint">Клиент получает SMS на языке, который выбрал в кабинете (или который вы указали в его карточке). Пустое поле — стандартный текст, он показан серым. Узбекский пишите латиницей — клиентам на кириллице программа перепишет сама. Подстановки те же: {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон}.</p>
+      <h3>Доставка сегодня вечером</h3>${txl('d', 'delivery', 'uz')}${txl('d', 'delivery', 'en')}
+      <h3>Подписка заканчивается</h3>${txl('r', 'renew', 'uz')}${txl('r', 'renew', 'en')}
+      <h3>Подписка оформлена</h3>${txl('w', 'welcome', 'uz')}${txl('w', 'welcome', 'en')}
+    </details>`;
 }
 /** Настройки кабинета клиента (в общей форме настроек). */
 function cabFields(c) {
@@ -1878,7 +1898,11 @@ document.addEventListener('input', (e) => {
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }
-  if (t.dataset && t.dataset.smsprev) { const h = $('#smsprev-' + t.dataset.smsprev); if (h) { h.textContent = smsPreview(t.value); h.classList.toggle('err', !smsCheck(t.value).ok); } }
+  if (t.dataset && t.dataset.smsprev) {
+    const h = $('#smsprev-' + t.dataset.smsprev), l = t.dataset.smslang;
+    if (h && l) { const x = smsCheckL(t.value || t.placeholder, l); h.textContent = x.text; h.classList.toggle('err', !x.ok); }
+    else if (h) { h.textContent = smsPreview(t.value); h.classList.toggle('err', !smsCheck(t.value).ok); }
+  }
   if (t.dataset && t.dataset.act) S.tif = true;
   const f = t.closest('[data-form=sub]');
   if (f && t.name === 'goal') { for (const r of f.querySelectorAll('input[name=goal]')) r.closest('label').classList.toggle('on', r.checked); dirRefresh(f, true); }
@@ -1910,7 +1934,7 @@ document.addEventListener('submit', async (e) => {
   try {
     if (kind === 'ask') { const r = sheetCtx.ask; closeSheet(); if (r) r(fdat.v ?? true); return; }
     if (kind === 'client') {
-      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { first_name: fdat.first_name, last_name: fdat.last_name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note, sms_off: 'sms_off' in fdat }, 'Клиент сохранён');
+      const r = await act(id ? 'PUT' : 'POST', id ? `/api/clients/${id}` : '/api/clients', { first_name: fdat.first_name, last_name: fdat.last_name, phone: fdat.phone, district: fdat.district, addr: fdat.addr, mark: fdat.mark, lat: llv(fdat.lat), lng: llv(fdat.lng), src: fdat.src, promo: fdat.promo, excl: fdat.excl, note: fdat.note, sms_off: 'sms_off' in fdat, lang: fdat.lang || 'ru' }, 'Клиент сохранён');
       if (r) openClient(id || r.id);
     }
     if (kind === 'sub') {
@@ -1976,8 +2000,8 @@ document.addEventListener('submit', async (e) => {
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
         label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store },
-        sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t },
-          renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t } },
+        sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
+          renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
         cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');

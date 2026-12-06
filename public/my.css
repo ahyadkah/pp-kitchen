@@ -12,8 +12,7 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 .mshell{min-height:100vh;max-width:620px;margin:0 auto}
 .mtop{position:sticky;top:0;z-index:7;display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 16px 8px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .brandlink{text-decoration:none}
-.mtop .mark{width:34px;height:34px;font-size:22px;border-radius:11px}.mtop .mark i{width:6px;height:6px}
-.mtop .wm{font-size:26px}
+.mtop .wm{font-size:27px}
 .mtop .me{display:grid;width:40px;height:40px;font-size:14px}
 .mtop .bell{position:relative;width:40px;height:40px}
 .mtop .bell .badge{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;font-size:11.5px;padding:0 5px}
@@ -99,6 +98,10 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 .adv .seg.acts{display:grid;grid-template-columns:1fr;gap:8px}
 .adv .seg.acts .btn{flex-direction:row;justify-content:space-between;text-align:left;min-height:48px;padding:8px 16px}
 .adv .seg.acts .btn .hint{text-align:right}
+
+/* язык */
+.langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.langs .btn{min-height:34px;padding:0 12px;font-size:13.5px}
 
 /* новости */
 .row.split{justify-content:space-between;gap:4px}

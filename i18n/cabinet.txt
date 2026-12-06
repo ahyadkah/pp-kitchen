@@ -1,0 +1,408 @@
+# Кабинет клиента (/my), уведомления, push и SMS клиентам.
+# Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, дни недели, «названия».
+
+# ---------- общее ----------
+Ritmo — личный кабинет ¦ Ritmo — shaxsiy kabinet ¦ Ritmo — my account
+Ritmo — кабинет ¦ Ritmo — kabinet ¦ Ritmo — account
+Личный кабинет ¦ Shaxsiy kabinet ¦ My account
+Подписка, доставка, вес и оплата — в одном месте. ¦ Obuna, yetkazib berish, vazn va to‘lov — bir joyda. ¦ Subscription, delivery, weight and payment in one place.
+Язык ¦ Til ¦ Language
+Язык кабинета, SMS и уведомлений ¦ Kabinet, SMS va bildirishnomalar tili ¦ Language of the account, SMS and notifications
+Разделы ¦ Bo‘limlar ¦ Sections
+Профиль ¦ Profil ¦ Profile
+Чей профиль ¦ Kimning profili ¦ Whose profile
+Закрыть ¦ Yopish ¦ Close
+Выйти ¦ Chiqish ¦ Sign out
+Повторить ¦ Qayta urinish ¦ Try again
+Сохранить ¦ Saqlash ¦ Save
+Отмена ¦ Bekor qilish ¦ Cancel
+Отлично ¦ Ajoyib ¦ Great
+Понятно ¦ Tushunarli ¦ Got it
+Продолжить ¦ Davom etish ¦ Continue
+Позвонить ¦ Qo‘ng‘iroq qilish ¦ Call
+Сегодня ¦ Bugun ¦ Today
+Завтра ¦ Ertaga ¦ Tomorrow
+Подписка ¦ Obuna ¦ Subscription
+Вес ¦ Vazn ¦ Weight
+Купить ¦ Sotib olish ¦ Buy
+Новости ¦ Yangiliklar ¦ News
+Новости: {1} новых ¦ Yangiliklar: {1} ta yangi ¦ News: {1} new
+{1} сум ¦ {1} so‘m ¦ {1} UZS
+сум ¦ so‘m ¦ UZS
+{1} кг ¦ {1} kg ¦ {1} kg
+кг ¦ kg ¦ kg
+~{1} ккал ¦ ~{1} kkal ¦ ~{1} kcal
+{1} день ¦ {1} kun ¦ {1} day|{1} days
+{1} дня ¦ {1} kun ¦ {1} day|{1} days
+{1} дней ¦ {1} kun ¦ {1} day|{1} days
+день ¦ kun ¦ day
+дня ¦ kun ¦ days
+дней ¦ kun ¦ days
+{1} и {2} ¦ {1} va {2} ¦ {1} and {2}
+{1}, {2} и {3} ¦ {1}, {2} va {3} ¦ {1}, {2} and {3}
+{1}, {2}, {3} и {4} ¦ {1}, {2}, {3} va {4} ¦ {1}, {2}, {3} and {4}
+с {1} ¦ {1}dan ¦ from {1}
+от {1} до {2} ¦ {1} dan {2} gacha ¦ from {1} to {2}
+с {1}:{2} до {3}:{4} ¦ {1}:{2} dan {3}:{4} gacha ¦ from {1}:{2} to {3}:{4}
+С {1}:{2} до {3}:{4} ¦ {1}:{2} dan {3}:{4} gacha ¦ From {1}:{2} to {3}:{4}
+сегодня с {1}:{2} до {3}:{4} ¦ bugun {1}:{2} dan {3}:{4} gacha ¦ today from {1}:{2} to {3}:{4}
+{1} с {2}:{3} до {4}:{5} ¦ {1} {2}:{3} dan {4}:{5} gacha ¦ {1} from {2}:{3} to {4}:{5}
+{1} с {2}:{3} до {4}:{5}. ¦ {1} {2}:{3} dan {4}:{5} gacha. ¦ {1} from {2}:{3} to {4}:{5}.
+сегодня, {1}:{2} ¦ bugun, {1}:{2} ¦ today, {1}:{2}
+вчера, {1}:{2} ¦ kecha, {1}:{2} ¦ yesterday, {1}:{2}
+Заказ №{1} ¦ Buyurtma №{1} ¦ Order No. {1}
+обязательное поле ¦ majburiy maydon ¦ required
+
+# ---------- вход ----------
+Номер телефона ¦ Telefon raqami ¦ Phone number
+Получить код в SMS ¦ SMS orqali kod olish ¦ Get a code by SMS
+Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя и адрес. ¦ Raqam — buyurtma berganingizdagi raqam. Bizda birinchi marta? Kirgandan keyin ism va manzilni kiriting. ¦ Use the number you gave when ordering. New here? After signing in, enter your name and address.
+Отправили код на ¦ Kod yuborildi: ¦ We sent a code to
+Код из SMS ¦ SMS dagi kod ¦ Code from SMS
+Войти ¦ Kirish ¦ Sign in
+Другой номер ¦ Boshqa raqam ¦ Different number
+Новый код через {1} с ¦ Yangi kod {1} soniyadan keyin ¦ New code in {1} s
+Прислать новый код ¦ Yangi kod yuborish ¦ Send a new code
+SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — {1} → {2} → журнал. ¦ SMS shlyuzi hali sinov rejimida: xabarlar yuborilmaydi, kodni egasi dasturda ko‘radi — {1} → {2} → jurnal. ¦ The SMS gateway is still in test mode: messages are not sent, the owner sees the code in the program — {1} → {2} → log.
+Настройки ¦ Sozlamalar ¦ Settings
+SMS клиентам ¦ Mijozlarga SMS ¦ SMS to clients
+Ritmo: код для входа в кабинет {1}. Никому его не сообщайте. ¦ Ritmo: kabinetga kirish kodi {1}. Uni hech kimga aytmang. ¦ Ritmo: your sign-in code is {1}. Do not share it with anyone.
+Введите номер телефона, например +{1} {2} {3} {4} ¦ Telefon raqamini kiriting, masalan +{1} {2} {3} {4} ¦ Enter your phone number, e.g. +{1} {2} {3} {4}
+Введите {1} цифр из SMS ¦ SMS dagi {1} ta raqamni kiriting ¦ Enter the {1} digits from the SMS
+Неверный код. Осталось попыток: {1} ¦ Kod noto‘g‘ri. Qolgan urinishlar: {1} ¦ Wrong code. Attempts left: {1}
+Неверный код. Запросите новый ¦ Kod noto‘g‘ri. Yangisini so‘rang ¦ Wrong code. Request a new one
+Код устарел — запросите новый ¦ Kod eskirgan — yangisini so‘rang ¦ The code has expired — request a new one
+Слишком много попыток — запросите новый код ¦ Urinishlar juda ko‘p — yangi kod so‘rang ¦ Too many attempts — request a new code
+Новый код можно запросить через {1} с ¦ Yangi kodni {1} soniyadan keyin so‘rash mumkin ¦ You can request a new code in {1} s
+Слишком много кодов на этот номер. Попробуйте позже ¦ Bu raqamga juda ko‘p kod yuborildi. Keyinroq urinib ko‘ring ¦ Too many codes for this number. Please try later
+Слишком много запросов. Попробуйте позже ¦ So‘rovlar juda ko‘p. Keyinroq urinib ko‘ring ¦ Too many requests. Please try later
+Сейчас слишком много запросов. Попробуйте через {1} минут ¦ Hozir so‘rovlar juda ko‘p. {1} daqiqadan keyin urinib ko‘ring ¦ Too many requests right now. Please try again in {1} minutes
+Не удалось отправить SMS. Попробуйте ещё раз через минуту ¦ SMS yuborib bo‘lmadi. Bir daqiqadan keyin qayta urinib ko‘ring ¦ Could not send the SMS. Please try again in a minute
+Кабинет клиента пока закрыт ¦ Mijoz kabineti hozircha yopiq ¦ The client account is closed for now
+Войдите в кабинет ¦ Kabinetga kiring ¦ Please sign in
+Нет связи с сервером. Проверьте интернет ¦ Server bilan aloqa yo‘q. Internetni tekshiring ¦ No connection to the server. Check your internet
+Ошибка {1} ¦ Xato {1} ¦ Error {1}
+Слишком много попыток. Повторите позже ¦ Urinishlar juda ko‘p. Keyinroq qaytaring ¦ Too many attempts. Please try later
+
+# ---------- регистрация ----------
+Давайте познакомимся ¦ Keling, tanishaylik ¦ Let’s get acquainted
+Номер +{1} {2} {3} {4} у нас впервые. Куда привозить питание? ¦ +{1} {2} {3} {4} raqami bizda birinchi marta. Ovqatni qayerga olib kelaylik? ¦ The number +{1} {2} {3} {4} is new to us. Where should we deliver your meals?
+Имя ¦ Ism ¦ First name
+Фамилия ¦ Familiya ¦ Last name
+Район ¦ Tuman ¦ District
+Например, Центр ¦ Masalan, Markaz ¦ For example, Centre
+Адрес ¦ Manzil ¦ Address
+Улица, дом, квартира ¦ Ko‘cha, uy, xonadon ¦ Street, building, apartment
+Ориентир ¦ Mo‘ljal ¦ Landmark
+Подъезд, этаж, рядом с… ¦ Yo‘lak, qavat, yonida… ¦ Entrance, floor, next to…
+Пока новые клиенты оформляются по телефону: ¦ Hozircha yangi mijozlar telefon orqali ro‘yxatdan o‘tadi: ¦ For now new clients sign up by phone:
+Имя: обязательное поле ¦ Ism: majburiy maydon ¦ First name: required
+Адрес: обязательное поле ¦ Manzil: majburiy maydon ¦ Address: required
+Адрес: минимум {1} символов ¦ Manzil: kamida {1} ta belgi ¦ Address: at least {1} characters
+Имя: не более {1} символов ¦ Ism: {1} ta belgidan ko‘p emas ¦ First name: at most {1} characters
+Адрес: не более {1} символов ¦ Manzil: {1} ta belgidan ko‘p emas ¦ Address: at most {1} characters
+Сначала заполните имя и адрес ¦ Avval ism va manzilni kiriting ¦ Please enter your name and address first
+Профиль не найден ¦ Profil topilmadi ¦ Profile not found
+Профиль уже есть ¦ Profil allaqachon bor ¦ The profile already exists
+Регистрация новых клиентов в кабинете пока закрыта — позвоните нам ¦ Kabinetda yangi mijozlarni ro‘yxatdan o‘tkazish hozircha yopiq — bizga qo‘ng‘iroq qiling ¦ Sign-up in the account is closed for now — please call us
+Готово! Теперь можно выбрать рацион ¦ Tayyor! Endi ratsionni tanlash mumkin ¦ Done! Now you can choose a meal plan
+
+# ---------- подписка ----------
+Здравствуйте, ¦ Assalomu alaykum, ¦ Hello,
+Ваша подписка идёт ¦ Obunangiz davom etmoqda ¦ Your subscription is active
+Начинаем {1} ¦ {1}dan boshlaymiz ¦ We start on {1}
+Сейчас подписки нет ¦ Hozir obuna yo‘q ¦ No active subscription
+Выберите рацион ¦ Ratsionni tanlang ¦ Choose a meal plan
+Рацион, срок и первый день — оплатить можно здесь же, через Payme или Click. Привозим вечером накануне, с {1}:{2} до {3}:{4}. ¦ Ratsion, muddat va birinchi kun — to‘lovni shu yerning o‘zida Payme yoki Click orqali qilish mumkin. Bir kun oldin kechqurun, {1}:{2} dan {3}:{4} gacha olib kelamiz. ¦ Meal plan, term and first day — you can pay right here via Payme or Click. We deliver the evening before, from {1}:{2} to {3}:{4}.
+Выбрать рацион ¦ Ratsion tanlash ¦ Choose a meal plan
+завтрак, перекус, обед, полдник, ужин ¦ nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ breakfast, snack, lunch, afternoon snack, dinner
+завтрак, перекус, обед, ужин ¦ nonushta, tamaddi, tushlik, kechki ovqat ¦ breakfast, snack, lunch, dinner
+обед и ужин ¦ tushlik va kechki ovqat ¦ lunch and dinner
+завтрак и перекус ¦ nonushta va tamaddi ¦ breakfast and snack
+~{1} ккал · завтрак, перекус, обед, полдник, ужин ¦ ~{1} kkal · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ ~{1} kcal · breakfast, snack, lunch, afternoon snack, dinner
+~{1} ккал · завтрак, перекус, обед, ужин ¦ ~{1} kkal · nonushta, tamaddi, tushlik, kechki ovqat ¦ ~{1} kcal · breakfast, snack, lunch, dinner
+~{1} ккал · обед и ужин ¦ ~{1} kkal · tushlik va kechki ovqat ¦ ~{1} kcal · lunch and dinner
+~{1} ккал · завтрак и перекус ¦ ~{1} kkal · nonushta va tamaddi ¦ ~{1} kcal · breakfast and snack
+осталось доставить · последний день {1} ¦ yetkazish qoldi · oxirgi kun {1} ¦ left to deliver · last day {1}
+осталось доставить ¦ yetkazish qoldi ¦ left to deliver
+последний день {1} ¦ oxirgi kun {1} ¦ last day {1}
+{1} — {2} ¦ {1} — {2} ¦ {1} — {2}
+Доставлено {1} из {2} ¦ {2} tadan {1} tasi yetkazildi ¦ Delivered {1} of {2}
+Доставлено {1} из {2} дней ¦ {2} kundan {1} kuni yetkazildi ¦ Delivered {1} of {2} days
+Доставлено {1} из {2} дня ¦ {2} kundan {1} kuni yetkazildi ¦ Delivered {1} of {2} days
+Доставлено {1} из {2} день ¦ {2} kundan {1} kuni yetkazildi ¦ Delivered {1} of {2} days
+не застали дома — {1} день ¦ uyda topilmadi — {1} kun ¦ not at home — {1} day|not at home — {1} days
+не застали дома — {1} дня ¦ uyda topilmadi — {1} kun ¦ not at home — {1} days
+не застали дома — {1} дней ¦ uyda topilmadi — {1} kun ¦ not at home — {1} days
+Оплачено ¦ To‘langan ¦ Paid
+Оплачено · {1} ¦ To‘langan · {1} ¦ Paid · {1}
+Оплачено · Payme ¦ To‘langan · Payme ¦ Paid · Payme
+Оплачено · Click ¦ To‘langan · Click ¦ Paid · Click
+Оплачено · наличные ¦ To‘langan · naqd ¦ Paid · cash
+Оплачено · перевод ¦ To‘langan · o‘tkazma ¦ Paid · transfer
+Оплачено · Uzum ¦ To‘langan · Uzum ¦ Paid · Uzum
+Оплачено · QR ¦ To‘langan · QR ¦ Paid · QR
+Оплата курьеру при доставке: ¦ Yetkazib berishda kuryerga to‘lov: ¦ Pay the courier on delivery:
+Ожидает оплаты: ¦ To‘lov kutilmoqda: ¦ Awaiting payment:
+. Если вы уже оплатили, напишите нам — отметим. ¦ . Agar to‘lagan bo‘lsangiz, bizga yozing — belgilab qo‘yamiz. ¦ . If you have already paid, write to us and we will mark it.
+Ближайшая доставка ¦ Eng yaqin yetkazish ¦ Next delivery
+с {1}:{2} до {3}:{4} · питание на {5} ¦ {1}:{2} dan {3}:{4} gacha · {5} uchun ovqat ¦ from {1}:{2} to {3}:{4} · meals for {5}
+с {1}:{2} до {3}:{4} · питание на {5} и {6} ¦ {1}:{2} dan {3}:{4} gacha · {5} va {6} uchun ovqat ¦ from {1}:{2} to {3}:{4} · meals for {5} and {6}
+с {1}:{2} до {3}:{4} · питание на {5}, {6} и {7} ¦ {1}:{2} dan {3}:{4} gacha · {5}, {6} va {7} uchun ovqat ¦ from {1}:{2} to {3}:{4} · meals for {5}, {6} and {7}
+питание на {1} ¦ {1} uchun ovqat ¦ meals for {1}
+питание на {1} и {2} ¦ {1} va {2} uchun ovqat ¦ meals for {1} and {2}
+Дни питания ¦ Ovqatlanish kunlari ¦ Meal days
+доставлено ¦ yetkazildi ¦ delivered
+не застали дома ¦ uyda topilmadi ¦ not at home
+не застали ¦ topilmadi ¦ not at home
+впереди ¦ oldinda ¦ upcoming
+прошёл ¦ o‘tdi ¦ past
+Дальше ¦ Keyingisi ¦ Next
+оплачено ¦ to‘langan ¦ paid
+к оплате ¦ to‘lanadi ¦ to pay
+Продлить подписку ¦ Obunani uzaytirish ¦ Renew subscription
+История подписок · {1} ¦ Obunalar tarixi · {1} ¦ Subscription history · {1}
+пробные ¦ sinov ¦ trial
+завершена · {1}/{2} ¦ yakunlangan · {1}/{2} ¦ finished · {1}/{2}
+остановлена · {1}/{2} ¦ to‘xtatilgan · {1}/{2} ¦ stopped · {1}/{2}
+завершена ¦ yakunlangan ¦ finished
+остановлена ¦ to‘xtatilgan ¦ stopped
+Вопрос, пауза или замена блюда? ¦ Savol, tanaffus yoki taomni almashtirish? ¦ A question, a pause or a dish swap?
+Напишите или позвоните — поможем. ¦ Yozing yoki qo‘ng‘iroq qiling — yordam beramiz. ¦ Write or call us — we will help.
+
+# ---------- вес ----------
+Мой вес ¦ Mening vaznim ¦ My weight
+Записывайте раз в неделю, утром натощак — так видна настоящая динамика. ¦ Haftada bir marta, ertalab nahorga yozib boring — shunda haqiqiy o‘zgarish ko‘rinadi. ¦ Record it once a week, in the morning before breakfast — that shows the real trend.
+Сейчас ¦ Hozir ¦ Now
+Без изменений ¦ O‘zgarishsiz ¦ No change
+−{1} кг с {2} ¦ {2}dan beri −{1} kg ¦ −{1} kg since {2}
++{1} кг с {2} ¦ {2}dan beri +{1} kg ¦ +{1} kg since {2}
+Без изменений с {1} ¦ {1}dan beri o‘zgarishsiz ¦ No change since {1}
+−{1} кг с {2} — отличный результат! ¦ {2}dan beri −{1} kg — ajoyib natija! ¦ −{1} kg since {2} — a great result!
++{1} кг с {2} — отличный результат! ¦ {2}dan beri +{1} kg — ajoyib natija! ¦ +{1} kg since {2} — a great result!
+записано {1} ¦ {1}da yozilgan ¦ recorded on {1}
+Динамика ¦ O‘zgarish ¦ Trend
+Вес с {1} по {2}: от {3} до {4} кг ¦ {1}dan {2}gacha vazn: {3} dan {4} kg gacha ¦ Weight from {1} to {2}: from {3} to {4} kg
+{1}: {2} кг ¦ {1}: {2} kg ¦ {1}: {2} kg
+Записать вес ¦ Vaznni yozish ¦ Record weight
+Вес, кг ¦ Vazn, kg ¦ Weight, kg
+Талия, см ¦ Bel, sm ¦ Waist, cm
+необязательно ¦ ixtiyoriy ¦ optional
+Дата ¦ Sana ¦ Date
+Записи ¦ Yozuvlar ¦ Entries
+менеджер ¦ menejer ¦ manager
+Удалить запись {1} ¦ {1} yozuvini o‘chirish ¦ Delete entry {1}
+талия {1} см ¦ bel {1} sm ¦ waist {1} cm
+Вес записан ¦ Vazn yozildi ¦ Weight saved
+Запись удалена ¦ Yozuv o‘chirildi ¦ Entry deleted
+Введите вес ¦ Vaznni kiriting ¦ Enter your weight
+Вес, кг: от {1} до {2} ¦ Vazn, kg: {1} dan {2} gacha ¦ Weight, kg: from {1} to {2}
+Талия, см: от {1} до {2} ¦ Bel, sm: {1} dan {2} gacha ¦ Waist, cm: from {1} to {2}
+Дата — за последние {1} дней ¦ Sana — oxirgi {1} kun ichida ¦ Date: within the last {1} days
+Запись не найдена или её внёс менеджер ¦ Yozuv topilmadi yoki uni menejer kiritgan ¦ Entry not found or it was added by a manager
+
+# ---------- покупка ----------
+Купить подписку ¦ Obuna sotib olish ¦ Buy a subscription
+Выберите рацион, срок и первый день. Подписка сразу встанет в график доставки. ¦ Ratsion, muddat va birinchi kunni tanlang. Obuna darhol yetkazish jadvaliga tushadi. ¦ Choose a meal plan, term and first day. The subscription goes straight into the delivery schedule.
+{1}. Рацион на весь день ¦ {1}. Butun kunlik ratsion ¦ {1}. Full-day meal plan
+Часть дня ¦ Kunning bir qismi ¦ Part of the day
+{1}. Сколько дней ¦ {1}. Necha kun ¦ {1}. How many days
+{1}. Первый день питания ¦ {1}. Ovqatlanishning birinchi kuni ¦ {1}. First meal day
+{1}. Оплата ¦ {1}. To‘lov ¦ {1}. Payment
+Первый день ¦ Birinchi kun ¦ First day
+Дни питания — с понедельника по субботу. Чем дольше, тем выгоднее. ¦ Ovqatlanish kunlari — dushanbadan shanbagacha. Qancha uzoq bo‘lsa, shuncha foydali. ¦ Meal days are Monday to Saturday. The longer, the better the price.
+Мягкое снижение веса ¦ Yumshoq ozish ¦ Gentle weight loss
+Снижение веса ¦ Vazn kamaytirish ¦ Weight loss
+Баланс и поддержание формы ¦ Muvozanat va qomatni saqlash ¦ Balance and staying in shape
+Поддержание при активном дне ¦ Faol kunda vaznni saqlash ¦ Maintenance for an active day
+Для тренировок ¦ Mashg‘ulotlar uchun ¦ For training
+Много движения и набор ¦ Ko‘p harakat va massa to‘plash ¦ Lots of activity and gaining
+Набор массы ¦ Massa to‘plash ¦ Muscle gain
+Обед и ужин ¦ Tushlik va kechki ovqat ¦ Lunch and dinner
+Завтрак и перекус ¦ Nonushta va tamaddi ¦ Breakfast and snack
+Мягкое снижение веса · завтрак, перекус, обед, ужин ¦ Yumshoq ozish · nonushta, tamaddi, tushlik, kechki ovqat ¦ Gentle weight loss · breakfast, snack, lunch, dinner
+Снижение веса · завтрак, перекус, обед, ужин ¦ Vazn kamaytirish · nonushta, tamaddi, tushlik, kechki ovqat ¦ Weight loss · breakfast, snack, lunch, dinner
+Баланс и поддержание формы · завтрак, перекус, обед, полдник, ужин ¦ Muvozanat va qomatni saqlash · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ Balance and staying in shape · breakfast, snack, lunch, afternoon snack, dinner
+Поддержание при активном дне · завтрак, перекус, обед, полдник, ужин ¦ Faol kunda vaznni saqlash · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ Maintenance for an active day · breakfast, snack, lunch, afternoon snack, dinner
+Для тренировок · завтрак, перекус, обед, полдник, ужин ¦ Mashg‘ulotlar uchun · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ For training · breakfast, snack, lunch, afternoon snack, dinner
+Много движения и набор · завтрак, перекус, обед, полдник, ужин ¦ Ko‘p harakat va massa to‘plash · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ Lots of activity and gaining · breakfast, snack, lunch, afternoon snack, dinner
+Набор массы · завтрак, перекус, обед, полдник, ужин ¦ Massa to‘plash · nonushta, tamaddi, tushlik, peshin tamaddisi, kechki ovqat ¦ Muscle gain · breakfast, snack, lunch, afternoon snack, dinner
+от ¦ dan ¦ from
+в день ¦ kuniga ¦ per day
+вам подходит ¦ sizga mos ¦ right for you
+Пробные {1} дня ¦ Sinov {1} kun ¦ Trial {1} days
+{1} сум · −{2}% ¦ {1} so‘m · −{2}% ¦ {1} UZS · −{2}%
+Привозим вечером накануне, с {1}:{2} до {3}:{4}. ¦ Bir kun oldin kechqurun, {1}:{2} dan {3}:{4} gacha olib kelamiz. ¦ We deliver the evening before, from {1}:{2} to {3}:{4}.
+Привезём сегодня вечером, с {1}:{2} до {3}:{4} — питание приезжает накануне. Заказ до {5}:{6} — можно начать уже завтра. ¦ Bugun kechqurun, {1}:{2} dan {3}:{4} gacha olib kelamiz — ovqat bir kun oldin keladi. {5}:{6} gacha buyurtma bersangiz, ertadan boshlash mumkin. ¦ We will deliver tonight from {1}:{2} to {3}:{4} — meals arrive the evening before. Order before {5}:{6} to start as soon as tomorrow.
+Привезём завтра вечером, с {1}:{2} до {3}:{4} — питание приезжает накануне. Заказ до {5}:{6} — можно начать уже завтра. ¦ Ertaga kechqurun, {1}:{2} dan {3}:{4} gacha olib kelamiz — ovqat bir kun oldin keladi. {5}:{6} gacha buyurtma bersangiz, ertadan boshlash mumkin. ¦ We will deliver tomorrow evening from {1}:{2} to {3}:{4} — meals arrive the evening before. Order before {5}:{6} to start as soon as tomorrow.
+Привезём {1}, {2}, вечером, с {3}:{4} до {5}:{6} — питание приезжает накануне. Заказ до {7}:{8} — можно начать уже завтра. ¦ {1}, {2} kuni kechqurun, {3}:{4} dan {5}:{6} gacha olib kelamiz — ovqat bir kun oldin keladi. {7}:{8} gacha buyurtma bersangiz, ertadan boshlash mumkin. ¦ We will deliver on {1}, {2}, evening, from {3}:{4} to {5}:{6} — meals arrive the evening before. Order before {7}:{8} to start as soon as tomorrow.
+Итого ¦ Jami ¦ Total
+{1} · {2} дней · ≈{3} сум в день ¦ {1} · {2} kun · kuniga ≈{3} so‘m ¦ {1} · {2} days · ≈{3} UZS per day
+{1} · {2} дня · ≈{3} сум в день ¦ {1} · {2} kun · kuniga ≈{3} so‘m ¦ {1} · {2} days · ≈{3} UZS per day
+{1} · {2} день · ≈{3} сум в день ¦ {1} · {2} kun · kuniga ≈{3} so‘m ¦ {1} · {2} days · ≈{3} UZS per day
+{1} · пробные {2} дня · ≈{3} сум в день ¦ {1} · sinov {2} kun · kuniga ≈{3} so‘m ¦ {1} · trial {2} days · ≈{3} UZS per day
+Первый день — {1}, первая доставка — {2} с {3}:{4} до {5}:{6} ¦ Birinchi kun — {1}, birinchi yetkazish — {2}, {3}:{4} dan {5}:{6} gacha ¦ First day: {1}, first delivery: {2} from {3}:{4} to {5}:{6}
+Первый день — {1}, первая доставка — сегодня с {2}:{3} до {4}:{5} ¦ Birinchi kun — {1}, birinchi yetkazish — bugun {2}:{3} dan {4}:{5} gacha ¦ First day: {1}, first delivery: today from {2}:{3} to {4}:{5}
+Первый день — {1}, первая доставка — {2} с {3}:{4} до {5}:{6}. Оплата — курьеру при доставке. ¦ Birinchi kun — {1}, birinchi yetkazish — {2}, {3}:{4} dan {5}:{6} gacha. To‘lov — yetkazishda kuryerga. ¦ First day: {1}, first delivery: {2} from {3}:{4} to {5}:{6}. Pay the courier on delivery.
+Первый день — {1}, первая доставка — сегодня с {2}:{3} до {4}:{5}. Оплата — курьеру при доставке. ¦ Birinchi kun — {1}, birinchi yetkazish — bugun {2}:{3} dan {4}:{5} gacha. To‘lov — yetkazishda kuryerga. ¦ First day: {1}, first delivery: today from {2}:{3} to {4}:{5}. Pay the courier on delivery.
+Оплатить через Payme ¦ Payme orqali to‘lash ¦ Pay with Payme
+Оплатить через Click ¦ Click orqali to‘lash ¦ Pay with Click
+Оплатить через Payme (тест) ¦ Payme orqali to‘lash (sinov) ¦ Pay with Payme (test)
+Оформить, оплачу курьеру наличными ¦ Rasmiylashtirish, kuryerga naqd to‘layman ¦ Order and pay the courier in cash
+Откроется страница платёжной системы. После оплаты вернётесь сюда — подписка появится сразу. ¦ To‘lov tizimi sahifasi ochiladi. To‘lovdan keyin shu yerga qaytasiz — obuna darhol paydo bo‘ladi. ¦ The payment page will open. After paying you will come back here and the subscription will appear right away.
+Онлайн-оплата скоро появится. Чтобы оформить подписку сейчас, позвоните или напишите нам: ¦ Onlayn to‘lov tez orada paydo bo‘ladi. Obunani hozir rasmiylashtirish uchun bizga qo‘ng‘iroq qiling yoki yozing: ¦ Online payment is coming soon. To subscribe now, call or write to us:
+Цены пока не заданы — позвоните нам. ¦ Narxlar hali belgilanmagan — bizga qo‘ng‘iroq qiling. ¦ Prices are not set yet — please call us.
+Подписка оформлена ¦ Obuna rasmiylashtirildi ¦ Subscription confirmed
+Проверяем оплату ¦ To‘lovni tekshiryapmiz ¦ Checking the payment
+Ждём подтверждения от платёжной системы — обычно это несколько секунд… ¦ To‘lov tizimidan tasdiq kutyapmiz — odatda bir necha soniya… ¦ Waiting for confirmation from the payment system — usually a few seconds…
+Оплата прошла ¦ To‘lov amalga oshdi ¦ Payment received
+Оплата пока не подтверждена. Если деньги списались, подписка появится здесь в течение нескольких минут. Если нет — попробуйте ещё раз или напишите нам. ¦ To‘lov hali tasdiqlanmadi. Agar pul yechilgan bo‘lsa, obuna bir necha daqiqada shu yerda paydo bo‘ladi. Agar yo‘q bo‘lsa — qayta urinib ko‘ring yoki bizga yozing. ¦ The payment is not confirmed yet. If the money was charged, the subscription will appear here within a few minutes. If not, try again or write to us.
+Подписка {1} на {2} дней оформлена. Первый день — {3}, первая доставка — {4} с {5}:{6} до {7}:{8}. ¦ {1} obunasi {2} kunga rasmiylashtirildi. Birinchi kun — {3}, birinchi yetkazish — {4}, {5}:{6} dan {7}:{8} gacha. ¦ Your {1} subscription for {2} days is confirmed. First day: {3}, first delivery: {4} from {5}:{6} to {7}:{8}.
+Подписка {1} на {2} дня оформлена. Первый день — {3}, первая доставка — {4} с {5}:{6} до {7}:{8}. ¦ {1} obunasi {2} kunga rasmiylashtirildi. Birinchi kun — {3}, birinchi yetkazish — {4}, {5}:{6} dan {7}:{8} gacha. ¦ Your {1} subscription for {2} days is confirmed. First day: {3}, first delivery: {4} from {5}:{6} to {7}:{8}.
+Подписка {1} на {2} дней оформлена. Первый день — {3}, первая доставка — сегодня с {4}:{5} до {6}:{7}. ¦ {1} obunasi {2} kunga rasmiylashtirildi. Birinchi kun — {3}, birinchi yetkazish — bugun {4}:{5} dan {6}:{7} gacha. ¦ Your {1} subscription for {2} days is confirmed. First day: {3}, first delivery: today from {4}:{5} to {6}:{7}.
+Подписка {1} на {2} дня оформлена. Первый день — {3}, первая доставка — сегодня с {4}:{5} до {6}:{7}. ¦ {1} obunasi {2} kunga rasmiylashtirildi. Birinchi kun — {3}, birinchi yetkazish — bugun {4}:{5} dan {6}:{7} gacha. ¦ Your {1} subscription for {2} days is confirmed. First day: {3}, first delivery: today from {4}:{5} to {6}:{7}.
+Этот рацион сейчас не продаётся ¦ Bu ratsion hozir sotilmaydi ¦ This meal plan is not on sale right now
+Выберите {1}, {2} или {3} дня ¦ {1}, {2} yoki {3} kunni tanlang ¦ Choose {1}, {2} or {3} days
+Пробные дни уже были — выберите подписку на {1}, {2} или {3} дня ¦ Sinov kunlari allaqachon bo‘lgan — {1}, {2} yoki {3} kunlik obunani tanlang ¦ You have already had the trial — choose a {1}, {2} or {3}-day subscription
+Ближайший первый день — {1} ¦ Eng yaqin birinchi kun — {1} ¦ The earliest first day is {1}
+Первый день — не позже чем через {1} дней ¦ Birinchi kun — {1} kundan kechiktirmay ¦ The first day must be within {1} days
+В этот день мы не готовим — выберите другой ¦ Bu kuni biz ovqat tayyorlamaymiz — boshqa kunni tanlang ¦ We do not cook on this day — please choose another
+Этот способ оплаты пока недоступен ¦ Bu to‘lov usuli hozircha mavjud emas ¦ This payment method is not available yet
+Цена не задана — позвоните нам ¦ Narx belgilanmagan — bizga qo‘ng‘iroq qiling ¦ The price is not set — please call us
+Заказ не найден ¦ Buyurtma topilmadi ¦ Order not found
+Способ оплаты: недопустимое значение ¦ To‘lov usuli: noto‘g‘ri qiymat ¦ Payment method: invalid value
+
+# ---------- подбор рациона ----------
+Подберём рацион под вас ¦ Sizga mos ratsion tanlaymiz ¦ Let’s find the right meal plan for you
+Ответьте на несколько вопросов — посчитаем норму калорий и подскажем, какой рацион подходит. ¦ Bir nechta savolga javob bering — kaloriya me’yorini hisoblab, qaysi ratsion mosligini aytamiz. ¦ Answer a few questions and we will calculate your calorie needs and suggest a meal plan.
+Ваша цель ¦ Maqsadingiz ¦ Your goal
+Похудеть ¦ Ozish ¦ Lose weight
+Держать вес ¦ Vaznni saqlash ¦ Keep my weight
+Набрать массу ¦ Massa to‘plash ¦ Gain weight
+Что привозить ¦ Nima olib kelaylik ¦ What to deliver
+Весь день ¦ Butun kun ¦ Whole day
+{1}–{2} приёмов ¦ {1}–{2} mahal ¦ {1}–{2} meals
+Пол ¦ Jins ¦ Sex
+Женщина ¦ Ayol ¦ Female
+Мужчина ¦ Erkak ¦ Male
+Возраст, лет ¦ Yosh ¦ Age, years
+Рост, см ¦ Bo‘y, sm ¦ Height, cm
+Активность ¦ Faollik ¦ Activity
+Почти без движения ¦ Deyarli harakatsiz ¦ Barely active
+офис, без тренировок ¦ ofis, mashg‘ulotsiz ¦ office, no workouts
+Лёгкая ¦ Yengil ¦ Light
+{1}–{2} тренировки в неделю или много хожу ¦ haftasiga {1}–{2} ta mashg‘ulot yoki ko‘p yuraman ¦ {1}–{2} workouts a week or I walk a lot
+Средняя ¦ O‘rtacha ¦ Moderate
+{1}–{2} тренировок в неделю ¦ haftasiga {1}–{2} ta mashg‘ulot ¦ {1}–{2} workouts a week
+Высокая ¦ Yuqori ¦ High
+Очень высокая ¦ Juda yuqori ¦ Very high
+спорт дважды в день или тяжёлый труд ¦ kuniga ikki marta sport yoki og‘ir mehnat ¦ training twice a day or hard physical work
+Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача. ¦ Jins, yosh, bo‘y va vaznni kiritmasangiz ham bo‘ladi — unda maqsadga qarab maslahat beramiz. Hisob taxminiy (Mifflin — San Jeor formulasi) va shifokor maslahatining o‘rnini bosmaydi. ¦ You can skip sex, age, height and weight — then we will suggest by goal. The estimate is approximate (Mifflin–St Jeor formula) and does not replace a doctor’s advice.
+Подобрать рацион ¦ Ratsion tanlash ¦ Find my meal plan
+Выберу сам ¦ O‘zim tanlayman ¦ I’ll choose myself
+Не знаете, какой рацион взять? ¦ Qaysi ratsionni olishni bilmayapsizmi? ¦ Not sure which meal plan to pick?
+Ответьте на пару вопросов — подскажем. ¦ Bir-ikki savolga javob bering — maslahat beramiz. ¦ Answer a couple of questions and we will suggest one.
+Подобрать ¦ Tanlash ¦ Find
+Вам подходит ¦ Sizga mos ¦ Right for you
+· ваша норма ~{1} ккал ¦ · me’yoringiz ~{1} kkal ¦ · your target ~{1} kcal
+Выбрать {1} ¦ {1}ni tanlash ¦ Choose {1}
+выбран ниже ¦ quyida tanlangan ¦ selected below
+Изменить ответы ¦ Javoblarni o‘zgartirish ¦ Change answers
+Выберите цель ¦ Maqsadni tanlang ¦ Choose a goal
+Подобрали: {1} ¦ Tanlandi: {1} ¦ Suggested: {1}
+Ответы сохранены ¦ Javoblar saqlandi ¦ Answers saved
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный рацион, который не выше нормы. Если есть только наш рацион — примерно −{6} кг в неделю. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — ~{5} kkal: me’yordan oshmaydigan eng to‘yimli ratsion. Faqat bizning ratsion bilan — haftasiga taxminan −{6} kg. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} is ~{5} kcal: the most filling plan that stays within your target. Eating only our meals, about −{6} kg a week.
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный рацион, который не выше нормы. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — ~{5} kkal: me’yordan oshmaydigan eng to‘yimli ratsion. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} is ~{5} kcal: the most filling plan that stays within your target.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый лёгкий рацион, который не ниже нормы. Примерно +{6} кг в неделю. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: me’yordan kam bo‘lmagan eng yengil ratsion. Haftasiga taxminan +{6} kg. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal: the lightest plan that still meets your target. About +{6} kg a week.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый лёгкий рацион, который не ниже нормы. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: me’yordan kam bo‘lmagan eng yengil ratsion. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal: the lightest plan that still meets your target.
+Ваша норма — около {1} ккал в день. {2} — ~{3} ккал: ближе всего к норме. ¦ Me’yoringiz — kuniga taxminan {1} kkal. {2} — ~{3} kkal: me’yorga eng yaqin. ¦ Your target is about {1} kcal a day. {2} is ~{3} kcal, the closest to your target.
+Ваша норма — около {1} ккал в день. {2} — ~{3} ккал: ближе всего к норме. До нормы не хватает ~{4} ккал — добавьте свой перекус. ¦ Me’yoringiz — kuniga taxminan {1} kkal. {2} — ~{3} kkal: me’yorga eng yaqin. Me’yorgacha ~{4} kkal yetmaydi — o‘zingizdan tamaddi qo‘shing. ¦ Your target is about {1} kcal a day. {2} is ~{3} kcal, the closest to your target. You are ~{4} kcal short — add a snack of your own.
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — обед и ужин, ~{5} ккал. Остальное — ~{6} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — tushlik va kechki ovqat, ~{5} kkal. Qolgan ~{6} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} covers lunch and dinner, ~{5} kcal. The remaining ~{6} kcal are your own meals.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — обед и ужин, ~{5} ккал. Остальное — ~{6} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — tushlik va kechki ovqat, ~{5} kkal. Qolgan ~{6} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} covers lunch and dinner, ~{5} kcal. The remaining ~{6} kcal are your own meals.
+Ваша норма — около {1} ккал в день. {2} — обед и ужин, ~{3} ккал. Остальное — ~{4} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal. {2} — tushlik va kechki ovqat, ~{3} kkal. Qolgan ~{4} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day. {2} covers lunch and dinner, ~{3} kcal. The remaining ~{4} kcal are your own meals.
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — завтрак и перекус, ~{5} ккал. Остальное — ~{6} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — nonushta va tamaddi, ~{5} kkal. Qolgan ~{6} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} covers breakfast and a snack, ~{5} kcal. The remaining ~{6} kcal are your own meals.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — завтрак и перекус, ~{5} ккал. Остальное — ~{6} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — nonushta va tamaddi, ~{5} kkal. Qolgan ~{6} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} covers breakfast and a snack, ~{5} kcal. The remaining ~{6} kcal are your own meals.
+Ваша норма — около {1} ккал в день. {2} — завтрак и перекус, ~{3} ккал. Остальное — ~{4} ккал — ваши приёмы пищи. ¦ Me’yoringiz — kuniga taxminan {1} kkal. {2} — nonushta va tamaddi, ~{3} kkal. Qolgan ~{4} kkal — o‘z ovqatingiz. ¦ Your target is about {1} kcal a day. {2} covers breakfast and a snack, ~{3} kcal. The remaining ~{4} kcal are your own meals.
+{1} — обед и ужин, ~{2} ккал. ¦ {1} — tushlik va kechki ovqat, ~{2} kkal. ¦ {1} covers lunch and dinner, ~{2} kcal.
+{1} — завтрак и перекус, ~{2} ккал. ¦ {1} — nonushta va tamaddi, ~{2} kkal. ¦ {1} covers breakfast and a snack, ~{2} kcal.
+Для цели {1} обычно берут {2} (~{3} ккал). Укажите пол, возраст, рост, вес и активность — подберём точно по вашей норме. ¦ {1} maqsadi uchun odatda {2} olinadi (~{3} kkal). Jins, yosh, bo‘y, vazn va faollikni kiriting — me’yoringizga aniq mos ratsion tanlaymiz. ¦ For the goal {1} people usually take {2} (~{3} kcal). Enter your sex, age, height, weight and activity and we will match your exact needs.
+ИМТ ниже {1} — худеть не советуем, норма посчитана на поддержание веса. ¦ TVI {1} dan past — ozishni tavsiya qilmaymiz, me’yor vaznni saqlash uchun hisoblangan. ¦ Your BMI is below {1} — we do not recommend losing weight, so the target is set for maintenance.
+Расчёт — для взрослых; до {1} лет норму лучше согласовать с врачом. ¦ Hisob kattalar uchun; {1} yoshgacha me’yorni shifokor bilan kelishgan ma’qul. ¦ The estimate is for adults; under {1}, please agree the target with a doctor.
+Цель: обязательное поле ¦ Maqsad: majburiy maydon ¦ Goal: required
+Цель: недопустимое значение ¦ Maqsad: noto‘g‘ri qiymat ¦ Goal: invalid value
+Приёмы пищи: обязательное поле ¦ Ovqatlanish: majburiy maydon ¦ Meals: required
+Пол: обязательное поле ¦ Jins: majburiy maydon ¦ Sex: required
+Пол: недопустимое значение ¦ Jins: noto‘g‘ri qiymat ¦ Sex: invalid value
+Возраст: обязательное поле ¦ Yosh: majburiy maydon ¦ Age: required
+Возраст: не меньше {1} ¦ Yosh: kamida {1} ¦ Age: at least {1}
+Возраст: не больше {1} ¦ Yosh: ko‘pi bilan {1} ¦ Age: at most {1}
+Возраст: требуется целое число ¦ Yosh: butun son kiriting ¦ Age: whole number required
+Рост: обязательное поле ¦ Bo‘y: majburiy maydon ¦ Height: required
+Рост: не меньше {1} ¦ Bo‘y: kamida {1} ¦ Height: at least {1}
+Рост: не больше {1} ¦ Bo‘y: ko‘pi bilan {1} ¦ Height: at most {1}
+Рост: требуется целое число ¦ Bo‘y: butun son kiriting ¦ Height: whole number required
+Вес: обязательное поле ¦ Vazn: majburiy maydon ¦ Weight: required
+Вес: от {1} до {2} кг ¦ Vazn: {1} dan {2} kg gacha ¦ Weight: from {1} to {2} kg
+Активность: недопустимое значение ¦ Faollik: noto‘g‘ri qiymat ¦ Activity: invalid value
+
+# ---------- новости и push ----------
+Доставка, оплата, окончание подписки. ¦ Yetkazish, to‘lov, obuna tugashi. ¦ Delivery, payment, subscription ending.
+Пока новостей нет. Здесь появятся сообщения о доставке и оплате. ¦ Hozircha yangiliklar yo‘q. Bu yerda yetkazish va to‘lov haqida xabarlar paydo bo‘ladi. ¦ No news yet. Messages about delivery and payment will appear here.
+Уведомления на телефон ¦ Telefonga bildirishnomalar ¦ Phone notifications
+Сообщим, когда везём питание и когда подписка заканчивается. ¦ Ovqatni olib kelayotganimizda va obuna tugayotganida xabar beramiz. ¦ We will tell you when meals are on the way and when your subscription is ending.
+Включить ¦ Yoqish ¦ Turn on
+Уведомления включены ¦ Bildirishnomalar yoqilgan ¦ Notifications are on
+Сообщим о доставке и окончании подписки. ¦ Yetkazish va obuna tugashi haqida xabar beramiz. ¦ We will notify you about deliveries and when your subscription ends.
+Проверить ¦ Tekshirish ¦ Test
+Выключить ¦ O‘chirish ¦ Turn off
+Уведомления выключены ¦ Bildirishnomalar o‘chirildi ¦ Notifications are off
+Уведомления не разрешены ¦ Bildirishnomalarga ruxsat berilmadi ¦ Notifications are not allowed
+Отправили — уведомление сейчас придёт ¦ Yuborildi — bildirishnoma hozir keladi ¦ Sent — the notification is on its way
+Не получилось — выключите и включите уведомления ¦ Bo‘lmadi — bildirishnomalarni o‘chirib, qayta yoqing ¦ That did not work — turn notifications off and on again
+Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу. ¦ Bildirishnomalar brauzer sozlamalarida taqiqlangan. ritmo-app.uz uchun ruxsat bering va sahifani yangilang. ¦ Notifications are blocked in your browser settings. Allow them for ritmo-app.uz and reload the page.
+Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS. ¦ Bu brauzer bildirishnomalarni qo‘llab-quvvatlamaydi. Yangiliklar baribir shu yerda va SMS da bo‘ladi. ¦ This browser does not support notifications. News will still be here and in SMS.
+На iPhone уведомления работают, когда кабинет добавлен на экран {1}: ¦ iPhone da bildirishnomalar kabinet {1} ekraniga qo‘shilganda ishlaydi: ¦ On iPhone notifications work when the account is added to the {1} screen:
+Домой ¦ Uy ¦ Home
+Поделиться ¦ Ulashish ¦ Share
+На экран „Домой“ ¦ „Uy“ ekraniga ¦ Add to Home Screen
+Нажмите {1} внизу Safari. ¦ Safari pastidagi {1} tugmasini bosing. ¦ Tap {1} at the bottom of Safari.
+Выберите {1}. ¦ {1} bandini tanlang. ¦ Choose {1}.
+Откройте Ritmo с экрана {1} и включите уведомления здесь. ¦ Ritmo ni {1} ekranidan oching va bildirishnomalarni shu yerda yoqing. ¦ Open Ritmo from the {1} screen and turn on notifications here.
+Этот браузер не поддерживает уведомления ¦ Bu brauzer bildirishnomalarni qo‘llab-quvvatlamaydi ¦ This browser does not support notifications
+Неверные ключи уведомлений ¦ Bildirishnoma kalitlari noto‘g‘ri ¦ Invalid notification keys
+Уведомления включены: здесь будут новости о доставке и подписке. ¦ Bildirishnomalar yoqildi: bu yerda yetkazish va obuna haqida yangiliklar bo‘ladi. ¦ Notifications are on: you will get news about deliveries and your subscription here.
+
+# ---------- профиль ----------
+Не едите ¦ Yemaysiz ¦ You don’t eat
+Чтобы изменить адрес или исключить продукты, напишите нам — поменяем. ¦ Manzilni o‘zgartirish yoki mahsulotlarni chiqarib tashlash uchun bizga yozing — o‘zgartiramiz. ¦ To change your address or exclude foods, write to us and we will update it.
+Совет: добавьте кабинет на экран {1} — {2} → {3}. ¦ Maslahat: kabinetni {1} ekraniga qo‘shing — {2} → {3}. ¦ Tip: add the account to your {1} screen — {2} → {3}.
+Совет: добавьте кабинет на главный экран — меню браузера → {1} или {2}. ¦ Maslahat: kabinetni bosh ekranga qo‘shing — brauzer menyusi → {1} yoki {2}. ¦ Tip: add the account to your home screen — browser menu → {1} or {2}.
+Установить приложение ¦ Ilovani o‘rnatish ¦ Install app
+Добавить на главный экран ¦ Bosh ekranga qo‘shish ¦ Add to home screen
+
+# ---------- уведомления (тексты сервера) ----------
+Сегодня привезём питание ¦ Bugun ovqat olib kelamiz ¦ Your meals arrive today
+С {1}:{2} до {3}:{4} — {5} на {6}. ¦ {1}:{2} dan {3}:{4} gacha — {6} uchun {5}. ¦ From {1}:{2} to {3}:{4}: {5} for {6}.
+С {1}:{2} до {3}:{4} — {5} на {6} и {7}. ¦ {1}:{2} dan {3}:{4} gacha — {6} va {7} uchun {5}. ¦ From {1}:{2} to {3}:{4}: {5} for {6} and {7}.
+С {1}:{2} до {3}:{4} — {5} на {6}, {7} и {8}. ¦ {1}:{2} dan {3}:{4} gacha — {6}, {7} va {8} uchun {5}. ¦ From {1}:{2} to {3}:{4}: {5} for {6}, {7} and {8}.
+Питание доставлено ¦ Ovqat yetkazildi ¦ Meals delivered
+Привезли {1} на {2} ¦ {2} uchun {1} olib kelindi ¦ We delivered {1} for {2}
+Привезли {1} на {2} и {3} ¦ {2} va {3} uchun {1} olib kelindi ¦ We delivered {1} for {2} and {3}
+Привезли {1} на {2}, {3} и {4} ¦ {2}, {3} va {4} uchun {1} olib kelindi ¦ We delivered {1} for {2}, {3} and {4}
+Осталось доставить {1} день ¦ Yana {1} kun yetkaziladi ¦ {1} day left to deliver|{1} days left to deliver
+Осталось доставить {1} дня ¦ Yana {1} kun yetkaziladi ¦ {1} days left to deliver
+Осталось доставить {1} дней ¦ Yana {1} kun yetkaziladi ¦ {1} days left to deliver
+Это последняя доставка по подписке ¦ Bu obuna bo‘yicha oxirgi yetkazish ¦ This is the last delivery of your subscription
+Приятного аппетита! ¦ Yoqimli ishtaha! ¦ Enjoy your meal!
+Подписка заканчивается {1} ¦ Obuna {1} kuni tugaydi ¦ Your subscription ends on {1}
+Осталось {1} день питания {2} ¦ {2} bo‘yicha yana {1} kunlik ovqat qoldi ¦ {1} day of {2} left|{1} days of {2} left
+Осталось {1} дня питания {2} ¦ {2} bo‘yicha yana {1} kunlik ovqat qoldi ¦ {1} days of {2} left
+Осталось {1} дней питания {2} ¦ {2} bo‘yicha yana {1} kunlik ovqat qoldi ¦ {1} days of {2} left
+Продлить можно здесь, в разделе {1} ¦ Uzaytirish mumkin — shu yerda, {1} bo‘limida ¦ You can renew here, in the {1} section
+Продлить можно здесь, в разделе {1}. ¦ Uzaytirish mumkin — shu yerda, {1} bo‘limida. ¦ You can renew here, in the {1} section.
+Оплата получена, подписка оформлена ¦ To‘lov qabul qilindi, obuna rasmiylashtirildi ¦ Payment received, subscription confirmed
+{1}, {2} дн. с {3}. Первая доставка — {4} с {5}:{6} до {7}:{8}. ¦ {1}, {2} kun, {3}dan. Birinchi yetkazish — {4}, {5}:{6} dan {7}:{8} gacha. ¦ {1}, {2} days from {3}. First delivery: {4} from {5}:{6} to {7}:{8}.
+{1}, {2} дн. с {3}. Первая доставка — {4} с {5}:{6} до {7}:{8}. Курьеру — {9} сум. ¦ {1}, {2} kun, {3}dan. Birinchi yetkazish — {4}, {5}:{6} dan {7}:{8} gacha. Kuryerga — {9} so‘m. ¦ {1}, {2} days from {3}. First delivery: {4} from {5}:{6} to {7}:{8}. Pay the courier {9} UZS.
+{1} — {2}, {3} дней ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} days
+{1} — {2}, {3} дня ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} days
+{1} — {2}, {3} день ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} day

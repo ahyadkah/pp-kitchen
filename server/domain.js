@@ -8,6 +8,7 @@ const geo = require('./geo');
 const MENU = require('./menu.json');
 const sms = require('./sms');
 const notices = require('./notices');
+const i18n = require('./i18n');
 
 const PLANS = ['mini', 'lite', 'bal', 'bal2', 'sport', 'max', 'mass', 'ou', 'brk'];
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
@@ -44,6 +45,22 @@ const DEF_CFG = {
   // кабинет клиента (/my): открыт; наличные курьеру при покупке — выключены; заказ на завтра — до 15:00; новые клиенты могут зарегистрироваться
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
 };
+/** SMS на узбекском и английском по умолчанию (владелец может заменить в «Настройках»). Узбекская кириллица —
+    из латиницы автоматически. Без длинных тире и «ёлочек»: латиница тогда идёт в кодировке GSM — 153 знака в части. */
+const SMS_TX = {
+  delivery: {
+    uz: 'Assalomu alaykum, {имя}! Bugun 19:00-22:00 da {дни} uchun ovqatingizni yetkazamiz. Ritmo, {телефон}',
+    en: 'Hello, {имя}! Today from 19:00 to 22:00 we will deliver your meals for {дни}. Enjoy your meal! Ritmo, {телефон}',
+  },
+  renew: {
+    uz: 'Assalomu alaykum, {имя}! {рацион} obunangiz {дата} kuni tugaydi. Uzaytirish uchun: {телефон}. Ritmo',
+    en: 'Hello, {имя}! Your {рацион} subscription ends on {дата}. We will be glad to renew it for you: {телефон}. Ritmo',
+  },
+  welcome: {
+    uz: 'Assalomu alaykum, {имя}! {рацион} obunasi rasmiylashtirildi. Birinchi yetkazish: {доставка}, 19:00-22:00. Ritmo',
+    en: 'Hello, {имя}! Thank you for choosing Ritmo. Your {рацион} subscription is set up, first delivery on {доставка} from 19:00 to 22:00.',
+  },
+};
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
 const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
 
@@ -67,7 +84,12 @@ const SMS_OLD = {
   welcome: ['Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.', 'Ritmo: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22'],
 };
 function smsCfg(x) {
-  const D = DEF_CFG.sms, v = x || {}, part = (k) => { const o = { ...D[k], ...(v[k] || {}) }; if (SMS_OLD[k].includes(o.text)) o.text = D[k].text; return o; };
+  const D = DEF_CFG.sms, v = x || {}, part = (k) => {
+    const o = { ...D[k], ...(v[k] || {}) }; if (SMS_OLD[k].includes(o.text)) o.text = D[k].text;
+    // тексты на других языках: пусто — текст по умолчанию (SMS_TX)
+    o.tx = { uz: '', en: '', ...((v[k] || {}).tx || {}) };
+    return o;
+  };
   return { ...D, ...v, delivery: part('delivery'), renew: part('renew'), welcome: part('welcome') };
 }
 function cfg() {
@@ -146,7 +168,7 @@ function state(me) {
   }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
     const pn = isO ? sms.normPhone(c.phone) : null;
-    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '' };
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru' };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -195,6 +217,7 @@ function clientFields(body) {
     addr: str(body, 'addr', 'Адрес', 200), mark: str(body, 'mark', 'Ориентир', 200), src: str(body, 'src', 'Источник', 60),
     promo: str(body, 'promo', 'Промокод', 40), excl: str(body, 'excl', 'Исключения', 200), note: str(body, 'note', 'Заметка', 1000),
     geo: geo.read(body, false), sms_off: V.bool(body, 'sms_off', false) ? 1 : 0,
+    lang: V.oneOf(body, 'lang', ['', ...i18n.LANGS], { label: 'Язык', def: '' }),
   };
 }
 function createClient(me, body) {
@@ -203,8 +226,8 @@ function createClient(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const g = f.geo || { lat: null, lng: null };
-    db.run('INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, promo, excl, note, sms_off, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, t, t);
+    db.run('INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, promo, excl, note, sms_off, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, f.lang === 'ru' ? '' : f.lang, t, t);
     bump(); auth.audit(me.id, 'client_create', 'client', id, 'ok');
     return { id };
   });
@@ -215,8 +238,8 @@ function updateClient(me, id, body) {
   const f = clientFields(body);
   const g = f.geo || { lat: cur.lat, lng: cur.lng };
   return db.tx(() => {
-    db.run('UPDATE clients SET name=?, first_name=?, last_name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, sms_off=?, updated_at=? WHERE id=?',
-      f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, now(), id);
+    db.run('UPDATE clients SET name=?, first_name=?, last_name=?, phone=?, district=?, addr=?, mark=?, lat=?, lng=?, src=?, promo=?, excl=?, note=?, sms_off=?, lang=?, updated_at=? WHERE id=?',
+      f.name, f.first_name, f.last_name, f.phone, f.district, f.addr, f.mark, g.lat, g.lng, f.src, f.promo, f.excl, f.note, f.sms_off, body.lang === undefined ? cur.lang : f.lang === 'ru' ? '' : f.lang, now(), id);
     bump(); return { id };
   });
 }
@@ -723,10 +746,19 @@ const telShort = (p) => String(p || '').replace(/[^\d+]/g, '');
 function smsWorst(text, phone) {
   return smsFill(text, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) }).length;
 }
-/** Страховка при отправке: не длиннее SMS_MAX знаков — обрезаем по слову. */
+const SMS_MAX_GSM = 306; // латиница без особых знаков: 2 части по 153
+const smsMax = (t) => (/[^\x00-\x7F]/.test(t) ? SMS_MAX : SMS_MAX_GSM);
+/** Проверка шаблона на языке lang с самыми длинными подстановками: длина и предел для 2 SMS. */
+function smsCheckLang(tpl, phone, lang) {
+  const l = i18n.norm(lang);
+  const t = smsText({ x: { text: tpl, tx: { uz: tpl, en: tpl } } }, 'x', l === 'uzc' ? 'uz' : l, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) });
+  const out = l === 'uzc' ? i18n.toCyr(t) : t;
+  return { len: out.length, max: smsMax(out) };
+}
+/** Страховка при отправке: не длиннее 2 SMS (134 знака кириллицей, 306 латиницей) — обрезаем по слову. */
 function smsFit(text) {
-  const t = String(text).trim(); if (t.length <= SMS_MAX) return t;
-  const cut = t.slice(0, SMS_MAX), sp = cut.lastIndexOf(' ');
+  const t = String(text).trim(), max = smsMax(t); if (t.length <= max) return t;
+  const cut = t.slice(0, max), sp = cut.lastIndexOf(' ');
   return (sp > 40 ? cut.slice(0, sp) : cut).replace(/[\s,.;:–—-]+$/, '');
 }
 /** Отправить одно SMS и записать в журнал. С тем же kind и ref второе не уходит (уникальный индекс). */
@@ -745,6 +777,34 @@ async function smsSend({ kind, ref = '', client: cl = null, phone, text: raw, st
   }
 }
 /** Что пора отправить сейчас (час по Ташкенту hh). Демо-клиенты и отказавшиеся от SMS не получают ничего. */
+/** Шаблон SMS на языке клиента: русский — из настроек, узбекский и английский — из настроек или по умолчанию. */
+function smsTpl(S, k, lang) {
+  const l = i18n.norm(lang);
+  if (l === 'ru') return S[k].text;
+  const base = l === 'uzc' ? 'uz' : l, t = (S[k].tx && S[k].tx[base]) || SMS_TX[k][base];
+  return l === 'uzc' ? i18n.toCyr(t) : t;
+}
+/** Кириллица → латиница для имени в SMS на узбекском (латиница) и английском: «Нигора» → «Nigora». */
+const LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya', ў: "o'", қ: 'q', ғ: "g'", ҳ: 'h' };
+function toLat(w) {
+  return String(w).replace(/[А-Яа-яЁёЎўҚқҒғҲҳ]/g, (ch, i, str) => {
+    const lo = ch.toLowerCase(); let r = LAT[lo] ?? lo;
+    if (lo === 'е' && (i === 0 || /[аеёиоуыэюяў\s]/i.test(str[i - 1]))) r = 'ye';
+    return ch !== lo ? r.charAt(0).toUpperCase() + r.slice(1) : r;
+  });
+}
+/** Подстановки SMS на языке клиента: даты и дни — на его языке, имя — латиницей для латинских языков. */
+function smsVars(lang, v) {
+  const l = i18n.norm(lang), o = { ...v };
+  if (l === 'ru') return o;
+  for (const k of ['дата', 'дни', 'доставка']) if (o[k] != null) o[k] = i18n.tr(String(o[k]), l);
+  if ((l === 'uz' || l === 'en') && o.имя) o.имя = toLat(o.имя);
+  return o;
+}
+function smsText(S, k, lang, v) {
+  const l = i18n.norm(lang), t = smsFill(smsTpl(S, k, l), smsVars(l, v));
+  return l === 'uz' || l === 'en' ? i18n.smsSafe(t) : t;
+}
 function smsDue(c, T, hh) {
   const S = c.sms, out = [], phone = smsPhone(c);
   const cls = new Map(db.all('SELECT * FROM clients WHERE deleted_at IS NULL AND demo = 0 AND sms_off = 0').filter((x) => sms.normPhone(x.phone)).map((x) => [x.id, x]));
@@ -754,7 +814,7 @@ function smsDue(c, T, hh) {
     for (const s of subs) {
       const ds = eatDaysOf(s, c).filter((d) => eveOfSub(s, d, c) === T); if (!ds.length) continue;
       const cl = cls.get(s.client_id);
-      out.push({ kind: 'delivery', ref: `${s.id}|${T}`, client: cl, phone: cl.phone, text: smsFill(S.delivery.text, vars(cl, s, { дни: daysTxt(ds) })) });
+      out.push({ kind: 'delivery', ref: `${s.id}|${T}`, client: cl, phone: cl.phone, text: smsText(S, 'delivery', cl.lang, vars(cl, s, { дни: daysTxt(ds) })) });
     }
   }
   if (S.renew.on && hh >= S.renew.hour) for (const s of subs) {
@@ -765,7 +825,7 @@ function smsDue(c, T, hh) {
     if (subs.some((x) => x.client_id === s.client_id && x.id !== s.id && x.start > s.start)) continue;
     if (db.get("SELECT 1 FROM reminders WHERE kind = 'skip' AND ref_id = ?", s.id)) continue;
     const cl = cls.get(s.client_id);
-    out.push({ kind: 'renew', ref: s.id, client: cl, phone: cl.phone, text: smsFill(S.renew.text, vars(cl, s, { дата: dmy(ds[ds.length - 1]) })) });
+    out.push({ kind: 'renew', ref: s.id, client: cl, phone: cl.phone, text: smsText(S, 'renew', cl.lang, vars(cl, s, { дата: dmy(ds[ds.length - 1]) })) });
   }
   if (S.welcome.on) {
     const since = new Date(Date.parse(now()) - 86400000).toISOString();
@@ -774,7 +834,7 @@ function smsDue(c, T, hh) {
       const ds = eatDaysOf(s, c); if (!ds.length || ds[0] < T) continue;
       const E = eveOfSub(s, ds[0], c);
       const cl = cls.get(s.client_id);
-      out.push({ kind: 'welcome', ref: s.id, client: cl, phone: cl.phone, text: smsFill(S.welcome.text, vars(cl, s, { доставка: dmy(E || ds[0]), дата: dmy(ds[ds.length - 1]) })) });
+      out.push({ kind: 'welcome', ref: s.id, client: cl, phone: cl.phone, text: smsText(S, 'welcome', cl.lang, vars(cl, s, { доставка: dmy(E || ds[0]), дата: dmy(ds[ds.length - 1]) })) });
     }
   }
   return out;
@@ -796,7 +856,9 @@ async function smsState(me) {
   try { bal = await sms.balance(); } catch (e) { balErr = String(e.message || e); }
   const log = db.all(`SELECT l.created_at, l.kind, l.phone, l.text, l.status, l.error, c.name FROM sms_log l LEFT JOIN clients c ON c.id = l.client_id
     ORDER BY l.created_at DESC LIMIT 40`);
-  return { mode: sms.mode(), from: sms.sender(), balance: bal, balanceError: balErr, log };
+  const langs = {}; for (const r of db.all("SELECT lang, COUNT(*) n FROM clients WHERE deleted_at IS NULL AND demo = 0 AND lang != '' GROUP BY lang")) langs[r.lang] = r.n;
+  const defaults = {}; for (const k of Object.keys(SMS_TX)) defaults[k] = { uz: SMS_TX[k].uz, en: SMS_TX[k].en };
+  return { mode: sms.mode(), from: sms.sender(), balance: bal, balanceError: balErr, log, defaults, langs };
 }
 /** Проверка: SMS на номер владельца (или указанный). Тестовый аккаунт Eskiz пропускает только «Это тест от Eskiz». */
 async function smsTest(me, body) {
@@ -837,14 +899,22 @@ function saveSettings(me, body) {
       const hour = (k, l) => Math.round(num(o(k).hour ?? D[k].hour, 9, 20, l));
       const phone = typeof b.phone === 'string' ? b.phone.trim().slice(0, 40) : '';
       const ph = phone || smsPhone({ sms: { phone: '' } });
+      const tx = (k, lang) => { const v = (o(k).tx || {})[lang]; return typeof v === 'string' ? v.trim().slice(0, 480) : ''; };
+      const LN = { uz: 'на узбекском', uzc: 'на узбекском (кириллица)', en: 'на английском' };
       for (const [k, l] of [['delivery', 'Доставка сегодня вечером'], ['renew', 'Подписка заканчивается'], ['welcome', 'Подписка оформлена']]) {
         const n = smsWorst(txt(k), ph);
         if (n > SMS_MAX) throw err.validation(`SMS «${l}» может выйти до ${n} знаков — сократите на ${n - SMS_MAX}, чтобы уложиться в 2 SMS (${SMS_MAX} знака)`);
+        for (const lang of ['uz', 'uzc', 'en']) {
+          const base = lang === 'uzc' ? 'uz' : lang, own = tx(k, base);
+          if (!own) continue;
+          const r = smsCheckLang(own, ph, lang);
+          if (r.len > r.max) throw err.validation(`SMS «${l}» ${LN[lang]} может выйти до ${r.len} знаков — сократите на ${r.len - r.max}, чтобы уложиться в 2 SMS (${r.max} знаков)`);
+        }
       }
       return { on: !!b.on, phone,
-        delivery: { on: !!o('delivery').on, hour: hour('delivery', 'Час SMS о доставке'), text: txt('delivery') },
-        renew: { on: !!o('renew').on, hour: hour('renew', 'Час SMS о продлении'), days: Math.round(num(o('renew').days ?? D.renew.days, 1, 5, 'За сколько дней напоминать о продлении')), text: txt('renew') },
-        welcome: { on: !!o('welcome').on, text: txt('welcome') } };
+        delivery: { on: !!o('delivery').on, hour: hour('delivery', 'Час SMS о доставке'), text: txt('delivery'), tx: { uz: tx('delivery', 'uz'), en: tx('delivery', 'en') } },
+        renew: { on: !!o('renew').on, hour: hour('renew', 'Час SMS о продлении'), days: Math.round(num(o('renew').days ?? D.renew.days, 1, 5, 'За сколько дней напоминать о продлении')), text: txt('renew'), tx: { uz: tx('renew', 'uz'), en: tx('renew', 'en') } },
+        welcome: { on: !!o('welcome').on, text: txt('welcome'), tx: { uz: tx('welcome', 'uz'), en: tx('welcome', 'en') } } };
     })() : cfg().sms,
     label: (() => { const l = body.label || {}, D = DEF_CFG.label; return {
       w: Math.round(num(l.w ?? D.w, 25, 120, 'Ширина наклейки, мм')), h: Math.round(num(l.h ?? D.h, 15, 120, 'Высота наклейки, мм')),
@@ -1020,5 +1090,5 @@ module.exports = {
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
+  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

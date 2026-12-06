@@ -5,6 +5,7 @@ const time = require('./time');
 const { uuid } = require('./util');
 const sms = require('./sms');
 const push = require('./push');
+const i18n = require('./i18n');
 
 let log = () => {};
 function setLog(fn) { log = fn; }
@@ -36,10 +37,11 @@ async function pushTo(phone, data) {
 /** Отправить push по уже записанному уведомлению и отметить результат. */
 async function deliver(n) {
   if (!n) return null;
-  const c = db.get('SELECT phone FROM clients WHERE id = ?', n.client_id);
-  const phone = c && sms.normPhone(c.phone);
+  const c = db.get('SELECT phone, lang FROM clients WHERE id = ?', n.client_id);
+  const phone = c && sms.normPhone(c.phone), lang = c && c.lang;
   let r = { sent: 0, total: 0 };
-  try { r = await pushTo(phone, { title: n.title, body: n.body, url: '/my', tag: n.kind + ':' + (n.ref || n.id) }); } catch (e) { log('Push: ' + (e && e.message)); }
+  // уведомление хранится по-русски (в кабинете его переводит страница), push уходит на языке клиента
+  try { r = await pushTo(phone, { title: i18n.tr(n.title, lang), body: i18n.tr(n.body, lang), url: '/my', tag: n.kind + ':' + (n.ref || n.id), lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' }); } catch (e) { log('Push: ' + (e && e.message)); }
   db.run('UPDATE notices SET push = ? WHERE id = ?', r.total ? (r.sent ? 'sent' : 'error') : 'none', n.id);
   return r;
 }

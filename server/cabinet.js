@@ -11,6 +11,7 @@ const dom = require('./domain');
 const pay = require('./pay');
 const push = require('./push');
 const notices = require('./notices');
+const i18n = require('./i18n');
 
 const COOKIE = 'rt_my';
 const SESSION_ABS_MS = 180 * 86400000;   // клиент входит редко, а каждый вход — платное SMS
@@ -79,7 +80,10 @@ async function requestCode(ctx) {
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   db.run('INSERT INTO client_codes(id, phone, code_hash, ip, created_at, expires_at) VALUES (?,?,?,?,?,?)', uuid(), phone, codeHash(phone, code), ip, new Date(now).toISOString(), new Date(now + CODE_TTL_MS).toISOString());
   db.run('DELETE FROM client_codes WHERE created_at < ?', ago(3 * 86400000));
-  const text = `Ritmo: код для входа в кабинет ${code}. Никому его не сообщайте.`;
+  // текст — на языке кабинета; латиница — с обычным апострофом, чтобы SMS было дешевле (кодировка GSM)
+  const lang = i18n.norm(ctx.body.lang);
+  let text = i18n.tr(`Ritmo: код для входа в кабинет ${code}. Никому его не сообщайте.`, lang);
+  if (lang === 'uz' || lang === 'en') text = i18n.smsSafe(text);
   // в журнале SMS код виден только в тестовом режиме: владелец может проверить вход до подключения Eskiz
   const r = await dom.smsSend({ kind: 'code', phone, text, logText: sms.mode() === 'test' ? text : text.replace(code, '••••••') });
   if (r.status === 'error') throw err.conflict('sms_error', 'Не удалось отправить SMS. Попробуйте ещё раз через минуту');
@@ -100,10 +104,21 @@ async function login(ctx) {
   }
   return db.tx(() => {
     db.run('UPDATE client_codes SET used_at = ? WHERE id = ?', nowIso(), row.id);
+    if (i18n.LANGS.includes(ctx.body.lang)) saveLang(phone, ctx.body.lang);
     ctx.setMyCookie(createSession(phone));
     auth.audit(null, 'cabinet_login', 'phone', phone, 'ok');
     return { ok: true };
   });
+}
+/** Язык клиента (кабинет, SMS, push) — для всех карточек под этим номером. */
+function saveLang(phone, lang) {
+  const l = lang === 'ru' ? '' : lang;
+  for (const c of profiles(phone)) if ((c.lang || '') !== l) db.run('UPDATE clients SET lang = ?, updated_at = ? WHERE id = ?', l, nowIso(), c.id);
+}
+function setLang(ctx) {
+  const lang = V.oneOf(ctx.body, 'lang', i18n.LANGS, { label: 'Язык' });
+  db.tx(() => { saveLang(ctx.my.phone, lang); dom.bump(); });
+  return { ok: true, lang };
 }
 function logout(ctx) {
   if (ctx.my) db.run('UPDATE client_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL', nowIso(), ctx.my.tokenHash);
@@ -134,8 +149,9 @@ function register(ctx) {
   const f = { first: s('first_name', 'Имя', 60, 1), last: s('last_name', 'Фамилия', 60), district: s('district', 'Район', 80), addr: s('addr', 'Адрес', 200, 3), mark: s('mark', 'Ориентир', 200) };
   return db.tx(() => {
     const id = uuid(), t = nowIso();
-    db.run("INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, src, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'Кабинет',?,?)",
-      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, t, t);
+    const lang = i18n.LANGS.includes(b.lang) && b.lang !== 'ru' ? b.lang : '';
+    db.run("INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, src, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'Кабинет',?,?,?)",
+      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, lang, t, t);
     dom.bump(); auth.audit(null, 'cabinet_signup', 'client', id, 'ok');
     return { id };
   });
@@ -505,6 +521,6 @@ function ownerStatus(ctx) {
 }
 
 module.exports = {
-  COOKIE, authenticate, cookieHeader, clearCookieHeader, requestCode, login, logout, register, me, buy, checkout, fulfill, refund,
+  COOKIE, authenticate, cookieHeader, clearCookieHeader, requestCode, login, logout, setLang, register, me, buy, checkout, fulfill, refund,
   addWeight, delWeight, savePrefs, recommend, readNotices, pushOn, pushOff, pushTest, tick, due, minStart, priceOf, ownerStatus, subsOf,
 };
