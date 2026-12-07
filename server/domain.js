@@ -288,11 +288,11 @@ function checkin(me, id, body) {
     return { ok: true };
   });
 }
-/** Отметка «написали клиенту»: опрос, продление, после пробных дней; skip — «не продлевает», больше не напоминать. */
+/** Отметка «написали клиенту»: опрос, продление, после пробных дней, об оплате (pay); skip — «не продлевает», больше не напоминать. */
 function remind(me, body) {
   owner(me);
   const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
-  const kind = V.oneOf(body, 'kind', ['week', 'renew', 'trial', 'skip'], { label: 'Напоминание' });
+  const kind = V.oneOf(body, 'kind', ['week', 'renew', 'trial', 'skip', 'pay'], { label: 'Напоминание' });
   let ref = null;
   if (kind !== 'week') { const s = sub(V.id(body, 'ref_id', { label: 'Подписка' })); if (s.client_id !== c.id) throw err.validation('Подписка другого клиента'); ref = s.id; }
   const T = time.today();

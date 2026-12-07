@@ -434,6 +434,7 @@ function alertCount() {
   if (!isOwner()) return 0;
   const T = S.date; let n = 0;
   n += renewList(T).filter((x) => !x.wait && !x.done).length + weeklyList(T).filter((x) => !x.wait).length;
+  n += debtList(T).filter((x) => x.over && !x.wait && x.kind === 'sub').length;
   for (const [k, v] of S.dlv) if (v.kind === 'ev' && v.cash > 0 && !v.cash_accepted && k.startsWith(T)) n++;
   return n;
 }
@@ -510,6 +511,34 @@ function renewRow(x, T) {
 function weekRow(x, T) {
   return `<li><span class="sp"><span class="t">${esc(x.c.name)}</span> <span class="mute small">· ${x.last ? 'последняя запись ' + esc(agoTxt(x.ago)) : 'ещё не спрашивали'}</span> ${remPill(x.asked, T, 'спросили')}</span><span class="row nw"><button class="btn sm" data-act="askweek" data-id="${x.c.id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${x.c.id}">Записать</button></span></li>`;
 }
+/** Должники для «Сегодня»: неоплаченные подписки и заказы (те же, что «Должны клиенты» в «Деньгах»).
+    Сверху — у кого питание уже идёт или закончилось без оплаты, потом — кто ещё не начал; кому напомнили за 2 дня — ниже,
+    «курьер возьмёт наличными» — в самом низу: это не долг, деньги приедут с курьером. */
+function debtList(T) {
+  const out = [];
+  for (const d of debts()) {
+    if (d.kind === 'order') { const o = S.orders.get(d.id); if (!o) continue; out.push({ ...d, o, over: o.date <= T, txt: `заказ на ${o.date === T ? 'сегодня' : fds(o.date)}`, rank: o.date <= T ? 0 : 1 }); continue; }
+    const s = S.subs.get(d.id); if (!s) continue;
+    const c = S.clients.get(s.client_id) || {}, st = subState(s, T), courier = s.collect > 0;
+    const txt = `${PL[s.plan].n}, ${s.trial ? 'пробные дни' : `${s.days} ${plural(s.days, 'день', 'дня', 'дней')}`} · ${st.k === 'on' ? `питание идёт с ${fds(st.first)}` : st.k === 'end' ? `закончилась ${fds(st.last)}` : st.first ? `начнётся ${fds(st.first)}` : 'без дней питания'}`;
+    const rem = courier ? null : lastRem(s.client_id, ['pay'], s.id);
+    out.push({ ...d, s, c, st, courier, txt, rem, wait: !!rem && dayDiff(rem, T) < 2, over: !courier && (st.k === 'on' || st.k === 'end'), rank: courier ? 3 : st.k === 'on' || st.k === 'end' ? 0 : 1 });
+  }
+  return out.sort((a, b) => a.rank - b.rank || !!a.wait - !!b.wait || b.amount - a.amount);
+}
+function debtRow(x, T) {
+  const amt = `<b class="num">${money(x.amount)}</b>`;
+  if (x.kind === 'order') return `<li><span class="sp"><span class="t">${esc(x.who)}</span> <span class="mute small">· ${esc(x.txt)}</span></span><span class="row nw">${amt}${x.o.phone ? `<a class="btn sm" href="${esc(telHref(x.o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}<button class="btn sm pri" data-act="payorder" data-id="${x.id}">Оплачено</button></span></li>`;
+  if (x.courier) return `<li><span class="sp"><span class="t">${esc(x.c.name || '—')}</span> <span class="mute small">· ${esc(x.txt)}</span> <span class="pill">курьер возьмёт наличными</span></span><span class="row nw">${amt}<button class="btn sm" data-act="openclient" data-id="${x.s.client_id}">Карточка</button></span></li>`;
+  return `<li><span class="sp"><span class="t">${esc(x.c.name || '—')}</span> <span class="mute small">· ${esc(x.txt)}</span> ${remPill(x.rem, T)}</span><span class="row nw">${amt}<button class="btn sm" data-act="paynote" data-id="${x.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${x.id}">Оплачено</button></span></li>`;
+}
+function debtTile(T) {
+  const list = debtList(T), owe = list.filter((x) => !x.courier), top = list.slice(0, 6);
+  const total = sum(owe, (x) => x.amount), cash = sum(list.filter((x) => x.courier), (x) => x.amount);
+  const note = [list.some((x) => x.wait) ? 'Кому напомнили за последние 2 дня — ниже, ждём оплату.' : '', cash ? `Курьер привезёт наличными ещё ${nf(cash)} сум.` : ''].filter(Boolean).join(' ');
+  return `<div class="tile s2 rem debts"><div class="row"><span class="lbl sp">Должники${owe.length ? ` · ${owe.length}` : ''}</span>${total ? `<span class="big m">${bigAmt(total)}</span>` : ''}</div>
+    ${top.length ? `<ul class="list">${top.map((x) => debtRow(x, T)).join('')}</ul>${list.length > top.length ? `<a class="more" href="#money">Все ${list.length} →</a>` : ''}${note ? `<p class="small mute">${esc(note)}</p>` : ''}` : '<p class="mute">Все оплатили — долгов нет.</p>'}</div>`;
+}
 function remTile(title, list, row, f, empty, T) {
   const act = list.filter((x) => !x.done), top = [...act.slice(0, 5), ...list.filter((x) => x.done).slice(0, 3)], n = act.filter((x) => !x.wait).length;
   const notes = [n < act.length ? 'Кому уже написали за последние 2 дня — внизу списка, ждём ответ.' : '', list.length > act.length ? `Продлившие и отказавшиеся видны ещё ${KEEP_DONE} дня.` : ''].filter(Boolean).join(' ');
@@ -583,8 +612,7 @@ function vToday() {
     tiles.push(remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T));
     const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
     if (cash.length) tiles.push(`<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>`);
-    const ds = debts();
-    tiles.push(`<div class="tile s2"><div class="row"><span class="lbl sp">Не оплачено</span><span class="big m">${bigAmt(sum(ds, (d) => d.amount))}</span></div>${ds.length ? `<ul class="list">${ds.slice(0, 4).map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul>${ds.length > 4 ? '<a class="more" href="#money">Все долги →</a>' : ''}` : '<p class="mute">Долгов нет.</p>'}</div>`);
+    tiles.push(debtTile(T));
   }
   if (role === 'courier') {
     tiles.push(`<a class="tile s2" href="#pool"><div class="lbl">Витрина в Ocean</div><div class="sub">Отметьте, сколько привезли и продали — кнопками «−» и «+»</div><span class="more">Открыть витрину →</span></a>`);
@@ -1795,7 +1823,7 @@ document.addEventListener('click', async (e) => {
     case 'cf': S.ui.cf = k; render(true); break;
     case 'sf': S.ui.sf = k; render(true); break;
     case 'subpay': subPayForm(id); break;
-    case 'paynote': share(payNoteText(id)); break;
+    case 'paynote': { const s = S.subs.get(id); if (!s) break; await share(payNoteText(id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'pay', ref_id: id }); break; }
     case 'subcsv': subsCsv(); break;
     case 'omode': S.ui.omode = k; render(true); break;
     case 'kdays': S.ui.kdays = +k; render(true); break;

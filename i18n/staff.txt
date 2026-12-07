@@ -802,3 +802,17 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 на наклейках коробок — клиент наводит камеру и попадает в личный кабинет ¦ quti yorliqlarida — mijoz kamerani tutadi va shaxsiy kabinetga kiradi ¦ on box labels — the client points the camera and lands in their account
 Коробка — клиент на один день питания, номер как в маршруте курьера; на ней QR-код на личный кабинет ¦ Quti — mijozning bir kunlik ovqati, raqami kuryer marshrutidagidek; unda shaxsiy kabinetga QR-kod bor ¦ A box is one client’s meals for one day, numbered as in the courier route; it carries a QR code to the client’s account
 на ней QR-код на личный кабинет ¦ unda shaxsiy kabinetga QR-kod bor ¦ it carries a QR code to the client’s account
+
+# ---------- «Должники» на экране «Сегодня» ----------
+Должники ¦ Qarzdorlar ¦ Debtors
+Карточка ¦ Kartochka ¦ Card
+пробные дни ¦ sinov kunlari ¦ trial days
+питание идёт с {1} ¦ ovqat {1}dan beri kelyapti ¦ meals since {1}
+закончилась {1} ¦ {1}da tugadi ¦ ended {1}
+начнётся {1} ¦ {1}da boshlanadi ¦ starts {1}
+без дней питания ¦ ovqat kunlarisiz ¦ no meal days
+заказ на сегодня ¦ bugungi buyurtma ¦ order for today
+курьер возьмёт наличными ¦ kuryer naqd oladi ¦ the courier collects cash
+Кому напомнили за последние {1} дня — ниже, ждём оплату. ¦ Oxirgi {1} kunda eslatilganlar — pastda, to‘lovni kutyapmiz. ¦ Those reminded in the last {1} days are lower down — waiting for payment.
+Курьер привезёт наличными ещё {1} сум. ¦ Kuryer yana {1} so‘m naqd olib keladi. ¦ The courier will bring another {1} sum in cash.
+Все оплатили — долгов нет. ¦ Hamma to‘ladi — qarz yo‘q. ¦ Everyone has paid — no debts.

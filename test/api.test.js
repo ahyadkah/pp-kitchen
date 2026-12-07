@@ -288,7 +288,12 @@ test('еженедельный опрос и напоминания о прод�
   assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'renew', ref_id: sid })).status, 200);
   assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'call', ref_id: sid })).status, 400);
   assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'skip', ref_id: sid })).status, 200);
+  // напоминание об оплате («Должники» на «Сегодня») — тоже только со своей подпиской
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'pay' })).status, 400);
+  assert.equal((await owner('POST', '/api/reminders', { client_id: clientId, kind: 'pay', ref_id: sid })).status, 200);
+  assert.equal((await cook('POST', '/api/reminders', { client_id: clientId, kind: 'pay', ref_id: sid })).status, 403);
   st = (await owner('GET', '/api/state')).body;
+  assert.ok(st.reminders.some((r) => r.kind === 'pay' && r.ref_id === sid));
   assert.equal(st.reminders.filter((r) => r.kind === 'week').length, 1);
   assert.ok(st.reminders.some((r) => r.kind === 'skip' && r.ref_id === sid));
   assert.equal((await owner('POST', '/api/reminders/clear', { client_id: clientId, kind: 'skip' })).status, 200);
