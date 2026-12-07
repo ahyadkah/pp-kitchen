@@ -467,6 +467,10 @@ Ocean, предзаказ ¦ Ocean, oldindan buyurtma ¦ Ocean, pre-order
 Состав ¦ Tarkibi ¦ Ingredients
 Ширина наклейки, мм ¦ Yorliq kengligi, mm ¦ Label width, mm
 Высота наклейки, мм ¦ Yorliq balandligi, mm ¦ Label height, mm
+Вид наклеек ¦ Yorliqlar ko‘rinishi ¦ Label style
+Светлый ¦ Yorug‘ ¦ Light
+Плашка ¦ Qora tasma ¦ Black bar
+Контраст ¦ Kontrast ¦ Contrast
 Срок годности, часов ¦ Yaroqlilik muddati, soat ¦ Shelf life, hours
 Условия хранения ¦ Saqlash sharoiti ¦ Storage conditions
 {1} = день готовки + этот срок, округлённо до дня ¦ {1} = tayyorlangan kun + shu muddat, kungacha yaxlitlangan ¦ {1} = cooking day + this period, rounded to a day

@@ -527,48 +527,180 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 }
 #labels .lbl{box-sizing:border-box;padding:1.3mm 1.8mm 1.4mm;overflow:hidden;break-after:page;page-break-after:always;display:flex;flex-direction:column;gap:.45mm;color:#000;background:#fff;font-family:Onest,system-ui,sans-serif;line-height:1.15;font-weight:500;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #labels .lbl:last-child{break-after:auto;page-break-after:auto}
-/* чёрная плашка: логотип и номер коробки или приём пищи и день */
-#labels .l-bar{display:flex;align-items:center;gap:1.6mm;margin:-.3mm -.6mm .2mm;padding:.45mm 1.7mm;min-height:5.6mm;border-radius:1.3mm;background:#000;color:#fff;white-space:nowrap;flex:none}
-#labels .l-wm{font-weight:800;font-size:1.5em;letter-spacing:-.045em;line-height:1}
+/* общее для всех видов: только чёрное и белое — термопринтер другого не печатает */
+#labels .l-wm{font-weight:800;font-size:1.5em;letter-spacing:-.045em;line-height:1;white-space:nowrap}
 #labels .l-wm b{font-weight:800}
-#labels .l-no{margin-left:auto;font-weight:800;font-size:1.75em;line-height:1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:.25em}
-#labels .l-no small{font-size:.5em;font-weight:700;letter-spacing:0}
-#labels .l-no .l-part{margin-left:.35em;padding:.15em .4em;border:.25mm solid #fff;border-radius:.6em;font-size:.42em}
-#labels .l-meal{font-weight:800;font-size:1.12em;text-transform:uppercase;letter-spacing:.06em}
-#labels .l-dd{margin-left:auto;font-weight:800;font-size:1.05em;letter-spacing:.02em}
-#labels .l-dots{display:flex;gap:.6mm}
-#labels .l-dots i{width:1.35mm;height:1.35mm;border-radius:50%;border:.22mm solid #fff;box-sizing:border-box}
-#labels .l-dots i.on{background:#fff}
 #labels .l-name{font-size:1.5em;font-weight:800;line-height:1.06;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 #labels .l-dish{font-size:1.28em;font-weight:800;line-height:1.08;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 #labels .l-b{font-weight:700}
+#labels .nw{white-space:nowrap}
 #labels .l-s{font-size:.88em}
-#labels .l-2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#labels .l-addr{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 #labels .l-w{font-weight:800;font-size:.92em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* коробка: слева адрес и день, справа QR на кабинет */
+#labels .l-warn{display:flex;align-items:flex-start;gap:1mm;font-weight:800;font-size:.9em;line-height:1.15}
+#labels .l-warn i{flex:none;display:grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:#000;color:#fff;font-style:normal;font-weight:800;font-size:.95em;margin-top:-.05em}
+#labels .l-warn span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#labels .l-chip{padding:.25mm 1.1mm;border-radius:.9mm;background:#000;color:#fff;font-weight:800;font-size:.9em;letter-spacing:.03em;white-space:nowrap}
 #labels .l-mid{flex:1;min-height:0;display:flex;gap:1.8mm}
 #labels .l-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.35mm}
-#labels .l-day{margin-top:auto;display:flex;align-items:center;gap:1.2mm;font-size:1.02em;white-space:nowrap;overflow:hidden}
-#labels .l-chip{padding:.25mm 1.1mm;border-radius:.9mm;background:#000;color:#fff;font-weight:800;font-size:.9em;letter-spacing:.03em}
-#labels .l-qr{flex:none;width:14.5mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.5mm;padding-left:.6mm}
-#labels .l-qrc{display:block;width:14mm;height:14mm;fill:#000}
+#labels .l-info>.l-day{margin-top:auto} /* нижняя группа прижата вниз; если не влезает — вылезет вниз, и программа это заметит */
+#labels .l-qr{flex:none;width:calc(var(--q,14mm) + .5mm);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.5mm}
+#labels .l-qrc{display:block;width:var(--q,14mm);height:var(--q,14mm);fill:#000}
 #labels .l-qr span{font-size:.72em;font-weight:700;white-space:nowrap}
-/* контейнер: блюдо, КБЖУ клетками, кому и до какого числа */
 #labels .l-sost{flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:.8em;line-height:1.18}
-#labels .l-kbju{margin-top:auto;display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;border:.3mm solid #000;border-radius:1.2mm;overflow:hidden;flex:none}
-#labels .l-kbju>div{display:flex;flex-direction:column;align-items:center;padding:.35mm 0 .3mm;line-height:1}
-#labels .l-kbju>div+div{border-left:.3mm solid #000}
-#labels .l-kbju b{font-size:1.25em;font-weight:800;letter-spacing:-.02em}
-#labels .l-kbju span{font-size:.66em;font-weight:600;margin-top:.25mm}
-#labels .l-kbju>div:first-child{background:#000;color:#fff}
+#labels .l-dots{display:flex;gap:.6mm}
+#labels .l-dots i{width:1.35mm;height:1.35mm;border-radius:50%;border:.22mm solid currentColor;box-sizing:border-box}
+#labels .l-dots i.on{background:currentColor}
 #labels .l-foot{display:flex;align-items:flex-end;gap:1.5mm;flex:none}
 #labels .l-who{flex:1;min-width:0;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #labels .l-who .l-w{white-space:normal}
-#labels .l-foot .l-wm{font-size:1.15em;margin-left:auto}
-#labels.short .l-2,#labels.short .l-w{-webkit-line-clamp:1}
-#labels.short .l-name{-webkit-line-clamp:1}
-#labels.tall .l-sost{-webkit-line-clamp:6}
+#labels .l-foot>.l-wm{font-size:1.15em;margin-left:auto}
 #labels .l-date{flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.8em}
+#labels.short .l-addr,#labels.short .l-w,#labels.short .l-warn span,#labels.short .l-name{-webkit-line-clamp:1}
+/* список приёмов в коробке — только на высокой наклейке: фасовщик ставит галочки, клиент видит, что внутри */
+#labels .l-list{display:none;list-style:none;margin:0;padding:0}
+#labels.tall .l-list{display:grid;gap:.5mm;margin:0 0 auto;padding:.2mm 0 1mm;font-size:.9em;flex:0 1 auto;min-height:0;overflow:hidden}
+#labels.tall .l-list li{display:flex;align-items:center;gap:1.1mm;white-space:nowrap;min-width:0;line-height:1.12}
+#labels.tall .l-list li i{flex:none;width:2.1mm;height:2.1mm;border:.3mm solid #000;border-radius:.45mm;box-sizing:border-box}
+#labels.tall .l-list li b{flex:none;font-weight:800}
+#labels.tall .l-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#labels.tall .l-list li u{flex:none;text-decoration:none;font-weight:800;font-size:.82em;padding:0 .5mm;background:#000;color:#fff;border-radius:.4mm}
+#labels.tall .l-ml{display:none}
+#labels.tall .l-mid{border-top:.25mm solid #000;padding-top:1mm}
+/* «Контраст»: только приёмы, в три колонки */
+#labels.tall .vc .l-list{grid-template-columns:repeat(3,auto);justify-content:start;column-gap:2.4mm;margin:.4mm 0 0;font-size:.95em}
+#labels.tall .vc .l-list li span,#labels.tall .vc .l-list li u{display:none}
+/* не влезло — ужимаем */
+#labels.tall .lbl.fit1 .l-list li span{display:none}
+#labels.tall .lbl.fit1 .l-list{grid-template-columns:repeat(2,max-content);justify-content:start;column-gap:3mm}
+#labels.tall .vc.fit1 .l-list{grid-template-columns:repeat(3,max-content)}
+#labels.tall .lbl.fit1 .l-sost{-webkit-line-clamp:3}
+#labels.tall .lbl.fit2 .l-list,#labels .lbl.fit2 .l-sost{display:none}
+#labels.tall .lbl.fit2 .l-ml{display:block}
+#labels .lbl.fit3 .l-ml{display:none}
+#labels .l-sost.c0{display:none !important}
+#labels .l-sost.c1{-webkit-line-clamp:1 !important}
+#labels .l-sost.c2{-webkit-line-clamp:2 !important}
+#labels .l-sost.c3{-webkit-line-clamp:3 !important}
+#labels .l-sost.c4{-webkit-line-clamp:4 !important}
+#labels .l-sost.c5{-webkit-line-clamp:5 !important}
+#labels .lbl.fit3 .l-addr{-webkit-line-clamp:2}
+#labels .lbl.fit3 .l-name{-webkit-line-clamp:1}
+#labels .vc .l-kcr{margin-left:auto;font-weight:800}
+#labels .va .l-day b,#labels .vc .l-dayrow b{overflow:hidden;text-overflow:ellipsis}
+/* высокая наклейка (58×60): места больше — всё крупнее, адрес и состав длиннее */
+#labels.tall .lbl{gap:.7mm}
+#labels.tall .l-name{font-size:1.85em}
+#labels.tall .l-b{font-size:1.15em}
+#labels.tall .l-addr{font-size:1em;-webkit-line-clamp:3}
+#labels.tall .l-info{gap:.6mm}
+#labels.tall .l-info .l-s{font-size:1em}
+#labels.tall .l-warn{font-size:1.05em}
+#labels.tall .l-qr span{font-size:.85em}
+#labels.tall .l-wm{font-size:1.8em}
+#labels.tall .l-dish{font-size:1.72em;-webkit-line-clamp:4}
+#labels.tall .l-sost{font-size:.95em;-webkit-line-clamp:6}
+#labels.tall .l-who{font-size:1.05em}
+#labels.tall .l-foot>.l-wm{font-size:1.4em}
+#labels.tall .l-date{font-size:.92em}
+
+/* ---- А. «Плашка»: чёрная полоса сверху, номер крупно ---- */
+#labels .va .l-bar{display:flex;align-items:center;gap:1.6mm;margin:-.3mm -.6mm .3mm;padding:.45mm 1.7mm;min-height:5.6mm;border-radius:1.3mm;background:#000;color:#fff;white-space:nowrap;flex:none}
+#labels .va .l-no{margin-left:auto;font-weight:800;font-size:1.75em;line-height:1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:.25em}
+#labels .va .l-no small{font-size:.5em;font-weight:700;letter-spacing:0}
+#labels .va .l-no .l-part{margin-left:.35em;padding:.15em .4em;border:.25mm solid #fff;border-radius:.6em;font-size:.42em}
+#labels .va .l-meal{font-weight:800;font-size:1.12em;text-transform:uppercase;letter-spacing:.06em}
+#labels .va .l-dd{margin-left:auto;font-weight:800;font-size:1.05em;letter-spacing:.02em}
+#labels .va .l-day{display:flex;align-items:center;gap:1.2mm;font-size:1.02em;white-space:nowrap;overflow:hidden}
+#labels .va .l-kbju{margin-top:auto;display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;border:.3mm solid #000;border-radius:1.2mm;overflow:hidden;flex:none}
+#labels .va .l-kbju>div{display:flex;flex-direction:column;align-items:center;padding:.35mm 0 .3mm;line-height:1}
+#labels .va .l-kbju>div+div{border-left:.3mm solid #000}
+#labels .va .l-kbju b{font-size:1.25em;font-weight:800;letter-spacing:-.02em}
+#labels .va .l-kbju span{font-size:.66em;font-weight:600;margin-top:.25mm}
+#labels .va .l-kbju>div:first-child{background:#000;color:#fff}
+#labels.tall .va .l-bar{min-height:7mm}
+#labels.tall .va .l-no{font-size:2.15em}
+#labels.tall .va .l-meal{font-size:1.35em}
+#labels.tall .va .l-dd{font-size:1.25em}
+#labels.tall .va .l-day{font-size:1.2em}
+#labels.tall .va .l-kbju>div{padding:.9mm 0 .8mm}
+#labels.tall .va .l-kbju b{font-size:1.7em}
+#labels.tall .va .l-kbju span{font-size:.8em}
+
+/* ---- Б. «Светлый» (по умолчанию): тонкие линии, мало чёрного — печатается быстрее; без списка блюд, крупно день и блюдо ---- */
+#labels .vb .l-head{display:flex;align-items:center;gap:1.4mm;padding-bottom:.9mm;border-bottom:.3mm solid #000;flex:none;white-space:nowrap}
+#labels .vb .l-head .l-wm{font-size:1.7em}
+#labels .vb .l-num{margin-left:auto;display:flex;align-items:center;gap:.9mm}
+#labels .vb .l-num b{display:grid;place-items:center;min-width:2.05em;height:2.05em;padding:0 .35em;box-sizing:border-box;border-radius:1.03em;background:#000;color:#fff;font-size:1.25em;font-weight:800;letter-spacing:-.02em;line-height:1}
+#labels .vb .l-num small{font-size:.85em;font-weight:700;border:.25mm solid #000;border-radius:.8em;padding:.1em .45em}
+#labels .vb .l-name{margin-top:1mm}
+#labels .vb .l-mid{border-top:.3mm solid #000;padding-top:1.1mm;margin-top:auto}
+#labels .vb .l-when{margin-top:auto;font-weight:800;font-size:1.18em;letter-spacing:.01em;white-space:nowrap}
+#labels .vb .l-plan{font-size:1.12em;font-weight:800}
+#labels .vb .l-qr .l-qrc{padding:.9mm;border:.3mm solid #000;border-radius:1.6mm;box-sizing:content-box;width:calc(var(--q,14mm) - 2.4mm);height:calc(var(--q,14mm) - 2.4mm)}
+#labels .vb .l-pill{padding:.35mm 1.6mm;border:.35mm solid #000;border-radius:999px;font-weight:800;font-size:1em;text-transform:uppercase;letter-spacing:.07em}
+#labels .vb .l-dd{margin-left:auto;font-weight:800;font-size:1em;letter-spacing:.03em}
+#labels .vb .l-dish{margin-top:.5mm}
+#labels .vb .l-kb{margin-top:auto;display:grid;grid-template-columns:repeat(4,1fr);border-top:.3mm solid #000;padding:.7mm 0;flex:none}
+#labels .vb .l-kb>div{display:flex;flex-direction:column;align-items:center;line-height:1}
+#labels .vb .l-kb>div+div{border-left:.2mm solid #000}
+#labels .vb .l-kb b{font-size:1.35em;font-weight:800;letter-spacing:-.02em}
+#labels .vb .l-kb>div:first-child b{font-size:1.6em}
+#labels .vb .l-kb span{font-size:.64em;font-weight:600;margin-top:.3mm}
+#labels.tall .vb .l-head .l-wm{font-size:2.05em}
+#labels.tall .vb .l-num b{font-size:1.55em}
+#labels.tall .vb .l-when{font-size:1.4em}
+#labels.tall .vb .l-plan{font-size:1.2em}
+#labels.tall .vb .l-pill{font-size:1.2em}
+#labels.tall .vb .l-dd{font-size:1.2em}
+#labels.tall .vb .l-dish{font-size:1.95em;margin-top:1mm}
+#labels.tall .vb .l-sost{font-size:1em;line-height:1.22;margin-top:.6mm}
+#labels.tall .vb .l-kb{padding:1.1mm 0}
+#labels.tall .vb .l-kb b{font-size:1.7em}
+#labels.tall .vb .l-kb>div:first-child b{font-size:2em}
+#labels.tall .vb .l-kb span{font-size:.8em}
+/* ---- В. «Контраст»: крупный номер в чёрном квадрате, чёрный подвал с QR; на контейнере — боковая полоса и крупные калории ---- */
+#labels .vc.lbox{gap:.6mm}
+#labels .vc .l-top{display:flex;gap:1.8mm;align-items:stretch;flex:none}
+#labels .vc .l-numblk{flex:none;width:11.5mm;min-height:11.5mm;border-radius:1.6mm;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:.95}
+#labels .vc .l-numblk small{font-size:.75em;font-weight:700}
+#labels .vc .l-numblk b{font-size:2.6em;font-weight:800;letter-spacing:-.04em}
+#labels .vc .l-numblk span{font-size:.75em;font-weight:700;margin-top:.3mm}
+#labels .vc .l-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:.3mm}
+#labels .vc .l-dayrow{display:flex;align-items:center;gap:1.2mm;font-size:1.05em;white-space:nowrap;overflow:hidden;margin-top:auto;padding-top:.8mm;border-top:.3mm solid #000}
+#labels .vc.lbox .l-foot{margin:auto -1.8mm -1.4mm;padding:1.2mm 1.8mm;background:#000;color:#fff;align-items:center;gap:2mm}
+#labels .vc .l-fl{flex:1;min-width:0;display:flex;flex-direction:column;gap:.7mm}
+#labels .vc .l-fl .l-wm{font-size:1.9em}
+#labels .vc .l-cta{font-size:.78em;font-weight:600;line-height:1.2}
+#labels .vc .l-qrbox{flex:none;padding:.8mm;background:#fff;border-radius:1.2mm;line-height:0}
+#labels .vc .l-qrbox .l-qrc{width:calc(var(--q,14mm) * .82);height:calc(var(--q,14mm) * .82)}
+#labels .vc.ldish{flex-direction:row;gap:1.6mm;padding-left:0}
+#labels .vc .l-side{flex:none;width:6.6mm;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1.6mm 0 1.4mm;margin:-1.3mm 0 -1.4mm}
+#labels .vc .l-side .l-meal{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:1.2em;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+#labels .vc .l-side .l-dots{flex-direction:column-reverse}
+#labels .vc .l-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:.45mm}
+#labels .vc .l-dd{font-weight:800;font-size:.88em;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#labels .vc .l-hero{margin-top:auto;display:flex;align-items:flex-end;gap:2mm;padding-top:.6mm;border-top:.3mm solid #000;flex:none}
+#labels .vc .l-kc{display:flex;align-items:baseline;gap:.25em;line-height:.9}
+#labels .vc .l-kc b{font-size:2.5em;font-weight:800;letter-spacing:-.04em}
+#labels .vc .l-kc span{font-weight:800;font-size:.95em}
+#labels .vc .l-bju{margin-left:auto;display:flex;gap:1.6mm;font-size:.85em;padding-bottom:.2mm;white-space:nowrap}
+#labels .vc .l-bju b{font-size:1.25em;font-weight:800}
+#labels .vc .l-foot>.l-wm{font-size:1.15em}
+#labels.short .vc .l-numblk{width:9mm;min-height:9mm}
+#labels.short .vc .l-numblk b{font-size:2em}
+#labels.tall .vc .l-numblk{width:14mm;min-height:14mm}
+#labels.tall .vc .l-numblk b{font-size:3.2em}
+#labels.tall .vc .l-kc b{font-size:3.6em}
+#labels.tall .vc .l-dayrow{font-size:1.2em}
+#labels.tall .vc .l-name{font-size:1.75em}
+#labels.tall .vc .l-qrbox .l-qrc{width:calc(var(--q,14mm) * .8);height:calc(var(--q,14mm) * .8)}
+#labels.tall .vc .l-side{width:8mm}
+#labels.tall .vc .l-side .l-meal{font-size:1.45em}
+#labels.tall .vc .l-dd{font-size:1em}
+#labels.tall .vc .l-bju{font-size:1em}
+#labels.tall .vc .l-fl .l-wm{font-size:2.3em}
+#labels.tall .vc .l-cta{font-size:.92em}
 /* «Продления»: продлившие и отказавшиеся ещё 3 дня видны внизу, приглушённо */
 .rem .list>li.done .t{opacity:.75}
 .rem .list>li.done .mute{opacity:.8}
