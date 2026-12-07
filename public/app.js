@@ -1139,7 +1139,7 @@ function labelsFor(P) {
   });
   return { P, until, boxes, L };
 }
-/* Фирменная наклейка: чёрная плашка сверху (термопринтер печатает только чёрным), логотип ritmo., крупно — номер или приём пищи. */
+/* Логотип ritmo. на наклейке. На цветном рулоне из типографии (настройка label.pre) логотип уже напечатан в зелёной полосе — тогда его не печатаем. */
 const lblWm = () => `<span class="l-wm">${esc((C().brand || 'Ritmo').toLowerCase())}<b>.</b></span>`;
 const lblDay = (D) => `${WD[wd(D)].toUpperCase()} ${ddmm(D)}`;
 /** QR-код на личный кабинет: клиент наводит камеру — открывается вход по SMS. Один на все наклейки вечера. */
@@ -1202,7 +1202,8 @@ function printLabels(kind) {
   if (!html.length) { toast('На этот вечер наклеек нет'); return; }
   let el = $('#labels'); if (!el) { el = document.createElement('div'); el.id = 'labels'; el.setAttribute('data-raw', ''); document.body.appendChild(el); } // наклейки — всегда по-русски, на каком бы языке ни была программа
   const w = +x.L.w || 58, h = +x.L.h || 40;
-  el.className = h < 35 ? 'short' : h >= 50 ? 'tall' : ''; // невысокая наклейка — адрес и пометки в одну строку, высокая — больше строк
+  // невысокая наклейка — адрес и пометки в одну строку, высокая — больше строк; pre — рулон с напечатанной цветной полосой
+  el.className = [h < 35 ? 'short' : h >= 50 ? 'tall' : '', x.L.pre ? 'pre' : ''].filter(Boolean).join(' ');
   el.innerHTML = html.join(''); paint(el);
   const fs = Math.max(5.5, Math.min(10, 7.4 * Math.min(w / 58, h / 40))).toFixed(2);
   const sh = [...document.styleSheets].find((t) => (t.href || '').includes('style.css'));
@@ -1463,6 +1464,7 @@ function vSettings() {
     <label class="f">Срок годности, часов<input name="lshelf" inputmode="numeric" value="${esc(nf(c.label.shelf))}"><span class="hint">«Годен до» = день готовки + этот срок, округлённо до дня</span></label>
     <label class="f">Условия хранения<input name="lstore" value="${esc(c.label.store)}"></label>
     <label class="chk wide"><input type="checkbox" name="lqr"${c.label.qr !== false ? ' checked' : ''}> <span><b>QR-код на кабинет</b> на наклейках коробок — клиент наводит камеру и попадает в личный кабинет</span></label>
+    <label class="chk wide"><input type="checkbox" name="lpre"${c.label.pre ? ' checked' : ''}> <span><b>Цветной рулон из типографии</b> — зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние 9,5 мм пустыми; всё остальное печатает чёрным, как обычно</span></label>
     <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
@@ -2032,7 +2034,7 @@ document.addEventListener('submit', async (e) => {
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
-        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat },
+        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat, pre: 'lpre' in fdat },
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
           renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
         cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };
