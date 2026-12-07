@@ -1150,78 +1150,36 @@ function lblQr() {
   if (!lblQrCache || lblQrCache.url !== url) { try { lblQrCache = { url, svg: RtQR.svg(url, { level: 'M', quiet: 0, cls: 'l-qrc' }) }; } catch (_) { return ''; } }
   return lblQrCache.svg;
 }
-/* Три вида наклеек на выбор (Настройки → «Вид наклеек»): общие данные — одни, разметка и оформление — свои. По умолчанию — «Светлый». */
-const LBL_STYLES = { b: 'Светлый', a: 'Плашка', c: 'Контраст' };
-const lblStyle = (L) => (LBL_STYLES[L.style] ? L.style : 'b');
-/** Пакет клиента на вечер. Если курьер везёт еду на 2 дня — пакетов два, и у номера стоит день недели пакета («ВТ», «СР»). */
-function boxData(b, x) {
+/* Наклейки — один вид, «Светлый»: тонкие линии, мало чёрного (термопринтер печатает быстрее и ровнее). */
+/** Наклейка пакета: логотип, клиент и адрес, внизу — полный день недели и дата, рацион, калории; QR на кабинет справа. */
+function boxLabel(b, x) {
   const c = b.c, zam = b.meals.filter((m) => m.zam).map((m) => m.meal.toLowerCase());
-  return {
-    no: b.no, part: b.parts > 1 ? WD[wd(b.D)].toUpperCase() : '', name: esc(c.name || '—'), phone: c.phone ? esc(c.phone) : '',
-    addr: esc([[c.district, c.addr].filter(Boolean).join(', '), c.mark].filter(Boolean).join(' · ')).replace(/([^\s,·]+-[^\s,·]+)/g, '<span class="nw">$1</span>'), // «2-й квартал» не рвём на «2-» и «й»
-    day: esc(lblDay(b.D)), dayL: esc(`${WDS[wd(b.D)]}, ${dd(b.D)} ${MON[mm(b.D)]}`), plan: esc(PL[b.s.plan].n),
-    meals: esc(b.meals.map((m) => m.meal.toLowerCase()).join(', ')), kcal: nf(b.kcal), mn: `${b.meals.length} ${plural(b.meals.length, 'приём', 'приёма', 'приёмов')}`,
-    warn: esc([c.excl ? 'Без: ' + c.excl : '', zam.length ? 'Замена: ' + zam.join(', ') : ''].filter(Boolean).join(' · ')),
-    qr: x.L.qr !== false ? lblQr() : '',
-    // на высокой наклейке — список приёмов с квадратиками: фасовщик отмечает, что всё положил, клиент видит, что внутри
-    list: `<ul class="l-list">${b.meals.map((m) => `<li><i></i><b>${esc(m.meal)}</b><span>${esc(m.dish)}</span>${m.zam ? '<u>замена</u>' : ''}</li>`).join('')}</ul>`,
-  };
+  const addr = esc([[c.district, c.addr].filter(Boolean).join(', '), c.mark].filter(Boolean).join(' · ')).replace(/([^\s,·]+-[^\s,·]+)/g, '<span class="nw">$1</span>'); // «2-й квартал» не рвём на «2-» и «й»
+  const day = WDF[wd(b.D)], date = `<span>${esc(day[0].toUpperCase() + day.slice(1))}</span><span>${esc(`${dd(b.D)} ${MON[mm(b.D)]}`)}</span>`; // день недели полностью, дата — строкой ниже
+  const warn = esc([c.excl ? 'Без: ' + c.excl : '', zam.length ? 'Замена: ' + zam.join(', ') : ''].filter(Boolean).join(' · '));
+  const qr = x.L.qr !== false ? lblQr() : '', mn = `${b.meals.length} ${plural(b.meals.length, 'приём', 'приёма', 'приёмов')}`;
+  return `<div class="lbl vb lbox"><div class="l-head">${lblWm()}</div>
+    <div class="l-name">${esc(c.name || '—')}</div>${c.phone ? `<div class="l-b">${esc(c.phone)}</div>` : ''}${addr ? `<div class="l-s l-addr">${addr}</div>` : ''}
+    <div class="l-mid"><div class="l-info"><div class="l-when">${date}</div><div class="l-plan">${esc(PL[b.s.plan].n)}</div><div class="l-s">${mn} · <b>${nf(b.kcal)} ккал</b></div>${lblWarn(warn)}</div>
+    ${qr ? `<div class="l-qr">${qr}<span>Личный кабинет</span></div>` : ''}</div></div>`;
 }
 const lblWarn = (t) => (t ? `<div class="l-warn"><i>!</i><span>${t}</span></div>` : '');
-function boxLabel(b, x) {
-  const d = boxData(b, x), st = lblStyle(x.L);
-  if (st === 'b') { // «Светлый»: без списка блюд — крупно день, тариф, калории; QR справа
-    const date = esc(`${WD[wd(b.D)].toUpperCase()} · ${dd(b.D)} ${MON[mm(b.D)]}`);
-    return `<div class="lbl vb lbox"><div class="l-head">${lblWm()}<span class="l-num"><b>${d.no}</b>${d.part ? `<small>${d.part}</small>` : ''}</span></div>
-      <div class="l-name">${d.name}</div>${d.phone ? `<div class="l-b">${d.phone}</div>` : ''}${d.addr ? `<div class="l-s l-addr">${d.addr}</div>` : ''}
-      <div class="l-mid"><div class="l-info"><div class="l-when">${date}</div><div class="l-plan">${d.plan}</div><div class="l-s">${d.mn} · <b>${d.kcal} ккал</b></div>${lblWarn(d.warn)}</div>
-      ${d.qr ? `<div class="l-qr">${d.qr}<span>Личный кабинет</span></div>` : ''}</div></div>`;
-  }
-  if (st === 'c') {
-    return `<div class="lbl vc lbox"><div class="l-top"><div class="l-numblk"><small>№</small><b>${d.no}</b>${d.part ? `<span>${d.part}</span>` : ''}</div>
-      <div class="l-id"><div class="l-name">${d.name}</div>${d.phone ? `<div class="l-b">${d.phone}</div>` : ''}${d.addr ? `<div class="l-s l-addr">${d.addr}</div>` : ''}</div></div>
-      <div class="l-dayrow"><span class="l-chip">${d.day}</span><b>${d.plan}</b><span class="l-kcr">${d.kcal} ккал</span></div><div class="l-s l-ml">${d.meals}</div>${d.list}${lblWarn(d.warn)}
-      <div class="l-foot"><div class="l-fl">${lblWm()}<span class="l-cta">${d.qr ? 'Наведите камеру —<br>личный кабинет' : 'питание по подписке'}</span></div>${d.qr ? `<span class="l-qrbox">${d.qr}</span>` : ''}</div></div>`;
-  }
-  return `<div class="lbl va lbox"><div class="l-bar">${lblWm()}<span class="l-no"><small>№</small>${d.no}${d.part ? `<small class="l-part">${d.part}</small>` : ''}</span></div>
-    <div class="l-name">${d.name}</div>${d.phone ? `<div class="l-b">${d.phone}</div>` : ''}${d.addr ? `<div class="l-s l-addr">${d.addr}</div>` : ''}
-    <div class="l-mid${d.qr ? ' has-qr' : ''}"><div class="l-info">${d.list}<div class="l-day"><span class="l-chip">${d.day}</span><b>${d.plan}</b></div>
-      <div class="l-s l-ml">${d.meals}</div><div class="l-s"><b>${d.kcal} ккал</b> · ${d.mn}</div>${lblWarn(d.warn)}</div>
-      ${d.qr ? `<div class="l-qr">${d.qr}<span>Мой кабинет</span></div>` : ''}</div></div>`;
-}
-/** Кружки «какой это приём из N» — картинкой (SVG): на термопринтере все кружки одинаково круглые, рамка одной толщины.
- *  Раньше это были рамки CSS 1,35 мм: при печати 8 точек на мм они округлялись по-разному и сжимались в тесной строке. */
-function lblDots(n, i, vertical = false) {
+/** Кружки «какой это приём из N» — картинкой (SVG): на термопринтере все кружки одинаково круглые, рамка одной толщины. */
+function lblDots(n, i) {
   if (n < 2) return '';
-  const r = 4, sw = 1.5, step = 12.5, a = r + sw / 2, len = step * (n - 1) + 2 * a, mm = (u) => `${(u * 0.19).toFixed(2)}mm`;
-  const circles = Array.from({ length: n }, (_, j) => {
-    const pos = (a + (vertical ? n - 1 - j : j) * step).toFixed(2); // столбиком — первый приём внизу
-    return `<circle cx="${vertical ? a : pos}" cy="${vertical ? pos : a}" r="${r}" fill="${j === i ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${sw}"/>`;
-  }).join('');
-  const [w, h] = vertical ? [2 * a, len] : [len, 2 * a];
-  return `<svg class="l-dots" viewBox="0 0 ${w} ${h}" width="${mm(w)}" height="${mm(h)}" aria-hidden="true">${circles}</svg>`;
+  const r = 4, sw = 1.5, step = 12.5, a = r + sw / 2, w = step * (n - 1) + 2 * a, mm = (u) => `${(u * 0.19).toFixed(2)}mm`;
+  const circles = Array.from({ length: n }, (_, j) => `<circle cx="${(a + j * step).toFixed(2)}" cy="${a}" r="${r}" fill="${j === i ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${sw}"/>`).join('');
+  return `<svg class="l-dots" viewBox="0 0 ${w} ${2 * a}" width="${mm(w)}" height="${mm(2 * a)}" aria-hidden="true">${circles}</svg>`;
 }
+/** Наклейка контейнера: приём и его номер по порядку, блюдо, состав, КБЖУ, клиент, срок годности. */
 function dishLabel(b, m, x) {
-  const [kc, p, f, u] = m.n.map((v) => Math.round(v)), i = b.meals.indexOf(m), st = lblStyle(x.L);
-  const dots = lblDots(b.meals.length, i, st === 'c');
+  const [kc, p, f, u] = m.n.map((v) => Math.round(v)), dots = lblDots(b.meals.length, b.meals.indexOf(m));
   const flags = esc([m.zam ? 'Замена' : '', b.c.excl ? 'без: ' + b.c.excl : ''].filter(Boolean).join(' · '));
-  const who = `<b>${esc(b.c.name || '—')}</b> · ${esc(PL[b.s.plan].s)}`, day = esc(lblDay(b.D)), sost = (+x.L.h || 40) >= 35 ? `<div class="l-s l-sost">Состав: ${esc(m.sost)}</div>` : '';
+  const who = `<b>${esc(b.c.name || '—')}</b> · ${esc(PL[b.s.plan].s)}`, sost = (+x.L.h || 40) >= 35 ? `<div class="l-s l-sost">Состав: ${esc(m.sost)}</div>` : '';
   const date = `<div class="l-s l-date">Изг. ${ddmm(x.P)} · годен до ${ddmm(x.until)} · ${esc(x.L.store || '+2…+6 °C')}</div>`;
-  if (st === 'b') {
-    return `<div class="lbl vb ldish"><div class="l-head"><span class="l-pill">${esc(m.meal)}</span>${dots}<span class="l-dd">${day}</span></div>
-      <div class="l-dish">${esc(m.dish)}</div>${sost}
-      <div class="l-kb"><div><b>${nf(kc)}</b><span>ккал</span></div><div><b>${p}</b><span>белки, г</span></div><div><b>${f}</b><span>жиры, г</span></div><div><b>${u}</b><span>углев., г</span></div></div>
-      <div class="l-foot"><div class="l-who">${who}${flags ? `<div class="l-w">${flags}</div>` : ''}</div>${lblWm()}</div>${date}</div>`;
-  }
-  if (st === 'c') {
-    return `<div class="lbl vc ldish"><div class="l-side"><span class="l-meal">${esc(m.meal)}</span>${dots}</div>
-      <div class="l-main"><div class="l-dd">${day} · ${esc(PL[b.s.plan].n)}</div><div class="l-dish">${esc(m.dish)}</div>${sost}
-      <div class="l-hero"><div class="l-kc"><b>${nf(kc)}</b><span>ккал</span></div><div class="l-bju"><span>Б <b>${p}</b></span><span>Ж <b>${f}</b></span><span>У <b>${u}</b></span></div></div>
-      <div class="l-foot"><div class="l-who"><b>${esc(b.c.name || '—')}</b>${flags ? `<div class="l-w">${flags}</div>` : ''}</div>${lblWm()}</div>${date}</div></div>`;
-  }
-  return `<div class="lbl va ldish"><div class="l-bar"><span class="l-meal">${esc(m.meal)}</span>${dots}<span class="l-dd">${day}</span></div>
+  return `<div class="lbl vb ldish"><div class="l-head"><span class="l-pill">${esc(m.meal)}</span>${dots}<span class="l-dd">${esc(lblDay(b.D))}</span></div>
     <div class="l-dish">${esc(m.dish)}</div>${sost}
-    <div class="l-kbju"><div><b>${nf(kc)}</b><span>ккал</span></div><div><b>${p}</b><span>белки</span></div><div><b>${f}</b><span>жиры</span></div><div><b>${u}</b><span>углев.</span></div></div>
+    <div class="l-kb"><div><b>${nf(kc)}</b><span>ккал</span></div><div><b>${p}</b><span>белки, г</span></div><div><b>${f}</b><span>жиры, г</span></div><div><b>${u}</b><span>углев., г</span></div></div>
     <div class="l-foot"><div class="l-who">${who}${flags ? `<div class="l-w">${flags}</div>` : ''}</div>${lblWm()}</div>${date}</div>`;
 }
 /** Наклейки контейнеров — по дням питания и приёмам: повар фасует блюдо за блюдом и сразу клеит; имя клиента на каждой. */
@@ -1252,12 +1210,12 @@ function printLabels(kind) {
   lblRules.push(sh.insertRule(`#labels .lbl { width: ${w}mm; height: ${h}mm; font-size: ${fs}pt }`, sh.cssRules.length));
   // QR — по высоте наклейки: 18 мм на 58×60, 14 мм на 58×40, 12 мм на 58×30; меньше 10 мм телефон уже плохо читает — тогда без него
   const q = Math.min(w * 0.3, h < 35 ? Math.min(12, h - 18) : h < 50 ? 14 : 16);
-  lblRules.push(sh.insertRule(q >= 10 ? `#labels { --q: ${q.toFixed(1)}mm }` : '#labels .l-qr, #labels .l-qrbox { display: none }', sh.cssRules.length));
+  lblRules.push(sh.insertRule(q >= 10 ? `#labels { --q: ${q.toFixed(1)}mm }` : '#labels .l-qr { display: none }', sh.cssRules.length));
   lblRules.push(sh.insertRule(`#labels.measure { display: block; position: absolute; left: -10000px; top: 0 }`, sh.cssRules.length));
-  // что не влезло (длинное имя, много приёмов) — ужимаем: сначала список приёмов без блюд и короче состав, потом без них
+  // что не влезло (длинное имя, длинный адрес, длинный состав) — ужимаем по шагам
   el.classList.add('measure');
   for (const n of el.querySelectorAll('.lbl')) {
-    const over = () => [n, ...n.querySelectorAll('.l-list, .l-info, .l-mid, .l-id')].some((e) => e.scrollHeight > e.clientHeight + 1);
+    const over = () => [n, ...n.querySelectorAll('.l-info, .l-mid')].some((e) => e.scrollHeight > e.clientHeight + 1);
     if (over()) n.classList.add('fit1');
     if (over()) n.classList.add('fit2');
     if (over()) n.classList.add('fit3');
@@ -1504,7 +1462,6 @@ function vSettings() {
     <label class="f">Высота наклейки, мм<input name="lh" inputmode="numeric" value="${esc(nf(c.label.h))}"></label>
     <label class="f">Срок годности, часов<input name="lshelf" inputmode="numeric" value="${esc(nf(c.label.shelf))}"><span class="hint">«Годен до» = день готовки + этот срок, округлённо до дня</span></label>
     <label class="f">Условия хранения<input name="lstore" value="${esc(c.label.store)}"></label>
-    <label class="f">Вид наклеек<select name="lstyle">${Object.entries(LBL_STYLES).map(([k, n]) => `<option value="${k}"${k === lblStyle(c.label) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
     <label class="chk wide"><input type="checkbox" name="lqr"${c.label.qr !== false ? ' checked' : ''}> <span><b>QR-код на кабинет</b> на наклейках коробок — клиент наводит камеру и попадает в личный кабинет</span></label>
     <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
@@ -2075,7 +2032,7 @@ document.addEventListener('submit', async (e) => {
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
-        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat, style: fdat.lstyle || lblStyle(c.label) },
+        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat },
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
           renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
         cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };

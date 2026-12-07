@@ -438,14 +438,14 @@ test('наклейки: КБЖУ каждого продукта меню и н�
   const day = (d) => d.reduce((a, [, , ing]) => a + ing.reduce((b, [n, g]) => b + g / 100 * m.nutr[n][0], 0), 0);
   const avg = m.days.reduce((a, d) => a + day(d), 0) / m.days.length;
   assert.ok(Math.abs(avg - Object.values(m.mealKcal).reduce((a, b) => a + b, 0)) < 5, String(avg));
-  assert.deepEqual(st.cfg.label, { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true, style: 'b' });
+  assert.deepEqual(st.cfg.label, { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true });
   const put = (label) => owner('PUT', '/api/settings', { ...st.cfg, label });
   assert.equal((await put({ w: 10, h: 40, shelf: 48, store: 'x' })).status, 400);
   assert.equal((await put({ w: 40, h: 30, shelf: 72, store: '+4 °C' })).status, 200);
-  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C', qr: true, style: 'b' });
-  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', style: 'b2' })).status, 400); // только «Светлый», «Плашка», «Контраст»
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C', qr: true });
+  // вид наклеек один: старое поле «style» из прежней версии программы не мешает сохранить и не сохраняется
   assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', style: 'c' })).status, 200);
-  assert.equal((await owner('GET', '/api/state')).body.cfg.label.style, 'c');
+  assert.equal((await owner('GET', '/api/state')).body.cfg.label.style, undefined);
   assert.equal((await put(st.cfg.label)).status, 200);
 });
 
