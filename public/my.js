@@ -47,7 +47,7 @@ const P = {
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
-const brand = '<span class="brand"><span class="mark" aria-hidden="true">r<i></i></span><span class="wm">ritmo<b>.</b></span></span>';
+const brand = '<span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmo<b>.</b></span></span>';
 const wordmark = '<span class="brand"><span class="wm">ritmo<b>.</b></span></span>';
 
 /** Рационы: что входит в день и для чего (названия и калории приходят с сервера). */
