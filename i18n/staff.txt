@@ -796,8 +796,12 @@ Start ×{1} (без полдника), Lite ×{2} (без полдника), Sta
 оплачу курьеру наличными ¦ kuryerga naqd to‘layman ¦ I’ll pay the courier in cash
 QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 на наклейках коробок — клиент наводит камеру и попадает в личный кабинет ¦ quti yorliqlarida — mijoz kamerani tutadi va shaxsiy kabinetga kiradi ¦ on box labels — the client points the camera and lands in their account
-Цветной рулон из типографии ¦ Bosmaxonada chop etilgan rangli rulon ¦ Pre-printed colour roll
-— зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние {1} мм пустыми; всё остальное печатает чёрным, как обычно ¦ — logotipli yashil chiziq tepada allaqachon bosilgan. Dastur logotipni chop etmaydi va yuqoridagi {1} mm ni bo‘sh qoldiradi; qolganini odatdagidek qora rangda chop etadi ¦ — the green band with the logo is already printed at the top. The app does not print the logo and leaves the top {1} mm blank; everything else prints in black as usual
+Рулон наклеек ¦ Yorliqlar rulon ¦ Label roll
+Белый, без печати ¦ Oq, bosmasiz ¦ White, blank
+Из типографии: зелёная полоса сверху ¦ Bosmaxonadan: tepada yashil chiziq ¦ Pre-printed: green band at the top
+Из типографии: зелёный, с белым окном ¦ Bosmaxonadan: yashil, oq oynali ¦ Pre-printed: green with a white window
+На цветном рулоне логотип уже напечатан — программа его не печатает и оставляет место под цвет: сверху {1} мм, а у окна ещё и поля по краям (шрифт чуть мельче). Печать — чёрным, как обычно ¦ Rangli rulonda logotip allaqachon bosilgan — dastur uni chop etmaydi va rang uchun joy qoldiradi: tepada {1} mm, oynali rulonda chetlarda ham hoshiya bor (shrift biroz kichikroq). Chop etish odatdagidek qora rangda ¦ On a colour roll the logo is already printed — the app does not print it and leaves room for the colour: {1} mm at the top, plus margins at the edges for the window roll (slightly smaller type). Printing is black as usual
+Рулон наклеек: выберите из списка ¦ Yorliqlar rulon: ro‘yxatdan tanlang ¦ Label roll: choose from the list
 Коробка — клиент на один день питания, номер как в маршруте курьера; на ней QR-код на личный кабинет ¦ Quti — mijozning bir kunlik ovqati, raqami kuryer marshrutidagidek; unda shaxsiy kabinetga QR-kod bor ¦ A box is one client’s meals for one day, numbered as in the courier route; it carries a QR code to the client’s account
 на ней QR-код на личный кабинет ¦ unda shaxsiy kabinetga QR-kod bor ¦ it carries a QR code to the client’s account
 

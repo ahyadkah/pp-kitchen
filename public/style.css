@@ -611,9 +611,11 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels.tall .vb .l-dd{font-size:1.2em}
 #labels.tall .vb .l-dish{font-size:1.95em;margin-top:1mm}
 #labels.tall .vb .l-sost{font-size:1em;line-height:1.22;margin-top:.6mm}
-/* Цветной рулон из типографии: сверху напечатана зелёная полоса 8 мм с логотипом. Отступ 9,5 мм = полоса + 1,5 мм
-   на сдвиг бумаги в принтере; логотип второй раз не печатаем (у пакета вся шапка — это логотип). */
+/* Цветной рулон из типографии. «Полоса»: сверху зелёная полоса 8 мм с логотипом; отступ 9,5 мм = полоса + 1,5 мм
+   на сдвиг бумаги в принтере. «Окно»: вся наклейка зелёная, белое окно от 8 мм сверху и 2 мм от боков и низа —
+   печатаем внутри него с запасом 1–1,4 мм. Логотип второй раз не печатаем (у пакета вся шапка — это логотип). */
 #labels.pre .lbl{padding-top:9.5mm}
+#labels.pre.win .lbl{padding:9.2mm 3.4mm 3mm}
 #labels.pre .lbox .l-head,#labels.pre .l-foot>.l-wm{display:none}
 #labels.pre .vb.lbox .l-name{margin-top:0}
 #labels.tall .vb .l-kb{padding:1.1mm 0}

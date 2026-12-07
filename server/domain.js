@@ -19,6 +19,8 @@ const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перев
 const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOL_ITEMS = ['snack', 'lunch', 'kids'];
+/** Рулон наклеек: plain — белый; band — из типографии с зелёной полосой сверху; window — зелёный с белым окном под печать. */
+const ROLLS = ['plain', 'band', 'window'];
 const DEF_CFG = {
   brand: 'Ritmo',
   prices: { mini: 65000, lite: 75000, bal: 89000, bal2: 99000, sport: 109000, max: 125000, mass: 145000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
@@ -33,7 +35,7 @@ const DEF_CFG = {
   courierRate: 8000, poolPct: 10, variant: 'A', taxLow: 1, taxHigh: 4, taxThr: 1000000000, vatThr: 4944000000,
   ingPrices: {},
   // наклейки для термопринтера: размер, мм; срок годности, часов от дня готовки; условия хранения
-  label: { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true, pre: false }, // вид наклеек один — «Светлый»; pre — рулон с цветной полосой из типографии
+  label: { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true, roll: 'plain' }, // вид наклеек один — «Светлый»; roll — рулон: белый, с цветной полосой (band) или с цветным окном (window) из типографии
   // SMS клиентам: выключены, пока владелец не включит; без логина Eskiz — тестовый режим (только журнал)
   sms: {
     on: false, phone: '',
@@ -91,6 +93,12 @@ function smsCfg(x) {
     return o;
   };
   return { ...D, ...v, delivery: part('delivery'), renew: part('renew'), welcome: part('welcome') };
+}
+/** Рулон из запроса настроек. Старое поле pre (версия 1.31: да/нет — полоса) понимаем; нет ни того, ни другого — как было. */
+function labelRoll(l) {
+  if (l.roll !== undefined) { if (!ROLLS.includes(l.roll)) throw err.validation('Рулон наклеек: выберите из списка', ['label.roll']); return l.roll; }
+  if (l.pre !== undefined) return l.pre ? 'band' : 'plain';
+  return ROLLS.includes(cfg().label.roll) ? cfg().label.roll : 'plain';
 }
 function cfg() {
   const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
@@ -919,7 +927,7 @@ function saveSettings(me, body) {
     label: (() => { const l = body.label || {}, D = DEF_CFG.label; return {
       w: Math.round(num(l.w ?? D.w, 25, 120, 'Ширина наклейки, мм')), h: Math.round(num(l.h ?? D.h, 15, 120, 'Высота наклейки, мм')),
       shelf: Math.round(num(l.shelf ?? D.shelf, 6, 240, 'Срок годности, часов')),
-      store: typeof l.store === 'string' && l.store.trim() ? l.store.trim().slice(0, 40) : D.store, qr: l.qr === undefined ? cfg().label.qr !== false : !!l.qr, pre: l.pre === undefined ? !!cfg().label.pre : !!l.pre }; })(),
+      store: typeof l.store === 'string' && l.store.trim() ? l.store.trim().slice(0, 40) : D.store, qr: l.qr === undefined ? cfg().label.qr !== false : !!l.qr, roll: labelRoll(l) }; })(),
     cabinet: (() => {
       const x = body.cabinet && typeof body.cabinet === 'object' ? body.cabinet : cfg().cabinet;
       return { on: x.on !== false, cash: !!x.cash, signup: x.signup !== false, cutoff: Math.round(num(x.cutoff ?? DEF_CFG.cabinet.cutoff, 8, 20, 'Заказ на завтра в кабинете — до какого часа')) };

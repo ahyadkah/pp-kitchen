@@ -438,17 +438,22 @@ test('наклейки: КБЖУ каждого продукта меню и н�
   const day = (d) => d.reduce((a, [, , ing]) => a + ing.reduce((b, [n, g]) => b + g / 100 * m.nutr[n][0], 0), 0);
   const avg = m.days.reduce((a, d) => a + day(d), 0) / m.days.length;
   assert.ok(Math.abs(avg - Object.values(m.mealKcal).reduce((a, b) => a + b, 0)) < 5, String(avg));
-  assert.deepEqual(st.cfg.label, { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true, pre: false });
+  assert.deepEqual(st.cfg.label, { w: 58, h: 60, shelf: 48, store: '+2…+6 °C', qr: true, roll: 'plain' });
   const put = (label) => owner('PUT', '/api/settings', { ...st.cfg, label });
   assert.equal((await put({ w: 10, h: 40, shelf: 48, store: 'x' })).status, 400);
   assert.equal((await put({ w: 40, h: 30, shelf: 72, store: '+4 °C' })).status, 200);
-  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C', qr: true, pre: false });
-  // цветной рулон из типографии: включается и сохраняется; без поля в запросе — остаётся как был
-  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', pre: true })).status, 200);
-  assert.equal((await owner('GET', '/api/state')).body.cfg.label.pre, true);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.label, { w: 40, h: 30, shelf: 72, store: '+4 °C', qr: true, roll: 'plain' });
+  // рулон: белый, с полосой или с окном; без поля в запросе — остаётся как был; старое «pre: да» из версии 1.31 — полоса
+  const roll = async () => (await owner('GET', '/api/state')).body.cfg.label.roll;
+  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', roll: 'window' })).status, 200);
+  assert.equal(await roll(), 'window');
   assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x' })).status, 200);
-  assert.equal((await owner('GET', '/api/state')).body.cfg.label.pre, true);
-  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', pre: false })).status, 200);
+  assert.equal(await roll(), 'window');
+  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', roll: 'gold' })).status, 400);
+  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', pre: true })).status, 200);
+  assert.equal(await roll(), 'band');
+  assert.equal((await owner('GET', '/api/state')).body.cfg.label.pre, undefined);
+  assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', roll: 'plain' })).status, 200);
   // вид наклеек один: старое поле «style» из прежней версии программы не мешает сохранить и не сохраняется
   assert.equal((await put({ w: 58, h: 60, shelf: 48, store: 'x', style: 'c' })).status, 200);
   assert.equal((await owner('GET', '/api/state')).body.cfg.label.style, undefined);
