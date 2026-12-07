@@ -90,6 +90,16 @@ test('цены и калории — из настроек программы', 
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
 });
 
+test('срок хранения: «72 часа», «48 часов» — и перевод находится', async () => {
+  const c = JSON.parse((db.get("SELECT value FROM settings WHERE key = 'cfg'") || { value: '{}' }).value);
+  assert.ok((await get('/')).body.includes('Срок — 48 часов с приготовления'));
+  db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, label: { ...(c.label || {}), shelf: 72 } }), time.nowIso());
+  assert.ok((await get('/')).body.includes('Срок — 72 часа с приготовления'));
+  assert.ok((await get('/en')).body.includes('It keeps for 72 hours after cooking'));
+  assert.ok((await get('/uz')).body.includes('tayyorlangandan keyin 72 soat'));
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
+});
+
 test('подбор рациона: запрос со страницы и обычная отправка формы', async () => {
   const q = 'goal=lose&meals=full&sex=f&age=30&height_cm=165&weight_kg=70&activity=low';
   const r = await get('/api/site/pick?lang=en&' + q);
