@@ -157,8 +157,17 @@ test('новый номер: регистрация в кабинете', async 
   assert.deepEqual(me.profiles, []);
   assert.equal((await a('POST', '/api/my/buy', { plan: 'bal', days: 6, start: '2027-02-10', provider: 'payme' })).status, 409);
   assert.equal((await a('POST', '/api/my/register', { first_name: 'Азиз', addr: '' })).status, 400);
-  const r = await a('POST', '/api/my/register', { first_name: 'Азиз', last_name: 'Алиев', addr: 'Бабура, 5', mark: 'у школы' });
+  // точка на карте: Ташкент (~200 км) — не принимаем, кривые координаты — тоже
+  const far = await a('POST', '/api/my/register', { first_name: 'Азиз', addr: 'Бабура, 5', lat: '41.311081', lng: '69.240562' });
+  assert.equal(far.status, 400); assert.match(far.body.error.message, /дальше 60 км/);
+  assert.equal((await a('POST', '/api/my/register', { first_name: 'Азиз', addr: 'Бабура, 5', lat: 'abc', lng: '71' })).status, 400);
+  // адрес по точке — только для вошедших в кабинет
+  assert.equal((await agent()('GET', '/api/my/geo/reverse?lat=41&lng=71.6')).status, 401);
+  assert.equal((await a('GET', '/api/my/geo/reverse?lat=abc&lng=1')).status, 400);
+  const r = await a('POST', '/api/my/register', { first_name: 'Азиз', last_name: 'Алиев', addr: 'Бабура, 5', mark: 'у школы', lat: '41.003512', lng: '71.668801' });
   assert.equal(r.status, 200);
+  const pt = db.get('SELECT lat, lng FROM clients WHERE id = ?', r.body.id);
+  assert.deepEqual([pt.lat, pt.lng], [41.003512, 71.668801], 'точка с карты сохранена — курьер увидит «Маршрут»');
   const me2 = (await a('GET', '/api/my')).body;
   assert.equal(me2.client.first_name, 'Азиз');
   assert.equal(me2.client.phone, '+998 93 777 00 11');

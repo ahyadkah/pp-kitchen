@@ -184,6 +184,10 @@ async function lookup(p, fetchFn) {
 /** GET /api/geo/reverse?lat=&lng= — махалля, улица и дом по точке (если есть в OpenStreetMap). */
 async function reverse(me, q, fetchFn = fetch) {
   allow(me);
+  return reverseAt(q, fetchFn);
+}
+/** То же без проверки роли — для кабинета клиента (там свой лимит запросов, server/cabinet.js). */
+async function reverseAt(q, fetchFn = fetch) {
   const p = point(q.lat, q.lng);
   if (!p) throw err.validation('Неверные координаты', { lat: 'geo' });
   const key = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
@@ -211,4 +215,4 @@ function read(body, required) {
   return { lat: r6(lat), lng: r6(lng) };
 }
 
-module.exports = { parse, reverse, read, parseText, resolveLinks, point, distKm, CITY };
+module.exports = { parse, reverse, reverseAt, read, FAR_KM, parseText, resolveLinks, point, distKm, CITY };

@@ -406,3 +406,25 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 {1} — {2}, {3} дней ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} days
 {1} — {2}, {3} дня ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} days
 {1} — {2}, {3} день ¦ {1} — {2}, {3} kun ¦ {1} — {2}, {3} day
+
+# ---------- точка на карте (регистрация в кабинете; окно карты — общее с программой сотрудников) ----------
+Ваш дом на карте ¦ Uyingiz xaritada ¦ Your home on the map
+курьер приедет прямо к воротам ¦ kuryer to‘g‘ri darvozangizga keladi ¦ the courier will come right to your gate
+Дом отмечен на карте ¦ Uy xaritada belgilandi ¦ Home marked on the map
+Не обязательно, но так курьер быстрее найдёт вас. Без точки — ищет по адресу и ориентиру. ¦ Majburiy emas, lekin shunda kuryer sizni tezroq topadi. Nuqtasiz — manzil va mo‘ljal bo‘yicha qidiradi. ¦ Optional, but it helps the courier find you faster. Without a point, they search by the address and landmark.
+Отметить на карте ¦ Xaritada belgilash ¦ Mark on the map
+Изменить точку ¦ Nuqtani o‘zgartirish ¦ Change the point
+Адрес подставлен по карте — проверьте и допишите дом и квартиру ¦ Manzil xaritadan olindi — tekshiring va uy hamda xonadon raqamini yozing ¦ Address filled in from the map — check it and add the house and flat number
+По карте ¦ Xarita bo‘yicha ¦ From the map
+Подставить в адрес ¦ Manzilga qo‘yish ¦ Use as the address
+Точка дальше {1} км от Намангана — проверьте, туда ли поставили булавку ¦ Nuqta Namangandan {1} km dan uzoqda — belgini to‘g‘ri qo‘yganingizni tekshiring ¦ The point is more than {1} km from Namangan — check that the pin is in the right place
+Не удалось загрузить карту — обновите страницу ¦ Xaritani yuklab bo‘lmadi — sahifani yangilang ¦ Couldn’t load the map — refresh the page
+Не удалось загрузить карту — проверьте интернет ¦ Xaritani yuklab bo‘lmadi — internetni tekshiring ¦ Couldn’t load the map — check your internet connection
+Двигайте карту, чтобы острие булавки встало на ворота или подъезд ¦ Belgining uchi darvoza yoki podyezdga to‘g‘ri kelishi uchun xaritani suring ¦ Move the map so the tip of the pin is on the gate or entrance
+Сохранить точку ¦ Nuqtani saqlash ¦ Save the point
+Где я сейчас ¦ Men hozir qayerdaman ¦ Where am I now
+Приблизьте карту, чтобы поставить точку точнее ¦ Nuqtani aniqroq qo‘yish uchun xaritani yaqinlashtiring ¦ Zoom in to place the point more precisely
+Нет доступа к местоположению — разрешите его для этого сайта в настройках браузера ¦ Joylashuvga ruxsat yo‘q — brauzer sozlamalarida bu sayt uchun ruxsat bering ¦ No access to your location — allow it for this site in your browser settings
+Геолокация недоступна: откройте Ritmo по адресу с https ¦ Geolokatsiya mavjud emas: Ritmo’ni https manzili orqali oching ¦ Location is unavailable: open Ritmo over https
+Не удалось определить место — выйдите на открытое место или включите GPS и попробуйте ещё раз ¦ Joyni aniqlab bo‘lmadi — ochiq joyga chiqing yoki GPS’ni yoqib, qayta urinib ko‘ring ¦ Couldn’t determine your location — go outside or turn on GPS and try again
+Не удалось определить место — включите геолокацию (GPS) на телефоне ¦ Joyni aniqlab bo‘lmadi — telefonda geolokatsiyani (GPS) yoqing ¦ Couldn’t determine your location — turn on location (GPS) on your phone

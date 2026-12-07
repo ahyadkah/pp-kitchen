@@ -44,6 +44,7 @@ const P = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
@@ -196,6 +197,30 @@ async function sendCode(phone) {
 }
 
 /* ================= регистрация (новый номер) ================= */
+/* Точка на карте при регистрации: окно с картой — public/mappick.js; адрес по точке подставляем в пустые поля. */
+const geoStTxt = (p) => (p ? `<span class="geo-ok">${ic('check', 's')}<b>Дом отмечен на карте</b></span><span class="small mute num">${(+p.lat).toFixed(5)}, ${(+p.lng).toFixed(5)}</span>`
+  : '<span class="mute">Не обязательно, но так курьер быстрее найдёт вас. Без точки — ищет по адресу и ориентиру.</span>');
+async function geoPick(box) {
+  const f = box.closest('form'), la = f.elements.lat, ln = f.elements.lng;
+  const cur = la.value && ln.value ? { lat: +la.value, lng: +ln.value } : null;
+  if (!window.RtMap) return toast('Не удалось загрузить карту — обновите страницу');
+  const p = await window.RtMap.open(cur, { title: 'Ваш дом на карте', toast });
+  if (!p || !document.contains(box)) return;
+  la.value = p.lat; ln.value = p.lng;
+  box.classList.add('set'); $('[data-geo-st]', box).innerHTML = geoStTxt(p); $('[data-geo-btn]', box).textContent = 'Изменить точку';
+  const sug = $('[data-geo-sug]', box); sug.hidden = true;
+  let r; try { r = await api('GET', `/api/my/geo/reverse?lat=${p.lat}&lng=${p.lng}`); } catch (_) { return; }
+  if (!r || !r.ok || (!r.district && !r.addr) || +la.value !== p.lat || +ln.value !== p.lng || !document.contains(box)) return;
+  const dEl = f.elements.district, aEl = f.elements.addr;
+  if (!dEl.value.trim() && !aEl.value.trim()) {
+    if (r.district) dEl.value = r.district;
+    if (r.addr) aEl.value = r.addr;
+    sug.innerHTML = `${ic('check', 's')}<span>Адрес подставлен по карте — проверьте и допишите дом и квартиру</span>`;
+  } else {
+    sug.innerHTML = `<span class="sp">По карте: <b data-raw>${esc([r.district, r.addr].filter(Boolean).join(', '))}</b></span><button type="button" class="btn sm" data-act="geofill" data-d="${esc(r.district)}" data-a="${esc(r.addr)}">Подставить в адрес</button>`;
+  }
+  sug.hidden = false;
+}
 function renderRegister() {
   app.innerHTML = `<div class="auth"><div class="box">
     <div class="atop">${brand}${langSel()}</div>
@@ -203,6 +228,11 @@ function renderRegister() {
     ${S.d.signup ? `<form class="form" data-form="register" novalidate>
       <label class="f">Имя<input name="first_name" autocomplete="given-name" required></label>
       <label class="f">Фамилия<input name="last_name" autocomplete="family-name"></label>
+      <div class="f wide geo" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
+        <div class="geo-box"><div class="geo-st" data-geo-st>${geoStTxt(null)}</div>
+          <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}<span data-geo-btn>Отметить на карте</span></button></div>
+          <div class="geo-sug" data-geo-sug hidden></div>
+          <input type="hidden" name="lat"><input type="hidden" name="lng"></div></div>
       <label class="f">Район<input name="district" placeholder="Например, Центр"></label>
       <label class="f wide">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира" required></label>
       <label class="f wide">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label>
@@ -546,6 +576,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'resend') { t.disabled = true; return sendCode(S.login.phone); }
   if (a === 'close' || (t.id === 'sheet')) return closeSheet();
   if (a === 'profile') return profileSheet();
+  if (a === 'geomap') return geoPick(t.closest('[data-geo]'));
+  if (a === 'geofill') { const f = t.closest('form'); if (t.dataset.d) f.elements.district.value = t.dataset.d; if (t.dataset.a) f.elements.addr.value = t.dataset.a; t.closest('[data-geo-sug]').hidden = true; return f.elements.addr.focus(); }
   if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
   if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
   if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }

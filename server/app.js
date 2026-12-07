@@ -136,6 +136,7 @@ route('POST', '/api/my/login', (c) => cabinet.login(c), PUBLIC_ROUTE);
 route('POST', '/api/my/logout', (c) => cabinet.logout(c), { public: true, myOptional: true });
 route('GET', '/api/my', (c) => cabinet.me(c), MY);
 route('POST', '/api/my/register', (c) => cabinet.register(c), MY);
+route('GET', '/api/my/geo/reverse', (c) => cabinet.geoReverse(c), MY);
 route('POST', '/api/my/buy', (c) => cabinet.buy(c), MY);
 route('GET', '/api/my/checkout/:no', (c) => cabinet.checkout(c), MY);
 route('POST', '/api/my/prefs', (c) => cabinet.savePrefs(c), MY);

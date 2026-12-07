@@ -12,6 +12,7 @@ const pay = require('./pay');
 const push = require('./push');
 const notices = require('./notices');
 const i18n = require('./i18n');
+const geo = require('./geo');
 
 const COOKIE = 'rt_my';
 const SESSION_ABS_MS = 180 * 86400000;   // клиент входит редко, а каждый вход — платное SMS
@@ -147,11 +148,14 @@ function register(ctx) {
   if (profiles(ctx.my.phone).length) throw err.conflict('exists', 'Профиль уже есть');
   const b = ctx.body, s = (k, l, max, min = 0) => V.str(b, k, { label: l, max, min, required: min > 0 }).replace(/\s+/g, ' ');
   const f = { first: s('first_name', 'Имя', 60, 1), last: s('last_name', 'Фамилия', 60), district: s('district', 'Район', 80), addr: s('addr', 'Адрес', 200, 3), mark: s('mark', 'Ориентир', 200) };
+  // точка доставки, которую клиент отметил на карте (необязательно): курьер поедет прямо к воротам
+  const g = geo.read(b, false) || { lat: null, lng: null };
+  if (g.lat !== null && geo.distKm(geo.CITY, g) > geo.FAR_KM) throw err.validation(`Точка дальше ${geo.FAR_KM} км от Намангана — проверьте, туда ли поставили булавку`, { lat: 'far' });
   return db.tx(() => {
     const id = uuid(), t = nowIso();
     const lang = i18n.LANGS.includes(b.lang) && b.lang !== 'ru' ? b.lang : '';
-    db.run("INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, src, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,'Кабинет',?,?,?)",
-      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, lang, t, t);
+    db.run("INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'Кабинет',?,?,?)",
+      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, g.lat, g.lng, lang, t, t);
     dom.bump(); auth.audit(null, 'cabinet_signup', 'client', id, 'ok');
     return { id };
   });
@@ -289,6 +293,16 @@ function shopOf(cl, c, subs) {
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],
     starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
   };
+}
+/** GET /api/my/geo/reverse?lat=&lng= — улица и дом по точке на карте (при регистрации). Не чаще 20 раз за 10 минут на номер:
+    адреса даёт OpenStreetMap Nominatim, он разрешает 1 запрос в секунду на весь сайт. */
+const geoHits = new Map();
+function geoReverse(ctx) {
+  const now = time.nowMs(), k = ctx.my.phone, hits = (geoHits.get(k) || []).filter((x) => now - x < 600000);
+  if (hits.length >= 20) return { ok: false };
+  hits.push(now); geoHits.set(k, hits);
+  if (geoHits.size > 2000) geoHits.delete(geoHits.keys().next().value);
+  return geo.reverseAt(ctx.query || {});
 }
 const originOf = (ctx) => ctx.origin || 'https://ritmo-app.uz';
 function buy(ctx) {
@@ -521,6 +535,7 @@ function ownerStatus(ctx) {
 }
 
 module.exports = {
+  geoReverse,
   COOKIE, authenticate, cookieHeader, clearCookieHeader, requestCode, login, logout, setLang, register, me, buy, checkout, fulfill, refund,
   addWeight, delWeight, savePrefs, recommend, readNotices, pushOn, pushOff, pushTest, tick, due, minStart, priceOf, ownerStatus, subsOf,
 };
