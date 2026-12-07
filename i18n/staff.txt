@@ -793,3 +793,7 @@ Start ×{1} (без полдника), Lite ×{2} (без полдника), Sta
 Нет ¦ Yo‘q ¦ None
 Настройках ¦ Sozlamalar ¦ Settings
 оплачу курьеру наличными ¦ kuryerga naqd to‘layman ¦ I’ll pay the courier in cash
+QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
+на наклейках коробок — клиент наводит камеру и попадает в личный кабинет ¦ quti yorliqlarida — mijoz kamerani tutadi va shaxsiy kabinetga kiradi ¦ on box labels — the client points the camera and lands in their account
+Коробка — клиент на один день питания, номер как в маршруте курьера; на ней QR-код на личный кабинет ¦ Quti — mijozning bir kunlik ovqati, raqami kuryer marshrutidagidek; unda shaxsiy kabinetga QR-kod bor ¦ A box is one client’s meals for one day, numbered as in the courier route; it carries a QR code to the client’s account
+на ней QR-код на личный кабинет ¦ unda shaxsiy kabinetga QR-kod bor ¦ it carries a QR code to the client’s account

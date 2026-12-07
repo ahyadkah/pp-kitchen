@@ -1060,7 +1060,7 @@ function vKitchen() {
   const lx = labelsFor(P), lb = lx.boxes.length, lm = sum(lx.boxes, (b) => b.meals.length);
   if (lb) h += `<section class="card noprint"><header><div><h2>Наклейки для термопринтера</h2><div class="small mute">${nf(lb)} ${plural(lb, 'коробка', 'коробки', 'коробок')} и ${nf(lm)} ${plural(lm, 'контейнер', 'контейнера', 'контейнеров')} · наклейка ${nf(lx.L.w)}×${nf(lx.L.h)} мм</div></div>
     <div class="row"><button class="btn" data-act="lblbox">${ic('print', 's')}На коробки</button><button class="btn" data-act="lbldish">${ic('print', 's')}На контейнеры</button></div></header>
-    <p class="note">Коробка — клиент на один день питания, номер как в маршруте курьера. Контейнеры идут по приёмам: фасуете блюдо и сразу клеите, имя клиента на каждой наклейке. В окне печати выберите термопринтер, поля — «Нет», масштаб — 100%.</p></section>`;
+    <p class="note">Коробка — клиент на один день питания, номер как в маршруте курьера${C().label.qr !== false ? '; на ней QR-код на личный кабинет' : ''}. Контейнеры идут по приёмам: фасуете блюдо и сразу клеите, имя клиента на каждой наклейке. В окне печати выберите термопринтер, поля — «Нет», масштаб — 100%.</p></section>`;
   if (k.morning.length) h += `<section class="card"><header><h2>Утро, до 11:30: заказы на сегодня</h2></header><table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num">Штук</th><th class="c">Готово</th></tr></thead><tbody>${k.morning.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num big">${m.qty}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">Ланч-бокс — обед дня ×1,3 и салат или фрукт.</p></section>`;
   for (const b of k.blocks) {
     const u = b.used.length ? b.used : ['bal'];
@@ -1104,24 +1104,40 @@ function labelsFor(P) {
   });
   return { P, until, boxes, L };
 }
-function boxLabel(b) {
+/* Фирменная наклейка: чёрная плашка сверху (термопринтер печатает только чёрным), логотип ritmo., крупно — номер или приём пищи. */
+const lblWm = () => `<span class="l-wm">${esc((C().brand || 'Ritmo').toLowerCase())}<b>.</b></span>`;
+const lblDay = (D) => `${WD[wd(D)].toUpperCase()} ${ddmm(D)}`;
+/** QR-код на личный кабинет: клиент наводит камеру — открывается вход по SMS. Один на все наклейки вечера. */
+let lblQrCache = null;
+function lblQr() {
+  const url = location.origin + '/my';
+  if (!window.RtQR) return '';
+  if (!lblQrCache || lblQrCache.url !== url) { try { lblQrCache = { url, svg: RtQR.svg(url, { level: 'M', quiet: 0, cls: 'l-qrc' }) }; } catch (_) { return ''; } }
+  return lblQrCache.svg;
+}
+function boxLabel(b, x) {
   const c = b.c, addr = [c.district, c.addr].filter(Boolean).join(', ');
   const zam = b.meals.filter((m) => m.zam).map((m) => m.meal.toLowerCase());
   const warn = [c.excl ? 'Без: ' + c.excl : '', zam.length ? 'Замена: ' + zam.join(', ') : ''].filter(Boolean).join(' · ');
-  return `<div class="lbl"><div class="l-top"><span>${esc(C().brand || 'Ritmo')}</span><span>№${b.no}${b.parts > 1 ? ` · ${b.part} из ${b.parts}` : ''}</span></div>
-    <div class="l-name">${esc(c.name || '—')}</div>${c.phone ? `<div class="l-b">${esc(c.phone)}</div>` : ''}
-    ${addr || c.mark ? `<div class="l-s l-2">${esc(addr)}${c.mark ? ` · ${esc(c.mark)}` : ''}</div>` : ''}
-    <div class="l-bot"><div class="l-b">${esc(PL[b.s.plan].n)} · ${esc(fd(b.D))}</div>
-    <div class="l-s">${esc(b.meals.map((m) => m.meal.toLowerCase()).join(', '))} · ${nf(b.kcal)} ккал</div>
-    ${warn ? `<div class="l-w">${esc(warn)}</div>` : ''}</div></div>`;
+  const qr = x.L.qr !== false ? lblQr() : '';
+  return `<div class="lbl lbox"><div class="l-bar">${lblWm()}<span class="l-no"><small>№</small>${b.no}${b.parts > 1 ? `<small class="l-part">${b.part}/${b.parts}</small>` : ''}</span></div>
+    <div class="l-name">${esc(c.name || '—')}</div>
+    <div class="l-mid${qr ? ' has-qr' : ''}"><div class="l-info">${c.phone ? `<div class="l-b">${esc(c.phone)}</div>` : ''}
+      ${addr || c.mark ? `<div class="l-s l-2">${esc(addr)}${c.mark ? ` · ${esc(c.mark)}` : ''}</div>` : ''}
+      <div class="l-day"><span class="l-chip">${esc(lblDay(b.D))}</span><b>${esc(PL[b.s.plan].n)}</b></div>
+      <div class="l-s">${b.meals.length} ${plural(b.meals.length, 'приём', 'приёма', 'приёмов')} · ${nf(b.kcal)} ккал</div>
+      ${warn ? `<div class="l-w">${esc(warn)}</div>` : ''}</div>
+      ${qr ? `<div class="l-qr">${qr}<span>Мой кабинет</span></div>` : ''}</div></div>`;
 }
 function dishLabel(b, m, x) {
-  const [kc, p, f, u] = m.n.map((v) => Math.round(v));
-  return `<div class="lbl"><div class="l-top"><span>${esc(C().brand || 'Ritmo')}</span><span>${esc(m.meal)} · ${esc(PL[b.s.plan].s)}</span></div>
-    <div class="l-dish">${esc(m.dish)}</div>${(+x.L.h || 40) >= 35 ? `<div class="l-s l-2 l-sost">Состав: ${esc(m.sost)}</div>` : ''}
-    <div class="l-bot"><div class="l-k"><b>${nf(kc)} ккал</b> · Б ${p} · Ж ${f} · У ${u}</div>
-    <div class="l-s">Изг. ${ddmm(x.P)} · годен до ${ddmm(x.until)} · хранить ${esc(x.L.store || '+2…+6 °C')}</div>
-    <div class="l-s"><b>${esc(b.c.name || '—')}</b> · на ${esc(fds(b.D))}${m.zam ? ' · замена' : ''}${b.c.excl ? ` · без: ${esc(b.c.excl)}` : ''}</div></div></div>`;
+  const [kc, p, f, u] = m.n.map((v) => Math.round(v)), i = b.meals.indexOf(m), n = b.meals.length;
+  const dots = n > 1 ? `<span class="l-dots" aria-hidden="true">${b.meals.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  const flags = [m.zam ? 'Замена' : '', b.c.excl ? 'без: ' + b.c.excl : ''].filter(Boolean).join(' · ');
+  return `<div class="lbl ldish"><div class="l-bar"><span class="l-meal">${esc(m.meal)}</span>${dots}<span class="l-dd">${esc(lblDay(b.D))}</span></div>
+    <div class="l-dish">${esc(m.dish)}</div>${(+x.L.h || 40) >= 35 ? `<div class="l-s l-sost">Состав: ${esc(m.sost)}</div>` : ''}
+    <div class="l-kbju"><div><b>${nf(kc)}</b><span>ккал</span></div><div><b>${p}</b><span>белки</span></div><div><b>${f}</b><span>жиры</span></div><div><b>${u}</b><span>углев.</span></div></div>
+    <div class="l-foot"><div class="l-who"><b>${esc(b.c.name || '—')}</b> · ${esc(PL[b.s.plan].s)}${flags ? `<div class="l-w">${esc(flags)}</div>` : ''}</div>${lblWm()}</div>
+    <div class="l-s l-date">Изг. ${ddmm(x.P)} · годен до ${ddmm(x.until)} · ${esc(x.L.store || '+2…+6 °C')}</div></div>`;
 }
 /** Наклейки контейнеров — по дням питания и приёмам: повар фасует блюдо за блюдом и сразу клеит; имя клиента на каждой. */
 function dishLabels(x) {
@@ -1139,14 +1155,20 @@ function lblCleanup() {
     поэтому размер страницы добавляем правилом в таблицу стилей приложения и убираем после печати. */
 function printLabels(kind) {
   lblCleanup();
-  const x = labelsFor(S.date), html = kind === 'box' ? x.boxes.map(boxLabel) : dishLabels(x);
+  const x = labelsFor(S.date), html = kind === 'box' ? x.boxes.map((b) => boxLabel(b, x)) : dishLabels(x);
   if (!html.length) { toast('На этот вечер наклеек нет'); return; }
-  let el = $('#labels'); if (!el) { el = document.createElement('div'); el.id = 'labels'; document.body.appendChild(el); }
+  let el = $('#labels'); if (!el) { el = document.createElement('div'); el.id = 'labels'; el.setAttribute('data-raw', ''); document.body.appendChild(el); } // наклейки — всегда по-русски, на каком бы языке ни была программа
+  const w = +x.L.w || 58, h = +x.L.h || 40;
+  el.className = h < 35 ? 'short' : h >= 50 ? 'tall' : ''; // невысокая наклейка — адрес и пометки в одну строку
   el.innerHTML = html.join(''); paint(el);
-  const w = +x.L.w || 58, h = +x.L.h || 40, fs = Math.max(5.5, Math.min(10, 7.4 * Math.min(w / 58, h / 40))).toFixed(2);
+  const fs = Math.max(5.5, Math.min(10, 7.4 * Math.min(w / 58, h / 40))).toFixed(2);
   const sh = [...document.styleSheets].find((t) => (t.href || '').includes('style.css'));
   lblRules.push(sh.insertRule(`@page { size: ${w}mm ${h}mm; margin: 0 }`, sh.cssRules.length));
   lblRules.push(sh.insertRule(`#labels .lbl { width: ${w}mm; height: ${h}mm; font-size: ${fs}pt }`, sh.cssRules.length));
+  // QR — по высоте наклейки: 14 мм на 58×40, 12 мм на 58×30; меньше 10 мм телефон уже плохо читает — тогда без него
+  const q = Math.min(w * 0.3, h < 35 ? Math.min(12, h - 18) : h < 50 ? 14 : 18);
+  if (q >= 10) { lblRules.push(sh.insertRule(`#labels .l-qrc { width: ${q}mm; height: ${q}mm }`, sh.cssRules.length)); lblRules.push(sh.insertRule(`#labels .l-qr { width: ${q + 0.5}mm }`, sh.cssRules.length)); }
+  else lblRules.push(sh.insertRule('#labels .l-qr { display: none }', sh.cssRules.length));
   document.body.classList.add('lblprint');
   window.addEventListener('afterprint', lblCleanup, { once: true });
   window.print();
@@ -1383,6 +1405,7 @@ function vSettings() {
     <label class="f">Высота наклейки, мм<input name="lh" inputmode="numeric" value="${esc(nf(c.label.h))}"></label>
     <label class="f">Срок годности, часов<input name="lshelf" inputmode="numeric" value="${esc(nf(c.label.shelf))}"><span class="hint">«Годен до» = день готовки + этот срок, округлённо до дня</span></label>
     <label class="f">Условия хранения<input name="lstore" value="${esc(c.label.store)}"></label>
+    <label class="chk wide"><input type="checkbox" name="lqr"${c.label.qr !== false ? ' checked' : ''}> <span><b>QR-код на кабинет</b> на наклейках коробок — клиент наводит камеру и попадает в личный кабинет</span></label>
     <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
@@ -2008,7 +2031,7 @@ document.addEventListener('submit', async (e) => {
       const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
-        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store },
+        label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat },
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
           renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
         cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };

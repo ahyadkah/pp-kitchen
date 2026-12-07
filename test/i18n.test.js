@@ -175,6 +175,14 @@ test('тексты SMS на узбекском и английском сохр�
   r = await owner('PUT', '/api/settings', { ...st.cfg, sms });
   assert.equal(r.status, 400);
   assert.match(r.body.error.message || JSON.stringify(r.body), /кириллица/);
+  // QR на наклейках: по умолчанию включён, выключается галочкой и не сбрасывается, если поле не прислали
+  assert.equal(dom.cfg().label.qr, true);
+  const st2 = (await owner('GET', '/api/state')).body;
+  assert.equal((await owner('PUT', '/api/settings', { ...st2.cfg, label: { ...st2.cfg.label, qr: false } })).status, 200);
+  assert.equal(dom.cfg().label.qr, false);
+  const { qr: _q, ...noQr } = st2.cfg.label;
+  assert.equal((await owner('PUT', '/api/settings', { ...st2.cfg, label: noQr })).status, 200);
+  assert.equal(dom.cfg().label.qr, false);
   const info = (await owner('GET', '/api/sms')).body;
   assert.match(info.defaults.delivery.en, /^Hello, \{имя\}!/);
 });
