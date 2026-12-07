@@ -855,7 +855,7 @@ async function smsState(me) {
   let bal = null, balErr = '';
   try { bal = await sms.balance(); } catch (e) { balErr = String(e.message || e); }
   const log = db.all(`SELECT l.created_at, l.kind, l.phone, l.text, l.status, l.error, c.name FROM sms_log l LEFT JOIN clients c ON c.id = l.client_id
-    ORDER BY l.created_at DESC LIMIT 40`);
+    ORDER BY l.created_at DESC LIMIT 200`); // в настройках — в прокручиваемом окне, карточка не растёт
   const langs = {}; for (const r of db.all("SELECT lang, COUNT(*) n FROM clients WHERE deleted_at IS NULL AND demo = 0 AND lang != '' GROUP BY lang")) langs[r.lang] = r.n;
   const defaults = {}; for (const k of Object.keys(SMS_TX)) defaults[k] = { uz: SMS_TX[k].uz, en: SMS_TX[k].en };
   return { mode: sms.mode(), from: sms.sender(), balance: bal, balanceError: balErr, log, defaults, langs };

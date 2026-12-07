@@ -679,6 +679,7 @@
   "Порции пересчитаны в {1}": "Porsiyalar {1}da qayta hisoblangan",
   "Порции пересчитаны в {1}: {2} ×{3} (без полдника), {4} ×{5}, {6} ×{7}, {8} — только обед и ужин. Фасуйте по весу из техкарт.": "Porsiyalar {1}da qayta hisoblangan: {2} ×{3} (peshin tamaddisiz), {4} ×{5}, {6} ×{7}, {8} — faqat tushlik va kechki ovqat. Texnik kartalardagi vazn bo‘yicha joylang.",
   "Порций": "Porsiya",
+  "Последние {1} SMS, новые сверху — список прокручивается.": "Oxirgi {1} ta SMS, yangilari tepada — ro‘yxat aylantiriladi.",
   "Поступление": "Kirim",
   "Поступление не найдено": "Kirim topilmadi",
   "Поступления": "Kirimlar",

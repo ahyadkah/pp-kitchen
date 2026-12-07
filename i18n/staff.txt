@@ -466,6 +466,7 @@ Ocean, предзаказ ¦ Ocean, oldindan buyurtma ¦ Ocean, pre-order
 хранить +{1}…+{2} °C ¦ +{1}…+{2} °C da saqlang ¦ store at +{1}…+{2} °C
 Состав ¦ Tarkibi ¦ Ingredients
 Ширина наклейки, мм ¦ Yorliq kengligi, mm ¦ Label width, mm
+Последние {1} SMS, новые сверху — список прокручивается. ¦ Oxirgi {1} ta SMS, yangilari tepada — ro‘yxat aylantiriladi. ¦ Last {1} SMS, newest first — the list scrolls.
 Высота наклейки, мм ¦ Yorliq balandligi, mm ¦ Label height, mm
 Вид наклеек ¦ Yorliqlar ko‘rinishi ¦ Label style
 Светлый ¦ Yorug‘ ¦ Light

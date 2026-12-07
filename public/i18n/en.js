@@ -679,6 +679,7 @@
   "Порции пересчитаны в {1}": "Portions are recalculated in {1}",
   "Порции пересчитаны в {1}: {2} ×{3} (без полдника), {4} ×{5}, {6} ×{7}, {8} — только обед и ужин. Фасуйте по весу из техкарт.": "Portions are recalculated in {1}: {2} ×{3} (no afternoon snack), {4} ×{5}, {6} ×{7}, {8} — lunch and dinner only. Pack by the weights in the recipe cards.",
   "Порций": "Portions",
+  "Последние {1} SMS, новые сверху — список прокручивается.": "Last {1} SMS, newest first — the list scrolls.",
   "Поступление": "Income",
   "Поступление не найдено": "Income entry not found",
   "Поступления": "Income",
