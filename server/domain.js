@@ -1,5 +1,5 @@
 'use strict';
-// Бизнес-правила Ritmo: клиенты, подписки, заказы, деньги, кухня, доставка, Ocean, настройки, команда.
+// Бизнес-правила Ritmda: клиенты, подписки, заказы, деньги, кухня, доставка, Ocean, настройки, команда.
 const db = require('./db');
 const time = require('./time');
 const { err, uuid, V } = require('./util');
@@ -22,11 +22,11 @@ const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 /** Рулон наклеек: plain — белый; band — из типографии с зелёной полосой сверху; window — зелёный с белым окном под печать. */
 const ROLLS = ['plain', 'band', 'window'];
 const DEF_CFG = {
-  brand: 'Ritmo',
+  brand: 'Ritmda',
   prices: { mini: 65000, lite: 75000, bal: 89000, bal2: 99000, sport: 109000, max: 125000, mass: 145000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 7, 24: 12 },
   trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
-  // Ritmo Start, Lite, Balance, Standard, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
+  // Ritmda Start, Lite, Balance, Standard, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
   // Balance — ровно по техкартам (~1530); множители порций остальных кухня считает из этих калорий
   kcal: { mini: 1000, lite: 1250, bal: 1500, bal2: 1750, sport: 2000, max: 2250, mass: 2500, ou: 820, brk: 550 },
   menuStart: '2027-01-18',
@@ -40,9 +40,9 @@ const DEF_CFG = {
   sms: {
     on: false, phone: '',
     // каждое сообщение — не больше 2 SMS (134 знака кириллицей), даже с самым длинным именем
-    delivery: { on: true, hour: 17, text: 'Здравствуйте, {имя}! Сегодня с 19:00 до 22:00 привезём ваше питание на {дни}. Приятного аппетита! Ritmo, {телефон}' },
-    renew: { on: true, hour: 11, days: 2, text: 'Здравствуйте, {имя}! Ваша подписка {рацион} заканчивается {дата}. Будем рады продлить её для вас: {телефон}. Ritmo' },
-    welcome: { on: true, text: 'Здравствуйте, {имя}! Спасибо, что выбрали Ritmo. Подписка {рацион} оформлена, первая доставка {доставка} с 19:00 до 22:00.' },
+    delivery: { on: true, hour: 17, text: 'Здравствуйте, {имя}! Сегодня с 19:00 до 22:00 привезём питание на {дни}. Приятного аппетита! Ritmda, {телефон}' },
+    renew: { on: true, hour: 11, days: 2, text: 'Здравствуйте, {имя}! Ваша подписка {рацион} заканчивается {дата}. Будем рады продлить её для вас: {телефон}. Ritmda' },
+    welcome: { on: true, text: 'Здравствуйте, {имя}! Спасибо, что выбрали Ritmda. Подписка {рацион} оформлена, первая доставка {доставка} с 19:00 до 22:00.' },
   },
   // кабинет клиента (/my): открыт; наличные курьеру при покупке — выключены; заказ на завтра — до 15:00; новые клиенты могут зарегистрироваться
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
@@ -51,20 +51,20 @@ const DEF_CFG = {
     из латиницы автоматически. Без длинных тире и «ёлочек»: латиница тогда идёт в кодировке GSM — 153 знака в части. */
 const SMS_TX = {
   delivery: {
-    uz: 'Assalomu alaykum, {имя}! Bugun 19:00-22:00 da {дни} uchun ovqatingizni yetkazamiz. Ritmo, {телефон}',
-    en: 'Hello, {имя}! Today from 19:00 to 22:00 we will deliver your meals for {дни}. Enjoy your meal! Ritmo, {телефон}',
+    uz: 'Assalomu alaykum, {имя}! Bugun 19:00-22:00 da {дни} uchun ovqatingizni yetkazamiz. Ritmda, {телефон}',
+    en: 'Hello, {имя}! Today from 19:00 to 22:00 we will deliver your meals for {дни}. Enjoy your meal! Ritmda, {телефон}',
   },
   renew: {
-    uz: 'Assalomu alaykum, {имя}! {рацион} obunangiz {дата} kuni tugaydi. Uzaytirish uchun: {телефон}. Ritmo',
-    en: 'Hello, {имя}! Your {рацион} subscription ends on {дата}. We will be glad to renew it for you: {телефон}. Ritmo',
+    uz: 'Assalomu alaykum, {имя}! {рацион} obunangiz {дата} kuni tugaydi. Uzaytirish uchun: {телефон}. Ritmda',
+    en: 'Hello, {имя}! Your {рацион} subscription ends on {дата}. We will be glad to renew it for you: {телефон}. Ritmda',
   },
   welcome: {
-    uz: 'Assalomu alaykum, {имя}! {рацион} obunasi rasmiylashtirildi. Birinchi yetkazish: {доставка}, 19:00-22:00. Ritmo',
-    en: 'Hello, {имя}! Thank you for choosing Ritmo. Your {рацион} subscription is set up, first delivery on {доставка} from 19:00 to 22:00.',
+    uz: 'Assalomu alaykum, {имя}! {рацион} obunasi rasmiylashtirildi. Birinchi yetkazish: {доставка}, 19:00-22:00. Ritmda',
+    en: 'Hello, {имя}! Thank you for choosing Ritmda. Your {рацион} subscription is set up, first delivery on {доставка} from 19:00 to 22:00.',
   },
 };
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
-const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
+const PLAN_N = { mini: 'Ritmda Start', lite: 'Ritmda Lite', bal: 'Ritmda Balance', bal2: 'Ritmda Standard', sport: 'Ritmda Pro', max: 'Ritmda Max', mass: 'Ritmda Ultra', ou: 'Ritmda Duo', brk: 'Ritmda Morning' };
 
 // ---------- общие помощники ----------
 function owner(me) { if (me.role !== 'owner') throw err.forbidden('Доступно только владельцу'); }
@@ -79,11 +79,13 @@ function bump() {
 const rev = () => parseInt(db.getMeta('rev') || '0', 10);
 const b = (v) => (v ? 1 : 0);
 const now = () => time.nowIso();
-/** Прежние тексты по умолчанию (1.18.0 и 1.18.1): если владелец их не менял, ставим нынешние, вежливые. */
+/** Прежние тексты по умолчанию (1.18.0, 1.18.1 и до 1.33.0): если владелец их не менял, ставим нынешние. */
 const SMS_OLD = {
-  delivery: ['Ritmo: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}', 'Ritmo: {имя}, привезём питание сегодня 19–22. {телефон}'],
-  renew: ['Ritmo: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}', 'Ritmo: {имя}, подписка до {дата}. Продлить: {телефон}'],
-  welcome: ['Ritmo: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.', 'Ritmo: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22'],
+  delivery: ['Ritmda: {имя}, сегодня с 19:00 до 22:00 привезём питание на {дни}. Тел.: {телефон}', 'Ritmda: {имя}, привезём питание сегодня 19–22. {телефон}',
+    // до 1.33.0 (с прежним названием Ritmo): с новым названием не помещается в 2 SMS
+    'Здравствуйте, {имя}! Сегодня с 19:00 до 22:00 привезём ваше питание на {дни}. Приятного аппетита! Ritmda, {телефон}'],
+  renew: ['Ritmda: {имя}, подписка {рацион} заканчивается {дата}. Продлить: {телефон}', 'Ritmda: {имя}, подписка до {дата}. Продлить: {телефон}'],
+  welcome: ['Ritmda: {имя}, подписка {рацион} оформлена. Первая доставка {доставка} с 19:00 до 22:00.', 'Ritmda: {имя}, подписка оформлена. Привезём {доставка} с 19 до 22'],
 };
 function smsCfg(x) {
   const D = DEF_CFG.sms, v = x || {}, part = (k) => {
@@ -750,16 +752,16 @@ const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 з
 const NAME_MAX = 12;
 const firstName = (n) => (String(n || '').trim().split(/\s+/)[0] || '').slice(0, NAME_MAX);
 const telShort = (p) => String(p || '').replace(/[^\d+]/g, '');
-/** Длина SMS с самыми длинными подстановками: имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв». */
+/** Длина SMS с самыми длинными подстановками: имя 12 букв, «Ritmda Standard», «30, 31 и 1 янв». */
 function smsWorst(text, phone) {
-  return smsFill(text, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) }).length;
+  return smsFill(text, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmda Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) }).length;
 }
 const SMS_MAX_GSM = 306; // латиница без особых знаков: 2 части по 153
 const smsMax = (t) => (/[^\x00-\x7F]/.test(t) ? SMS_MAX : SMS_MAX_GSM);
 /** Проверка шаблона на языке lang с самыми длинными подстановками: длина и предел для 2 SMS. */
 function smsCheckLang(tpl, phone, lang) {
   const l = i18n.norm(lang);
-  const t = smsText({ x: { text: tpl, tx: { uz: tpl, en: tpl } } }, 'x', l === 'uzc' ? 'uz' : l, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) });
+  const t = smsText({ x: { text: tpl, tx: { uz: tpl, en: tpl } } }, 'x', l === 'uzc' ? 'uz' : l, { имя: 'Ш'.repeat(NAME_MAX), рацион: 'Ritmda Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: telShort(phone) });
   const out = l === 'uzc' ? i18n.toCyr(t) : t;
   return { len: out.length, max: smsMax(out) };
 }

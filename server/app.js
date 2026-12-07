@@ -1,5 +1,5 @@
 'use strict';
-// HTTP-сервер Ritmo без внешних зависимостей: маршруты API, статика, безопасность (по образцу Ocean).
+// HTTP-сервер Ritmda без внешних зависимостей: маршруты API, статика, безопасность (по образцу Ocean).
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -210,7 +210,7 @@ async function handle(req, res) {
   try { url = new URL(req.url, 'http://x'); pathname = decodeURIComponent(url.pathname); } catch (_) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Неверный адрес');
   }
-  // сайт ritmo-health.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
+  // сайт ritmda.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
   if (site.hostOf(req) && site.handle(req, res, { pathname, url, secure, asset: assetUrl, serveStatic, sendJson }) !== false) return;
   const canonical = process.env.PP_CANONICAL_HOST;
   if (canonical && req.headers.host && req.headers.host !== canonical && pathname !== '/api/health') {
@@ -234,7 +234,7 @@ async function handle(req, res) {
   ctx.setMyCookie = (token) => ctx.cookies.push(cabinet.cookieHeader(token, secure));
   ctx.clearMyCookie = () => ctx.cookies.push(cabinet.clearCookieHeader(secure));
   ctx.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-  ctx.origin = `${secure ? 'https' : 'http'}://${process.env.PP_CANONICAL_HOST || req.headers.host || 'ritmo-app.uz'}`;
+  ctx.origin = `${secure ? 'https' : 'http'}://${process.env.PP_CANONICAL_HOST || req.headers.host || 'ritmda-app.uz'}`;
   let status = 200;
   try {
     const r = routes.find((x) => x.method === req.method && x.re.test(pathname));

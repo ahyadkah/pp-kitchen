@@ -1,4 +1,4 @@
-/* Ritmo — личный кабинет клиента. Основа (цвета, шрифт, кнопки, поля, плитки) — из style.css.
+/* Ritmda — личный кабинет клиента. Основа (цвета, шрифт, кнопки, поля, плитки) — из style.css.
    Кабинет — для телефона: одна колонка, нижняя панель разделов; на компьютере — та же колонка по центру. */
 body.my{background:var(--bg)}
 .vh-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

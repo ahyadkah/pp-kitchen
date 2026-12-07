@@ -100,7 +100,7 @@ test('вход по коду из SMS: ограничения, неверный 
 test('подписка в кабинете: дни, доставлено, осталось, ближайшая доставка', async () => {
   const me = (await nig('GET', '/api/my')).body;
   const s = me.subs[0];
-  assert.equal(s.name, 'Ritmo Balance');
+  assert.equal(s.name, 'Ritmda Balance');
   assert.equal(s.days, 12);
   assert.equal(s.pay, 'paid');
   assert.equal(s.status, 'soon');
@@ -192,7 +192,7 @@ test('подбор рациона: по цели, по норме калорий
   assert.equal(r.body.rec.precise, false);
   assert.match(r.body.rec.why, /Укажите пол, возраст, рост, вес/);
   assert.equal((await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full', sex: 'f' })).status, 400, 'данные тела — все вместе');
-  // женщина 32 года, 165 см, 78,4 кг, лёгкая активность: расход ~2050, для похудения норма 1640 → «Ritmo Balance» (1500)
+  // женщина 32 года, 165 см, 78,4 кг, лёгкая активность: расход ~2050, для похудения норма 1640 → «Ritmda Balance» (1500)
   r = await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full', sex: 'f', age: 32, height_cm: 165, weight_kg: '78,4', activity: 'low' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual([r.body.rec.k, r.body.rec.target, r.body.rec.tdee, r.body.rec.precise], ['bal', 1640, 2050, true]);
@@ -205,10 +205,10 @@ test('подбор рациона: по цели, по норме калорий
   const c = st.clients.find((x) => x.id === cid);
   assert.deepEqual([c.goal, c.pref_meals, c.height_cm, c.weight_kg, c.activity], ['lose', 'full', 165, 78.4, 'low']);
   assert.ok(st.weights.some((w) => w.client_id === cid && w.kg === 78.4 && w.by_client));
-  // набор массы — самый лёгкий не ниже нормы (2300 → «Ritmo Max», 2250)
+  // набор массы — самый лёгкий не ниже нормы (2300 → «Ritmda Max», 2250)
   r = await nig('POST', '/api/my/prefs', { cid, goal: 'gain', meals: 'full' });
   assert.deepEqual([r.body.rec.k, r.body.rec.target], ['max', 2300]);
-  // только обед и ужин — «Ritmo Duo», остальное своё
+  // только обед и ужин — «Ritmda Duo», остальное своё
   r = await nig('POST', '/api/my/prefs', { cid, goal: 'keep', meals: 'ou' });
   assert.equal(r.body.rec.k, 'ou');
   assert.match(r.body.rec.why, /обед и ужин, ~820 ккал. Остальное — ~1 230 ккал/);
@@ -382,7 +382,7 @@ test('push: подписка браузера, шифрование и подп�
   const pt = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
   assert.equal(pt[pt.length - 1], 2);
   const msg = JSON.parse(pt.subarray(0, -1).toString());
-  assert.equal(msg.title, 'Ritmo');
+  assert.equal(msg.title, 'Ritmda');
   // подпись VAPID проверяется открытым ключом из кабинета
   const m = req.headers.authorization.match(/^vapid t=([^,]+), k=(.+)$/);
   const me = (await nig('GET', '/api/my')).body;

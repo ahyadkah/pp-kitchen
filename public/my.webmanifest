@@ -1,8 +1,8 @@
 {
   "id": "/my",
-  "name": "Ritmo — личный кабинет",
-  "short_name": "Ritmo",
-  "description": "Подписка на правильное питание Ritmo: доставка, остаток дней, вес, оплата",
+  "name": "Ritmda — личный кабинет",
+  "short_name": "Ritmda",
+  "description": "Подписка на правильное питание Ritmda: доставка, остаток дней, вес, оплата",
   "start_url": "/my",
   "scope": "/my",
   "display": "standalone",

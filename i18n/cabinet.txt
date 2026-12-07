@@ -2,8 +2,8 @@
 # Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, дни недели, «названия».
 
 # ---------- общее ----------
-Ritmo — личный кабинет ¦ Ritmo — shaxsiy kabinet ¦ Ritmo — my account
-Ritmo — кабинет ¦ Ritmo — kabinet ¦ Ritmo — account
+Ritmda — личный кабинет ¦ Ritmda — shaxsiy kabinet ¦ Ritmda — my account
+Ritmda — кабинет ¦ Ritmda — kabinet ¦ Ritmda — account
 Личный кабинет ¦ Shaxsiy kabinet ¦ My account
 Подписка, доставка, вес и оплата — в одном месте. ¦ Obuna, yetkazib berish, vazn va to‘lov — bir joyda. ¦ Subscription, delivery, weight and payment in one place.
 Язык ¦ Til ¦ Language
@@ -66,7 +66,7 @@ Ritmo — кабинет ¦ Ritmo — kabinet ¦ Ritmo — account
 SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — {1} → {2} → журнал. ¦ SMS shlyuzi hali sinov rejimida: xabarlar yuborilmaydi, kodni egasi dasturda ko‘radi — {1} → {2} → jurnal. ¦ The SMS gateway is still in test mode: messages are not sent, the owner sees the code in the program — {1} → {2} → log.
 Настройки ¦ Sozlamalar ¦ Settings
 SMS клиентам ¦ Mijozlarga SMS ¦ SMS to clients
-Ritmo: код для входа в кабинет {1}. Никому его не сообщайте. ¦ Ritmo: kabinetga kirish kodi {1}. Uni hech kimga aytmang. ¦ Ritmo: your sign-in code is {1}. Do not share it with anyone.
+Ritmda: код для входа в кабинет {1}. Никому его не сообщайте. ¦ Ritmda: kabinetga kirish kodi {1}. Uni hech kimga aytmang. ¦ Ritmda: your sign-in code is {1}. Do not share it with anyone.
 Введите номер телефона, например {1} ¦ Telefon raqamini kiriting, masalan {1} ¦ Enter your phone number, e.g. {1}
 Введите {1} цифр из SMS ¦ SMS dagi {1} ta raqamni kiriting ¦ Enter the {1} digits from the SMS
 Неверный код. Осталось попыток: {1} ¦ Kod noto‘g‘ri. Qolgan urinishlar: {1} ¦ Wrong code. Attempts left: {1}
@@ -359,7 +359,7 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Уведомления не разрешены ¦ Bildirishnomalarga ruxsat berilmadi ¦ Notifications are not allowed
 Отправили — уведомление сейчас придёт ¦ Yuborildi — bildirishnoma hozir keladi ¦ Sent — the notification is on its way
 Не получилось — выключите и включите уведомления ¦ Bo‘lmadi — bildirishnomalarni o‘chirib, qayta yoqing ¦ That did not work — turn notifications off and on again
-Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу. ¦ Bildirishnomalar brauzer sozlamalarida taqiqlangan. ritmo-app.uz uchun ruxsat bering va sahifani yangilang. ¦ Notifications are blocked in your browser settings. Allow them for ritmo-app.uz and reload the page.
+Уведомления запрещены в настройках браузера. Разрешите их для ritmda-app.uz и обновите страницу. ¦ Bildirishnomalar brauzer sozlamalarida taqiqlangan. ritmda-app.uz uchun ruxsat bering va sahifani yangilang. ¦ Notifications are blocked in your browser settings. Allow them for ritmda-app.uz and reload the page.
 Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS. ¦ Bu brauzer bildirishnomalarni qo‘llab-quvvatlamaydi. Yangiliklar baribir shu yerda va SMS da bo‘ladi. ¦ This browser does not support notifications. News will still be here and in SMS.
 На iPhone уведомления работают, когда кабинет добавлен на экран {1}: ¦ iPhone da bildirishnomalar kabinet {1} ekraniga qo‘shilganda ishlaydi: ¦ On iPhone notifications work when the account is added to the {1} screen:
 Домой ¦ Uy ¦ Home
@@ -367,7 +367,7 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 На экран „Домой“ ¦ „Uy“ ekraniga ¦ Add to Home Screen
 Нажмите {1} внизу Safari. ¦ Safari pastidagi {1} tugmasini bosing. ¦ Tap {1} at the bottom of Safari.
 Выберите {1}. ¦ {1} bandini tanlang. ¦ Choose {1}.
-Откройте Ritmo с экрана {1} и включите уведомления здесь. ¦ Ritmo ni {1} ekranidan oching va bildirishnomalarni shu yerda yoqing. ¦ Open Ritmo from the {1} screen and turn on notifications here.
+Откройте Ritmda с экрана {1} и включите уведомления здесь. ¦ Ritmda ni {1} ekranidan oching va bildirishnomalarni shu yerda yoqing. ¦ Open Ritmda from the {1} screen and turn on notifications here.
 Этот браузер не поддерживает уведомления ¦ Bu brauzer bildirishnomalarni qo‘llab-quvvatlamaydi ¦ This browser does not support notifications
 Неверные ключи уведомлений ¦ Bildirishnoma kalitlari noto‘g‘ri ¦ Invalid notification keys
 Уведомления включены: здесь будут новости о доставке и подписке. ¦ Bildirishnomalar yoqildi: bu yerda yetkazish va obuna haqida yangiliklar bo‘ladi. ¦ Notifications are on: you will get news about deliveries and your subscription here.
@@ -425,6 +425,6 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Где я сейчас ¦ Men hozir qayerdaman ¦ Where am I now
 Приблизьте карту, чтобы поставить точку точнее ¦ Nuqtani aniqroq qo‘yish uchun xaritani yaqinlashtiring ¦ Zoom in to place the point more precisely
 Нет доступа к местоположению — разрешите его для этого сайта в настройках браузера ¦ Joylashuvga ruxsat yo‘q — brauzer sozlamalarida bu sayt uchun ruxsat bering ¦ No access to your location — allow it for this site in your browser settings
-Геолокация недоступна: откройте Ritmo по адресу с https ¦ Geolokatsiya mavjud emas: Ritmo’ni https manzili orqali oching ¦ Location is unavailable: open Ritmo over https
+Геолокация недоступна: откройте Ritmda по адресу с https ¦ Geolokatsiya mavjud emas: Ritmda’ni https manzili orqali oching ¦ Location is unavailable: open Ritmda over https
 Не удалось определить место — выйдите на открытое место или включите GPS и попробуйте ещё раз ¦ Joyni aniqlab bo‘lmadi — ochiq joyga chiqing yoki GPS’ni yoqib, qayta urinib ko‘ring ¦ Couldn’t determine your location — go outside or turn on GPS and try again
 Не удалось определить место — включите геолокацию (GPS) на телефоне ¦ Joyni aniqlab bo‘lmadi — telefonda geolokatsiyani (GPS) yoqing ¦ Couldn’t determine your location — turn on location (GPS) on your phone

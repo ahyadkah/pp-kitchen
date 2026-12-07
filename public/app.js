@@ -1,4 +1,4 @@
-// Ritmo: интерфейс. Все данные приходят с сервера (/api/state); расчёты кухни, доставки и денег — здесь.
+// Ritmda: интерфейс. Все данные приходят с сервера (/api/state); расчёты кухни, доставки и денег — здесь.
 'use strict';
 (() => {
 /* ================= утилиты ================= */
@@ -153,22 +153,22 @@ async function reload() {
 
 /* ================= календарь, кухня, доставка ================= */
 /* Рационы готовятся по одному меню. n — название, s — коротко для узких колонок; skip — приёмы, которых нет; only — только эти приёмы;
-   load — сколько полного рациона по загрузке кухни (для подсказки о найме). Множитель порции к Ritmo Balance — kOf(), из калорий в настройках. */
+   load — сколько полного рациона по загрузке кухни (для подсказки о найме). Множитель порции к Ritmda Balance — kOf(), из калорий в настройках. */
 const PL = {
-  mini: { n: 'Ritmo Start', s: 'Start', skip: ['Полдник'], full: 1, load: 1 },
-  lite: { n: 'Ritmo Lite', s: 'Lite', skip: ['Полдник'], full: 1, load: 1 },
-  bal: { n: 'Ritmo Balance', s: 'Balance', full: 1, load: 1 },
-  bal2: { n: 'Ritmo Standard', s: 'Standard', full: 1, load: 1 },
-  sport: { n: 'Ritmo Pro', s: 'Pro', full: 1, load: 1 },
-  max: { n: 'Ritmo Max', s: 'Max', full: 1, load: 1 },
-  mass: { n: 'Ritmo Ultra', s: 'Ultra', full: 1, load: 1 },
-  ou: { n: 'Ritmo Duo', s: 'Duo', only: ['Обед', 'Ужин'], load: 0.6 },
-  brk: { n: 'Ritmo Morning', s: 'Morning', only: ['Завтрак', 'Перекус'], load: 0.3 },
+  mini: { n: 'Ritmda Start', s: 'Start', skip: ['Полдник'], full: 1, load: 1 },
+  lite: { n: 'Ritmda Lite', s: 'Lite', skip: ['Полдник'], full: 1, load: 1 },
+  bal: { n: 'Ritmda Balance', s: 'Balance', full: 1, load: 1 },
+  bal2: { n: 'Ritmda Standard', s: 'Standard', full: 1, load: 1 },
+  sport: { n: 'Ritmda Pro', s: 'Pro', full: 1, load: 1 },
+  max: { n: 'Ritmda Max', s: 'Max', full: 1, load: 1 },
+  mass: { n: 'Ritmda Ultra', s: 'Ultra', full: 1, load: 1 },
+  ou: { n: 'Ritmda Duo', s: 'Duo', only: ['Обед', 'Ужин'], load: 0.6 },
+  brk: { n: 'Ritmda Morning', s: 'Morning', only: ['Завтрак', 'Перекус'], load: 0.3 },
 };
 const PK = Object.keys(PL);
 const inPlan = (p, meal) => { const x = PL[p]; return x.only ? x.only.includes(meal) : !(x.skip || []).includes(meal); };
 const kx = (k) => String(k).replace('.', ',');
-/** Множитель порции к Ritmo Balance (Balance — ровно по техкартам). Считается из калорий в настройках:
+/** Множитель порции к Ritmda Balance (Balance — ровно по техкартам). Считается из калорий в настройках:
     рацион без полдника добирает его калории остальными приёмами; Duo и Morning — порции Balance, только свои приёмы. */
 function kOf(p) {
   const x = PL[p]; if (!x || x.only || p === 'bal') return 1;
@@ -204,7 +204,7 @@ const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перев
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 const POOLITEMS = [['snack', 'Перекус'], ['lunch', 'Ланч-бокс'], ['kids', 'Детский перекус']];
 const TARGET = {
-  // план 2027 после разбора Grow Food: Ritmo Max, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
+  // план 2027 после разбора Grow Food: Ritmda Max, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
   A: { rev: [13.1, 41.6, 77.0, 121.2, 162.3, 193.7, 209.9, 216.6, 230.5, 238.4, 244.8, 250.3], profit: [-6.0, -10.2, -1.1, 8.9, 20.4, 31.9, 31.7, 32.8, 31.2, 33.4, 35.2, 36.7] },
   B: { rev: [10.7, 30.5, 53.6, 75.7, 95.7, 111.4, 123.0, 126.3, 130.7, 133.4, 135.1, 136.7], profit: [-4.1, -3.7, -1.5, 5.5, 11.8, 17.2, 20.9, 21.9, 22.8, 23.5, 23.0, 20.1] },
 };
@@ -370,7 +370,7 @@ function render(force) {
     + `<a href="#more" data-act="more"${bk.includes(S.view) ? '' : ' aria-current="page"'}>${ic('more')}<span>Ещё</span></a>`;
   $('.brand .wm').innerHTML = brandWm();
   const me = $('.me'); me.textContent = initials(S.me.name); me.setAttribute('aria-label', `${S.me.name}, ${ROLE[S.me.role]}: меню`);
-  document.title = `${title} · ${C().brand || 'Ritmo'}`;
+  document.title = `${title} · ${C().brand || 'Ritmda'}`;
   $('.subbar').hidden = !DATED.includes(S.view);
   $('.top .add').hidden = !isOwner();
   $('.datebar .d span').textContent = fds(S.date) + ', ' + WD[wd(S.date)];
@@ -418,7 +418,7 @@ function paint(root) {
 function buildShell() {
   $('#app').innerHTML = `<div class="shell">
     <header class="top">
-      <a class="brand" href="#today" aria-label="Ritmo — на главную"><span class="wm"></span></a>
+      <a class="brand" href="#today" aria-label="Ritmda — на главную"><span class="wm"></span></a>
       <nav class="nav" aria-label="Разделы"></nav>
       <button class="btn pri add" data-act="quick">${ic('plus', 's')}<span class="lbl">Добавить</span></button>
       <button class="me" data-act="more"></button>
@@ -435,8 +435,8 @@ function buildShell() {
     <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
-/** Надпись бренда в стиле логотипа: «ritmo.» (своё название владельца — как написано). */
-function brandWm() { const b = String(C().brand || 'Ritmo').trim(); return `${esc(/^ritmo$/i.test(b) ? 'ritmo' : b)}<b>.</b>`; }
+/** Надпись бренда в стиле логотипа: «ritmda.» (своё название владельца — как написано). */
+function brandWm() { const b = String(C().brand || 'Ritmda').trim(); return `${esc(/^ritmda$/i.test(b) ? 'ritmda' : b)}<b>.</b>`; }
 function alertCount() {
   if (!isOwner()) return 0;
   const T = S.date; let n = 0;
@@ -722,7 +722,7 @@ function subsCsv() {
   const head = ['Клиент', 'Телефон', 'Направление', 'Рацион', 'Дней', 'Первый день', 'Последний день', 'Состояние', 'Сумма', 'Оплата', 'Способ', 'Дата оплаты'];
   const lines = out.map((r) => [r.cl.name, r.cl.phone, DIR[dirOf(r.s)].n, PL[r.s.plan].n, r.s.days, r.st.first || r.s.start, r.st.last || '', r.st.t, r.s.price, r.s.price <= 0 ? 'бесплатно' : r.s.paid ? 'оплачено' : r.s.collect ? 'курьеру наличными' : 'не оплачено', r.s.paid ? r.s.pay_method : '', r.pay ? r.pay.date : ''].map(cell).join(';'));
   const blob = new Blob(['\ufeff' + [head.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ritmo-podpiski-${T}.csv`; document.body.appendChild(a); a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ritmda-podpiski-${T}.csv`; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
@@ -1114,7 +1114,7 @@ function vKitchen() {
 }
 
 /* ================= Наклейки для термопринтера ================= */
-/** КБЖУ блюда на порцию Ritmo Balance — по сырому весу нетто из техкарт, как в документе «Техкарты». */
+/** КБЖУ блюда на порцию Ritmda Balance — по сырому весу нетто из техкарт, как в документе «Техкарты». */
 function nutrOf(ing) {
   const N = S.data.menu.nutr || {}, r = [0, 0, 0, 0];
   for (const [n, g] of ing) { const v = N[n]; if (v) for (let i = 0; i < 4; i++) r[i] += (g / 100) * v[i]; }
@@ -1139,8 +1139,8 @@ function labelsFor(P) {
   });
   return { P, until, boxes, L };
 }
-/* Логотип ritmo. на наклейке. На цветном рулоне из типографии (настройка label.roll: band, window) логотип уже напечатан — тогда его не печатаем. */
-const lblWm = () => `<span class="l-wm">${esc((C().brand || 'Ritmo').toLowerCase())}<b>.</b></span>`;
+/* Логотип ritmda. на наклейке. На цветном рулоне из типографии (настройка label.roll: band, window) логотип уже напечатан — тогда его не печатаем. */
+const lblWm = () => `<span class="l-wm">${esc((C().brand || 'Ritmda').toLowerCase())}<b>.</b></span>`;
 const lblDay = (D) => `${WD[wd(D)].toUpperCase()} ${ddmm(D)}`;
 /** QR-код на личный кабинет: клиент наводит камеру — открывается вход по SMS. Один на все наклейки вечера. */
 let lblQrCache = null;
@@ -1322,10 +1322,10 @@ const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подп
 const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части)
 const smsTel = () => String(C().sms.phone || (S.me && S.me.phone) || '').replace(/[^\d+]/g, '');
 const smsFillC = (text, v) => String(text || '').replace(/\{([а-яё]+)\}/gi, (m, k) => v[k.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
-/** Пример SMS и самая длинная версия (имя 12 букв, «Ritmo Standard», «30, 31 и 1 янв»): она должна уложиться в 2 SMS. */
+/** Пример SMS и самая длинная версия (имя 12 букв, «Ritmda Standard», «30, 31 и 1 янв»): она должна уложиться в 2 SMS. */
 function smsCheck(text) {
   const ex = smsFillC(text, { имя: 'Нигора', рацион: PL.bal.n, дата: '26 дек', дни: '1 и 2 дек', доставка: '1 дек', телефон: smsTel() });
-  const worst = smsFillC(text, { имя: 'Ш'.repeat(12), рацион: 'Ritmo Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: smsTel() }).length;
+  const worst = smsFillC(text, { имя: 'Ш'.repeat(12), рацион: 'Ritmda Standard', дата: '26 сен', дни: '30, 31 и 1 янв', доставка: '26 сен', телефон: smsTel() }).length;
   return { ex, worst, ok: worst <= SMS_MAX };
 }
 function smsPreview(text) {
@@ -1335,7 +1335,7 @@ function smsPreview(text) {
 }
 /* SMS на узбекском и английском: латиница без особых знаков — до 306 знаков (2 SMS), кириллица — до 134. */
 const SMS_TXL = { uz: 'По-узбекски', en: 'По-английски' };
-const smsVarsL = (l) => ({ имя: l === 'uzc' ? 'Ш'.repeat(12) : 'Sh'.repeat(12), рацион: 'Ritmo Standard', дата: l === 'en' ? '26 Sep' : '26-sen', дни: l === 'en' ? '30, 31 and 1 Jan' : '30, 31 va 1-yan', доставка: l === 'en' ? '26 Sep' : '26-sen', телефон: smsTel() });
+const smsVarsL = (l) => ({ имя: l === 'uzc' ? 'Ш'.repeat(12) : 'Sh'.repeat(12), рацион: 'Ritmda Standard', дата: l === 'en' ? '26 Sep' : '26-sen', дни: l === 'en' ? '30, 31 and 1 Jan' : '30, 31 va 1-yan', доставка: l === 'en' ? '26 Sep' : '26-sen', телефон: smsTel() });
 function smsCheckL(text, lang) {
   const max = (t) => (/[^\x00-\x7F]/.test(t) ? SMS_MAX : 306);
   const lat = smsFillC(text, smsVarsL(lang)).replace(/[‘’ʻʼ`]/g, "'");
@@ -1495,7 +1495,7 @@ function vSettings() {
   ${verLine()}`;
 }
 /** Строка версии: номер, ссылка «Что нового», сборка для разработчика. */
-function verLine(extra = '') { return `<p class="ver${extra}">Ritmo, версия ${esc(S.data.version)} · <button class="linkbtn" data-act="changelog">Что нового</button><br><span class="small">сборка <span data-raw>${esc(S.data.build)}</span></span></p>`; }
+function verLine(extra = '') { return `<p class="ver${extra}">Ritmda, версия ${esc(S.data.version)} · <button class="linkbtn" data-act="changelog">Что нового</button><br><span class="small">сборка <span data-raw>${esc(S.data.build)}</span></span></p>`; }
 let chlogCache = null;
 /** «Что нового»: все версии из CHANGELOG.md, сверху — текущая. */
 async function changelogSheet() {
@@ -2053,7 +2053,7 @@ document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const
 
 /* ================= вход ================= */
 function authBox(inner) {
-  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmo<b>.</b></span></div>${inner}${langBar()}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
+  $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmda<b>.</b></span></div>${inner}${langBar()}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
 function loginScreen() {
   authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);

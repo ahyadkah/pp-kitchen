@@ -1,4 +1,4 @@
-// Ritmo: перевод интерфейса — общий для программы, кабинета клиента и сервера (push, SMS).
+// Ritmda: перевод интерфейса — общий для программы, кабинета клиента и сервера (push, SMS).
 // Тексты в коде пишутся по-русски. Словари ru → uz (латиница) и ru → en лежат в public/i18n/uz.js и en.js;
 // узбекская кириллица получается из латиницы автоматически (toCyr).
 // Фраза ищется целиком; числа, даты, дни недели и названия в «ёлочках» подставляются как {1}, {2}…,
@@ -21,7 +21,7 @@
 
   // ---------- узбекская латиница → кириллица ----------
   /** Слова, которые остаются латиницей: названия, бренды, сокращения. */
-  const KEEP = new Set(['Ritmo', 'ritmo', 'Payme', 'Click', 'Uzum', 'Telegram', 'Instagram', 'SMS', 'Eskiz', 'Railway', 'iPhone', 'iOS', 'Android', 'Safari', 'Chrome', 'Google', 'Yandex',
+  const KEEP = new Set(['Ritmda', 'ritmda', 'Payme', 'Click', 'Uzum', 'Telegram', 'Instagram', 'SMS', 'Eskiz', 'Railway', 'iPhone', 'iOS', 'Android', 'Safari', 'Chrome', 'Google', 'Yandex',
     'OpenStreetMap', 'Ocean', 'GPS', 'CSV', 'JSON', 'Excel', 'PDF', 'push', 'Push', 'Wi-Fi', 'ID', 'Start', 'Lite', 'Balance', 'Standard', 'Pro', 'Max', 'Ultra', 'Duo', 'Morning',
     'Xprinter', 'XP-365B', 'Windows', 'macOS', 'VAPID', 'Miflin', 'Mifflin', 'San', 'Jeor', 'BotFather', 'Business', 'Prepare', 'Complete', 'Variables', 'GitHub', 'Claude', 'Nominatim', 'QR']);
   const L2C = { a: 'а', b: 'б', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'ҳ', i: 'и', j: 'ж', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', q: 'қ', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', x: 'х', y: 'й', z: 'з', c: 'с', w: 'в' };
@@ -58,8 +58,8 @@
   // ---------- числа, даты, названия ----------
   const TOKEN = new RegExp([
     '«[^«»]*»',
-    // названия рационов — как есть: «Ritmo Lite, 12 дней» → «{1}, {2} дней»
-    'Ritmo (?:Start|Lite|Balance|Standard|Pro|Max|Ultra|Duo|Morning)\\b',
+    // названия рационов — как есть: «Ritmda Lite, 12 дней» → «{1}, {2} дней»
+    'Ritmda (?:Start|Lite|Balance|Standard|Pro|Max|Ultra|Duo|Morning)\\b',
     // телефоны: +998 90 123 45 67 и 90 123 45 67 — как есть (иначе «90 123» прочитается как число 90123)
     '\\+\\d[\\d\\s\\u00a0()-]{6,}\\d|\\b\\d{2}[\\s\\u00a0]\\d{3}[\\s\\u00a0]\\d{2}[\\s\\u00a0]\\d{2}\\b',
     `(\\d{1,2})[\\s\\u00a0](${MON_RU.join('|')}|${MONS_RU.join('|')})(?![а-яё])`,

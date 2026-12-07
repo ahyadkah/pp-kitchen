@@ -28,7 +28,7 @@ test('короткая ссылка: идём по переадресации т
   const seen = [];
   const fake = async (url) => {
     seen.push(url);
-    if (url.startsWith('https://maps.app.goo.gl/')) return new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/Ritmo/@41.0,71.6,17z/data=!3d41.0011!4d71.6722' } });
+    if (url.startsWith('https://maps.app.goo.gl/')) return new Response(null, { status: 302, headers: { location: 'https://www.google.com/maps/place/Ritmda/@41.0,71.6,17z/data=!3d41.0011!4d71.6722' } });
     return new Response('нет', { status: 404 });
   };
   const p = await geo.resolveLinks('Вот локация https://maps.app.goo.gl/AbCd123', fake);
