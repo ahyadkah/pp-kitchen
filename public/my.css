@@ -100,10 +100,17 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 .adv .seg.acts .btn .hint{text-align:right}
 
 /* язык */
-.lsel{position:relative;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 11px;border-radius:999px;background:var(--surface);color:var(--ink);flex:none;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer}
-.lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;opacity:.6}
-.lsel select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none;border:0}
-.lsel:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
+.lsel{font:inherit;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 11px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);flex:none;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;transition:box-shadow .15s}
+.lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;color:var(--mute);transition:transform .18s}
+.lsel:hover,.lsel:focus-visible,.lsel[aria-expanded=true]{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
+.lsel[aria-expanded=true] .dn{transform:rotate(180deg);color:var(--brand)}
+.lmenu{width:244px;max-width:calc(100vw - 16px)}
+.lmenu .lm-h{padding:8px 12px 6px;font-size:12.5px;line-height:1.35;color:var(--mute)}
+.lmenu .dd-opt{gap:12px}.lmenu .dd-opt:focus{outline:none;background:color-mix(in srgb,var(--brand) 11%,var(--surface))}
+.lmenu .dd-opt small{font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--mute)}
+.lmenu .dd-opt.sel small{color:inherit}
+.lmenu .dd-opt .i,.lmenu .dd-opt .ck{width:18px;height:18px;flex:none}
+.lmenu.busy{opacity:.6;pointer-events:none}
 .atop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mtop .who select{max-width:30vw}
 

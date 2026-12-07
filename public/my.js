@@ -59,9 +59,52 @@ const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, 
 // Тексты здесь — по-русски; на узбекский и английский их переводит public/i18n.js прямо на странице.
 // Имена, адреса и другие данные клиента помечены data-raw — их не переводим.
 const I18 = window.RtI18n || { lang: 'ru', LANGS: { ru: 'Русский' }, ready: () => Promise.resolve(), set() {}, tr: (s) => s };
-/* Язык — выпадающий список в шапке: кружок с глобусом и кодом (RU, UZ, ЎЗ, EN), по нажатию — системный список телефона. */
+/* Язык — кнопка в шапке (глобус и RU, UZ, ЎЗ, EN) и своё меню в стиле программы, как выпадающие списки у владельца. */
 const LCODE = { ru: 'RU', uz: 'UZ', uzc: 'ЎЗ', en: 'EN' };
-const langSel = () => (Object.keys(I18.LANGS).length > 1 ? `<label class="lsel" title="${esc(I18.tr('Язык'))}">${ic('globe')}<span class="lc" data-raw>${LCODE[I18.lang] || I18.lang.toUpperCase()}</span>${ic('down', 'dn')}<select data-act="lang" aria-label="${esc(I18.tr('Язык кабинета, SMS и уведомлений'))}" data-raw>${Object.entries(I18.LANGS).map(([k, n]) => `<option value="${k}" lang="${k === 'uzc' ? 'uz-Cyrl' : k}"${k === I18.lang ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '');
+const langSel = () => (Object.keys(I18.LANGS).length > 1 ? `<button type="button" class="lsel" data-act="langmenu" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(I18.tr('Язык') + ': ' + (I18.LANGS[I18.lang] || ''))}">${ic('globe')}<span class="lc" data-raw>${LCODE[I18.lang] || I18.lang.toUpperCase()}</span>${ic('down', 'dn')}</button>` : '');
+const LM = { el: null, btn: null };
+function langClose(focusBack) {
+  if (!LM.el) return;
+  LM.el.remove(); LM.el = null;
+  if (LM.btn) { LM.btn.setAttribute('aria-expanded', 'false'); if (focusBack && document.contains(LM.btn)) LM.btn.focus(); }
+  LM.btn = null;
+}
+function langOpen(btn) {
+  if (LM.el) { const same = LM.btn === btn; langClose(); if (same) return; }
+  const m = document.createElement('div');
+  m.className = 'dd-menu lmenu'; m.setAttribute('role', 'listbox'); m.setAttribute('aria-label', I18.tr('Язык кабинета, SMS и уведомлений'));
+  m.innerHTML = `<div class="lm-h">${esc(I18.tr('Язык кабинета, SMS и уведомлений'))}</div>` + Object.entries(I18.LANGS).map(([k, n]) => {
+    const on = k === I18.lang;
+    return `<div class="dd-opt${on ? ' sel' : ''}" role="option" tabindex="-1" aria-selected="${on}" data-l="${k}"><span data-raw lang="${k === 'uzc' ? 'uz-Cyrl' : k}">${esc(n)}</span><small data-raw>${LCODE[k] || k.toUpperCase()}</small>${on ? ic('check', 's') : '<i class="ck"></i>'}</div>`;
+  }).join('');
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = document.documentElement.clientWidth;
+  m.style.top = Math.round(r.bottom + 8) + 'px';
+  m.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))) + 'px';
+  LM.el = m; LM.btn = btn; btn.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => m.classList.add('in'));
+  const cur = m.querySelector('.dd-opt.sel') || m.querySelector('.dd-opt'); if (cur) cur.focus({ preventScroll: true });
+  m.addEventListener('click', (e) => { const o = e.target.closest('.dd-opt'); if (o) langPick(o.dataset.l); });
+  m.addEventListener('keydown', (e) => {
+    const opts = [...m.querySelectorAll('.dd-opt')], i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(0, i - 1)].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (i >= 0) langPick(opts[i].dataset.l); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); langClose(true); }
+    else if (e.key === 'Tab') langClose();
+  });
+}
+async function langPick(l) {
+  if (!I18.LANGS[l]) return;
+  if (l === I18.lang) return langClose(true);
+  if (LM.el) LM.el.classList.add('busy');
+  if (S.d) await api('POST', '/api/my/lang', { lang: l }).catch(() => {}); // запоминаем у клиента — SMS и уведомления тоже придут на этом языке
+  I18.set(l);
+}
+document.addEventListener('pointerdown', (e) => { if (LM.el && !LM.el.contains(e.target) && !(LM.btn && LM.btn.contains(e.target))) langClose(); }, true);
+window.addEventListener('resize', () => langClose());
 
 /* ================= сервер ================= */
 async function api(method, url, body) {
@@ -497,6 +540,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
   if (t.dataset.tab) { e.preventDefault(); closeSheet(); return go(t.dataset.tab); }
   const a = t.dataset.act;
+  if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
   if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }
   if (a === 'resend') { t.disabled = true; return sendCode(S.login.phone); }
@@ -523,12 +567,6 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
-  if (t.dataset.act === 'lang') {
-    const l = t.value; if (!I18.LANGS[l] || l === I18.lang) return;
-    t.disabled = true; // язык запоминается у клиента — SMS и уведомления тоже придут на нём
-    if (S.d) await api('POST', '/api/my/lang', { lang: l }).catch(() => {});
-    return I18.set(l);
-  }
   const f = t.form;
   if (f && f.dataset.form === 'prefs' && t.type === 'radio') { for (const i of $$(`input[name="${t.name}"]`, f)) i.closest('label').classList.toggle('on', i.checked); return; }
   if (!f || f.dataset.form !== 'buy') return;
