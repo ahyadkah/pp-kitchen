@@ -1395,7 +1395,7 @@
   "янв": "yan",
   "— в дни доставки": "— yetkazish kunlari",
   "— в течение суток после оформления или продления": "— rasmiylashtirish yoki uzaytirishdan keyin bir sutka ichida",
-  "— зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние 9,5 мм пустыми; всё остальное печатает чёрным, как обычно": "— logotipli yashil chiziq tepada allaqachon bosilgan. Dastur logotipni chop etmaydi va yuqoridagi 9,5 mm ni bo‘sh qoldiradi; qolganini odatdagidek qora rangda chop etadi",
+  "— зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние {1} мм пустыми; всё остальное печатает чёрным, как обычно": "— logotipli yashil chiziq tepada allaqachon bosilgan. Dastur logotipni chop etmaydi va yuqoridagi {1} mm ni bo‘sh qoldiradi; qolganini odatdagidek qora rangda chop etadi",
   "— клиенты входят по коду из SMS, видят подписку, записывают вес, покупают и оплачивают": "— mijozlar SMS kodi bilan kiradi, obunani ko‘radi, vaznni yozadi, sotib oladi va to‘laydi",
   "— кроме пробных и уже продливших": "— sinov va allaqachon uzaytirganlardan tashqari",
   "— курьер поедет прямо к воротам": "— kuryer to‘g‘ri darvozagacha boradi",

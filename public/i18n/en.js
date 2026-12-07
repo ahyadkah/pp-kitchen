@@ -1395,7 +1395,7 @@
   "янв": "Jan",
   "— в дни доставки": "— on delivery days",
   "— в течение суток после оформления или продления": "— within a day after signing up or renewing",
-  "— зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние 9,5 мм пустыми; всё остальное печатает чёрным, как обычно": "— the green band with the logo is already printed at the top. The app does not print the logo and leaves the top 9.5 mm blank; everything else prints in black as usual",
+  "— зелёная полоса с логотипом уже напечатана сверху. Программа логотип не печатает и оставляет верхние {1} мм пустыми; всё остальное печатает чёрным, как обычно": "— the green band with the logo is already printed at the top. The app does not print the logo and leaves the top {1} mm blank; everything else prints in black as usual",
   "— клиенты входят по коду из SMS, видят подписку, записывают вес, покупают и оплачивают": "— clients sign in with an SMS code, see their subscription, record weight, buy and pay",
   "— кроме пробных и уже продливших": "— except trials and those who already renewed",
   "— курьер поедет прямо к воротам": "— the courier will go straight to the gate",
