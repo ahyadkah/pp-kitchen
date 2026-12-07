@@ -42,6 +42,8 @@ const P = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
@@ -56,8 +58,10 @@ const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, 
 /* ================= язык ================= */
 // Тексты здесь — по-русски; на узбекский и английский их переводит public/i18n.js прямо на странице.
 // Имена, адреса и другие данные клиента помечены data-raw — их не переводим.
-const I18 = window.RtI18n || { lang: 'ru', LANGS: { ru: 'Русский' }, ready: () => Promise.resolve(), set() {} };
-const langBar = () => (Object.keys(I18.LANGS).length > 1 ? `<div class="langs" role="group" aria-label="Язык">${Object.entries(I18.LANGS).map(([k, n]) => `<button type="button" class="btn sm${k === I18.lang ? ' on' : ''}" data-act="lang" data-l="${k}" data-raw lang="${k === 'uzc' ? 'uz-Cyrl' : k}">${esc(n)}</button>`).join('')}</div>` : '');
+const I18 = window.RtI18n || { lang: 'ru', LANGS: { ru: 'Русский' }, ready: () => Promise.resolve(), set() {}, tr: (s) => s };
+/* Язык — выпадающий список в шапке: кружок с глобусом и кодом (RU, UZ, ЎЗ, EN), по нажатию — системный список телефона. */
+const LCODE = { ru: 'RU', uz: 'UZ', uzc: 'ЎЗ', en: 'EN' };
+const langSel = () => (Object.keys(I18.LANGS).length > 1 ? `<label class="lsel" title="${esc(I18.tr('Язык'))}">${ic('globe')}<span class="lc" data-raw>${LCODE[I18.lang] || I18.lang.toUpperCase()}</span>${ic('down', 'dn')}<select data-act="lang" aria-label="${esc(I18.tr('Язык кабинета, SMS и уведомлений'))}" data-raw>${Object.entries(I18.LANGS).map(([k, n]) => `<option value="${k}" lang="${k === 'uzc' ? 'uz-Cyrl' : k}"${k === I18.lang ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '');
 
 /* ================= сервер ================= */
 async function api(method, url, body) {
@@ -104,7 +108,7 @@ function renderLogin() {
   const L = S.login;
   const left = Math.max(0, Math.ceil((L.until - Date.now()) / 1000));
   app.innerHTML = `<div class="auth"><div class="box">
-    ${brand}
+    <div class="atop">${brand}${langSel()}</div>
     <div><h1 class="ah">Личный кабинет</h1><p class="mute">Подписка, доставка, вес и оплата — в одном месте.</p></div>
     ${L.step === 'phone' ? `<form class="stack" data-form="phone" novalidate>
       <label class="f">Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" value="${esc(L.phone)}" required></label>
@@ -120,7 +124,6 @@ function renderLogin() {
         <button class="btn ghost sm" type="button" data-act="resend" id="resend"${left ? ' disabled' : ''}>${left ? `Новый код через ${left} с` : 'Прислать новый код'}</button></div>
       ${L.test ? '<p class="warnbox small">SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — «Настройки» → «SMS клиентам» → журнал.</p>' : ''}
     </form>`}
-    ${langBar()}
   </div></div>`;
   const inp = $('input', app); if (inp) inp.focus();
   if (L.step === 'code') tickResend();
@@ -152,7 +155,7 @@ async function sendCode(phone) {
 /* ================= регистрация (новый номер) ================= */
 function renderRegister() {
   app.innerHTML = `<div class="auth"><div class="box">
-    ${brand}
+    <div class="atop">${brand}${langSel()}</div>
     <div><h1 class="ah">Давайте познакомимся</h1><p class="mute">Номер ${esc(S.d.phone)} у нас впервые. Куда привозить питание?</p></div>
     ${S.d.signup ? `<form class="form" data-form="register" novalidate>
       <label class="f">Имя<input name="first_name" autocomplete="given-name" required></label>
@@ -164,7 +167,6 @@ function renderRegister() {
       <button class="btn pri block wide" type="submit">Продолжить</button>
     </form>` : `<p class="warnbox">Пока новые клиенты оформляются по телефону: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`}
     <button class="btn ghost sm" type="button" data-act="logout">Выйти</button>
-    ${langBar()}
   </div></div>`;
 }
 
@@ -177,6 +179,7 @@ function render() {
     <header class="mtop">
       <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
       ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль" data-raw>${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
+      ${langSel()}
       <button class="iconbtn bell" type="button" data-tab="inbox" aria-label="Новости${d.unread ? `: ${d.unread} новых` : ''}">${ic('bell')}${d.unread ? `<span class="badge">${d.unread}</span>` : ''}</button>
       <button class="me" type="button" data-act="profile" aria-label="Профиль">${esc(initials(d.client.name))}</button>
     </header>
@@ -463,7 +466,6 @@ function profileSheet() {
   const c = S.d.client;
   sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
     <dl class="info-grid mt"><dt>Адрес</dt><dd data-raw>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd data-raw>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd data-raw>${esc(c.excl)}</dd>` : ''}</dl>
-    <div class="mt"><div class="small mute">Язык кабинета, SMS и уведомлений</div>${langBar()}</div>
     <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
     ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
     <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
@@ -500,7 +502,6 @@ document.addEventListener('click', async (e) => {
   if (a === 'resend') { t.disabled = true; return sendCode(S.login.phone); }
   if (a === 'close' || (t.id === 'sheet')) return closeSheet();
   if (a === 'profile') return profileSheet();
-  if (a === 'lang') { if (S.d) await api('POST', '/api/my/lang', { lang: t.dataset.l }).catch(() => {}); return I18.set(t.dataset.l); }
   if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
   if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
   if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }
@@ -522,6 +523,12 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
+  if (t.dataset.act === 'lang') {
+    const l = t.value; if (!I18.LANGS[l] || l === I18.lang) return;
+    t.disabled = true; // язык запоминается у клиента — SMS и уведомления тоже придут на нём
+    if (S.d) await api('POST', '/api/my/lang', { lang: l }).catch(() => {});
+    return I18.set(l);
+  }
   const f = t.form;
   if (f && f.dataset.form === 'prefs' && t.type === 'radio') { for (const i of $$(`input[name="${t.name}"]`, f)) i.closest('label').classList.toggle('on', i.checked); return; }
   if (!f || f.dataset.form !== 'buy') return;
