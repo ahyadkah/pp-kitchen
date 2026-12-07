@@ -1153,10 +1153,11 @@ function lblQr() {
 /* Три вида наклеек на выбор (Настройки → «Вид наклеек»): общие данные — одни, разметка и оформление — свои. По умолчанию — «Светлый». */
 const LBL_STYLES = { b: 'Светлый', a: 'Плашка', c: 'Контраст' };
 const lblStyle = (L) => (LBL_STYLES[L.style] ? L.style : 'b');
+/** Пакет клиента на вечер. Если курьер везёт еду на 2 дня — пакетов два, и у номера стоит день недели пакета («ВТ», «СР»). */
 function boxData(b, x) {
   const c = b.c, zam = b.meals.filter((m) => m.zam).map((m) => m.meal.toLowerCase());
   return {
-    no: b.no, part: b.parts > 1 ? `${b.part}/${b.parts}` : '', name: esc(c.name || '—'), phone: c.phone ? esc(c.phone) : '',
+    no: b.no, part: b.parts > 1 ? WD[wd(b.D)].toUpperCase() : '', name: esc(c.name || '—'), phone: c.phone ? esc(c.phone) : '',
     addr: esc([[c.district, c.addr].filter(Boolean).join(', '), c.mark].filter(Boolean).join(' · ')).replace(/([^\s,·]+-[^\s,·]+)/g, '<span class="nw">$1</span>'), // «2-й квартал» не рвём на «2-» и «й»
     day: esc(lblDay(b.D)), dayL: esc(`${WDS[wd(b.D)]}, ${dd(b.D)} ${MON[mm(b.D)]}`), plan: esc(PL[b.s.plan].n),
     meals: esc(b.meals.map((m) => m.meal.toLowerCase()).join(', ')), kcal: nf(b.kcal), mn: `${b.meals.length} ${plural(b.meals.length, 'приём', 'приёма', 'приёмов')}`,

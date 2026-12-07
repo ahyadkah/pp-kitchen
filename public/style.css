@@ -634,7 +634,7 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels .vb .l-head .l-wm{font-size:1.7em}
 #labels .vb .l-num{margin-left:auto;display:flex;align-items:center;gap:.9mm}
 #labels .vb .l-num b{display:grid;place-items:center;min-width:2.05em;height:2.05em;padding:0 .35em;box-sizing:border-box;border-radius:1.03em;background:#000;color:#fff;font-size:1.25em;font-weight:800;letter-spacing:-.02em;line-height:1}
-#labels .vb .l-num small{font-size:.85em;font-weight:700;border:.25mm solid #000;border-radius:.8em;padding:.1em .45em}
+#labels .vb .l-num small{font-size:.85em;font-weight:800;letter-spacing:.04em;border:.25mm solid #000;border-radius:.8em;padding:.1em .45em}
 #labels .vb .l-name{margin-top:1mm}
 #labels .vb .l-mid{border-top:.3mm solid #000;padding-top:1.1mm;margin-top:auto}
 #labels .vb .l-when{margin-top:auto;font-weight:800;font-size:1.18em;letter-spacing:.01em;white-space:nowrap}
