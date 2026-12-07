@@ -79,7 +79,10 @@ test('телефоны, названия рационов, списки прод
   assert.equal(I.tr('Ritmo Start, день', 'uz'), 'Ritmo Start, kuniga');
   // список продуктов с граммами переводится, а название блюда через запятую — нет (не смешиваем языки)
   assert.equal(I.tr('гречка 60, куриное филе 120', 'uz'), 'grechka 60, tovuq filesi 120');
-  assert.equal(I.tr('Яблоко, грецкий орех', 'uz'), 'Яблоко, грецкий орех');
+  assert.equal(I.tr('Яблоко, тыквенные семечки', 'uz'), 'Яблоко, тыквенные семечки');
+  // названия блюд из меню — в словаре целиком (i18n/dishes.txt)
+  assert.equal(I.tr('Яблоко, грецкий орех', 'uz'), 'Olma, yong‘oq');
+  assert.equal(I.tr('ПП-плов с курицей и нутом, ачичук', 'en'), 'Light plov with chicken and chickpeas, achichuk salad');
   // «· Похудение», «Обед:», «(без)» — знаки по краям не мешают
   assert.equal(I.tr('· Похудение', 'en'), '· Weight loss');
   assert.equal(I.tr('Обед:', 'uz'), 'Tushlik:');
@@ -185,4 +188,11 @@ test('тексты SMS на узбекском и английском сохр�
   assert.equal(dom.cfg().label.qr, false);
   const info = (await owner('GET', '/api/sms')).body;
   assert.match(info.defaults.delivery.en, /^Hello, \{имя\}!/);
+});
+
+test('все блюда меню переведены на узбекский и английский (сайт показывает меню недели)', () => {
+  const M = require('../server/menu.json');
+  const miss = [];
+  for (const [, dish] of [...M.days.flat(), ...M.backup]) for (const l of ['uz', 'en']) if (/[А-Яа-яЁё]/.test(I.tr(dish, l))) miss.push(`${l}: ${dish}`);
+  assert.deepEqual(miss, [], 'добавьте перевод в i18n/dishes.txt');
 });

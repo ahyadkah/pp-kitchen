@@ -125,6 +125,17 @@ async function api(method, url, body) {
 
 /* ================= состояние ================= */
 let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
+/* Ссылка с сайта ritmo-health.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
+   (/my?buy=1 — «Купить» без выбранного рациона). */
+let wantPlan = null;
+(() => {
+  let q = null;
+  try { q = new URLSearchParams(location.search); } catch (_) { return; }
+  const l = q.get('lang'), p = q.get('plan');
+  if (l && I18.LANGS[l] && l !== I18.lang) I18.set(l, false); // до I18.ready(): словарь грузится уже для нового языка
+  if (p && /^[a-z0-9]{2,12}$/.test(p)) { wantPlan = p; lsSet('rt_tab', 'buy'); } else if (q.get('buy') === '1') lsSet('rt_tab', 'buy');
+  if (location.search && !paidNo) history.replaceState(null, '', '/my');
+})();
 const S = { d: null, tab: lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false } };
 const app = $('#app');
 let toastT = null;
@@ -268,6 +279,8 @@ function after() {
   for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox') pushPaint();
+  // пришли с сайта с выбранным рационом — показываем его карточку
+  if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
 }
 function go(tab) {
   S.tab = tab; lsSet('rt_tab', tab);
@@ -383,6 +396,8 @@ function buyState() {
   const sh = S.d.shop;
   const has = (k) => k && sh.plans.some((p) => p.k === k);
   if (!S.buy) S.buy = { plan: [sh.rec && sh.rec.k, sh.currentPlan, 'bal'].find(has) || (sh.plans[0] || {}).k, term: '12', start: sh.start };
+  // рацион, выбранный на сайте: анкету подбора не навязываем — её можно открыть кнопкой «Подобрать»
+  if (wantPlan) { if (has(wantPlan)) { S.buy.plan = wantPlan; S.showPlan = true; if (!sh.rec && !S.adv) S.adv = 'skip'; } wantPlan = null; }
   const B = S.buy;
   if (!sh.terms.some((t) => t.k === B.term)) B.term = '12';
   if (!sh.starts.some((s) => s.d === B.start)) B.start = sh.start;

@@ -1,0 +1,150 @@
+'use strict';
+// Сайт ritmo-health.uz: страница на трёх языках из живых данных программы, подбор рациона, адреса и переадресации.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+
+process.env.PP_SETUP_TOKEN = 'test-setup-code-123';
+process.env.PP_SCRYPT_N = '1024';
+process.env.PP_QUIET = '1';
+for (const k of ['PP_PAYME_ID', 'PP_PAYME_KEY', 'PP_CLICK_SERVICE_ID', 'PP_CLICK_MERCHANT_ID', 'PP_CLICK_SECRET', 'PP_CANONICAL_HOST']) delete process.env[k];
+process.env.PP_SITE_HOST = 'ritmo-health.uz';
+process.env.PP_SITE_APP = 'https://app.test';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-site-'));
+const app = require('../server/app');
+const db = require('../server/db');
+const time = require('../server/time');
+let server; let port;
+
+/** Запрос с нужным заголовком Host (fetch его не меняет). */
+function get(url, host = 'ritmo-health.uz', method = 'GET') {
+  return new Promise((ok, fail) => {
+    const r = http.request({ host: '127.0.0.1', port, path: url, method, headers: { Host: host } }, (res) => {
+      const ch = []; res.on('data', (c) => ch.push(c)); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body: Buffer.concat(ch).toString('utf8') }));
+    });
+    r.on('error', fail); r.end();
+  });
+}
+/** Видимый текст и подписи картинок — для проверки перевода. */
+const texts = (html) => {
+  const s = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  return [...s.matchAll(/>([^<]+)</g), ...s.matchAll(/\b(?:alt|aria-label|content)="([^"]+)"/g)].map((m) => m[1].trim()).filter(Boolean);
+};
+
+before(async () => {
+  time.setTestNow('2027-02-03T05:00:00Z'); // среда, 10:00 по Ташкенту
+  app.init({ dbFile: path.join(dir, 'pp.db'), log: () => {} });
+  server = app.createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  port = server.address().port;
+});
+after(() => { server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); time.setTestNow(null); });
+
+test('главная страница по-русски: рационы, цены, меню недели, кнопки в кабинет', async () => {
+  const r = await get('/');
+  assert.equal(r.status, 200);
+  assert.match(r.headers['content-type'], /text\/html/);
+  assert.match(r.body, /<html lang="ru"/);
+  assert.match(r.body, /<h1 id="h1">Правильное питание с доставкой в Намангане<\/h1>/);
+  for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra', 'Ritmo Duo', 'Ritmo Morning']) assert.ok(r.body.includes(n), n);
+  assert.ok(r.body.includes('от 65 000 сум в день'), 'самая низкая цена дня');
+  assert.ok(r.body.includes('href="https://app.test/my?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
+  assert.ok(r.body.includes('href="https://app.test/my?lang=ru"'), 'вход в кабинет');
+  assert.ok(r.body.includes('href="https://app.test/my?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/my?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
+  // меню: неделя, где ближайший день заказа; 6 рабочих дней по 5 приёмов
+  assert.equal((r.body.match(/<li class="day">/g) || []).length, 6);
+  assert.match(r.body, /Меню на неделю <span class="nw">1–6 февраля<\/span>/);
+  assert.match(r.body, /≈1 \d{3} ккал · белки \d+ г/);
+  // онлайн-оплаты нет — честно пишем, что оформляем по телефону
+  assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
+  assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-health\.uz\/uz"/);
+  assert.equal(r.headers['cache-control'], 'no-cache');
+});
+
+test('узбекская и английская версии переведены целиком, включая блюда', async () => {
+  for (const [l, h1, dish] of [['uz', 'Namanganda to‘g‘ri ovqat yetkazib berish', 'Nonushta'], ['en', 'Healthy meal delivery in Namangan', 'Breakfast']]) {
+    const r = await get('/' + l);
+    assert.equal(r.status, 200);
+    assert.match(r.body, new RegExp(`<html lang="${l}"`));
+    assert.ok(r.body.includes(h1), h1);
+    assert.ok(r.body.includes(dish), dish);
+    const ru = texts(r.body).filter((t) => /[А-Яа-яЁё]/.test(t));
+    assert.deepEqual(ru, [], `${l}: остался русский текст`);
+    assert.ok(r.body.includes(`href="https://app.test/my?plan=bal&lang=${l}"`));
+  }
+  assert.ok((await get('/en')).body.includes('from 65,000 UZS a day'));
+  assert.ok((await get('/en')).body.includes('<b>89,000</b>'), 'цены в списке — по-английски');
+  assert.ok((await get('/uz')).body.includes('kuniga 65 000 so‘mdan'));
+});
+
+test('цены и калории — из настроек программы', async () => {
+  const c = JSON.parse((db.get("SELECT value FROM settings WHERE key = 'cfg'") || { value: '{}' }).value);
+  db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, prices: { ...(c.prices || {}), bal: 91000, mini: 0 } }), time.nowIso());
+  const r = await get('/');
+  assert.ok(r.body.includes('<b>91 000</b>'), 'новая цена Balance');
+  assert.ok(!r.body.includes('Ritmo Start'), 'рацион без цены не продаём');
+  assert.ok(r.body.includes('от 75 000 сум в день'), 'самая низкая цена — теперь у Lite');
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
+});
+
+test('подбор рациона: запрос со страницы и обычная отправка формы', async () => {
+  const q = 'goal=lose&meals=full&sex=f&age=30&height_cm=165&weight_kg=70&activity=low';
+  const r = await get('/api/site/pick?lang=en&' + q);
+  assert.equal(r.status, 200);
+  const j = JSON.parse(r.body);
+  assert.equal(j.ok, true);
+  assert.ok(['mini', 'lite', 'bal'].includes(j.plan), j.plan);
+  assert.ok(j.html.includes(`https://app.test/my?plan=${j.plan}&amp;lang=en`) || j.html.includes(`https://app.test/my?plan=${j.plan}&lang=en`));
+  assert.ok(j.html.includes('Order meals'));
+  assert.ok(!/[А-Яа-яЁё]/.test(j.html), 'ответ по-английски');
+  // без тела — по цели; обед и ужин — Duo
+  assert.equal(JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=ou')).body).plan, 'ou');
+  // неполные данные тела — понятная ошибка
+  const bad = JSON.parse((await get('/api/site/pick?lang=ru&goal=lose&sex=f&age=30')).body);
+  assert.equal(bad.ok, false);
+  assert.match(bad.html, /укажите пол, возраст/);
+  // без JavaScript форма отправляется на страницу — ответ уже в ней
+  const page = await get('/?goal=gain&meals=full');
+  assert.match(page.body, /Вам подходит/);
+  assert.match(page.body, /<input type="radio" name="goal" value="gain" checked>/);
+});
+
+test('адреса сайта: www, кабинет, файлы, robots, sitemap, проверка здоровья', async () => {
+  let r = await get('/uz?x=1', 'www.ritmo-health.uz');
+  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://ritmo-health.uz/uz?x=1');
+  r = await get('/my');
+  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://app.test/my');
+  assert.equal((await get('/uz/')).headers.location, '/uz');
+  assert.equal((await get('/index.html')).headers.location, '/');
+  r = await get('/site/site.css');
+  assert.equal(r.status, 200); assert.match(r.headers['content-type'], /text\/css/);
+  assert.match(r.body, /url\(\/fonts\/onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}\)/, 'шрифты с хешем');
+  assert.equal((await get('/site/nope')).status, 404, 'нет файла — 404, а не страница программы');
+  assert.equal((await get('/app.js')).status, 404, 'программа сотрудников на сайте не открывается');
+  r = await get('/nope');
+  assert.equal(r.status, 404); assert.match(r.body, /Страница не найдена/);
+  assert.equal((await get('/', 'ritmo-health.uz', 'POST')).status, 405);
+  r = await get('/robots.txt');
+  assert.match(r.body, /Sitemap: http:\/\/ritmo-health\.uz\/sitemap\.xml/);
+  r = await get('/sitemap.xml');
+  assert.equal((r.body.match(/<url>/g) || []).length, 3);
+  r = await get('/api/health');
+  assert.equal(r.status, 200); assert.equal(JSON.parse(r.body).ok, true);
+  // все картинки страницы есть, с хешем
+  const page = (await get('/en')).body;
+  const urls = [...new Set([...page.matchAll(/(\/site\/img\/[a-z0-9-]+\.webp)\?v=([0-9a-f]+)/g)].map((m) => m[1]))];
+  assert.ok(urls.length >= 15, String(urls.length));
+  assert.ok(!/\?v=0["\s,]/.test(page), 'нет ссылок на несуществующие файлы');
+  for (const u of urls) assert.equal((await get(u)).status, 200, u);
+  assert.ok(urls.includes('/site/img/cab-en-600.webp'), 'снимок кабинета на языке страницы');
+});
+
+test('адрес программы сайт не трогает', async () => {
+  const r = await get('/', `127.0.0.1:${port}`);
+  assert.equal(r.status, 200);
+  assert.match(r.body, /rt_lang_staff/, 'программа сотрудников');
+  assert.equal((await get('/api/site/pick?goal=lose', `127.0.0.1:${port}`)).status, 404);
+});

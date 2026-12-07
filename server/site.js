@@ -1,0 +1,438 @@
+'use strict';
+// Сайт ritmo-health.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
+// и меню недели берутся из той же базы, что видит программа: владелец меняет цену — сайт показывает новую.
+// «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmo-app.uz/my).
+// Тексты написаны по-русски; узбекский и английский — из словарей i18n/*.txt (server/i18n.js).
+const dom = require('./domain');
+const cabinet = require('./cabinet');
+const pay = require('./pay');
+const time = require('./time');
+const I = require('./i18n');
+const MENU = require('./menu.json');
+
+const LANGS = ['ru', 'uz', 'en'];
+const PATH = { ru: '/', uz: '/uz', en: '/en' };
+const LCODE = { ru: 'RU', uz: 'UZ', en: 'EN' };
+const LNAME = { ru: 'Русский', uz: 'O‘zbekcha', en: 'English' };
+const OG_LOCALE = { ru: 'ru_RU', uz: 'uz_UZ', en: 'en_US' };
+const WD = {
+  ru: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
+  uz: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+};
+const MON = {
+  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+  uz: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+};
+/** Рационы: для чего и какие приёмы пищи (как в кабинете клиента, public/my.js). */
+const PLAN_D = { mini: 'Мягкое снижение веса', lite: 'Снижение веса', bal: 'Баланс и поддержание формы', bal2: 'Поддержание при активном дне', sport: 'Для тренировок', max: 'Много движения и набор', mass: 'Набор массы', ou: 'Обед и ужин', brk: 'Завтрак и перекус' };
+const MEALS_T = { mini: 'завтрак, перекус, обед, ужин', lite: 'завтрак, перекус, обед, ужин', ou: 'обед и ужин', brk: 'завтрак и перекус' };
+const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, полдник, ужин';
+/** Подбор рациона: те же вопросы и слова, что в кабинете. */
+const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
+const MEALS_O = [['full', 'Весь день', '4–5 приёмов'], ['ou', 'Обед и ужин', ''], ['brk', 'Завтрак и перекус', '']];
+const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
+  ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+/** Число по-русски: «89 000» (неразрывный пробел); переводчик сам сделает «89,000» для английского. */
+const nf = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const dayOf = (d) => +d.slice(8, 10);
+const monOf = (d) => +d.slice(5, 7) - 1;
+/** «8 декабря» · «8-dekabr» · «December 8». */
+function dateTxt(d, lang) {
+  if (lang === 'en') return `${MON.en[monOf(d)]} ${dayOf(d)}`;
+  if (lang === 'uz') return `${dayOf(d)}-${MON.uz[monOf(d)]}`;
+  return `${dayOf(d)} ${MON.ru[monOf(d)]}`;
+}
+/** «8–13 декабря» · «8–13-dekabr» · «December 8–13»; через границу месяца — две даты. */
+function rangeTxt(a, b, lang) {
+  if (monOf(a) !== monOf(b)) return `${dateTxt(a, lang)} – ${dateTxt(b, lang)}`;
+  if (lang === 'en') return `${MON.en[monOf(a)]} ${dayOf(a)}–${dayOf(b)}`;
+  if (lang === 'uz') return `${dayOf(a)}–${dayOf(b)}-${MON.uz[monOf(a)]}`;
+  return `${dayOf(a)}–${dayOf(b)} ${MON.ru[monOf(a)]}`;
+}
+const dn = (n) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'день' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'дня' : 'дней'}`; };
+const pct = (v) => String(v).replace('.', ',');
+const phoneFmt = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^998/, ''); return d.length === 9 ? `+998 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : String(p || ''); };
+const telHref = (p) => 'tel:+998' + String(p || '').replace(/\D/g, '').replace(/^998/, '');
+const tgHref = (p) => 'https://t.me/+998' + String(p || '').replace(/\D/g, '').replace(/^998/, '');
+
+/** Номер дня в 14-дневном цикле меню (как menuIdx в public/app.js). */
+function menuIdx(D, c) {
+  let n = 0;
+  if (D >= c.menuStart) { for (let x = c.menuStart; x < D; x = time.addDays(x, 1)) if (c.workdays.includes(wdOf(x))) n++; } else { for (let x = D; x < c.menuStart; x = time.addDays(x, 1)) if (c.workdays.includes(wdOf(x))) n--; }
+  return ((n % 14) + 14) % 14;
+}
+/** Неделя для меню: та, где ближайший день, на который ещё можно заказать. */
+function menuWeek(c) {
+  const first = cabinet.minStart(c);
+  const mon = time.addDays(first, -((wdOf(first) + 6) % 7));
+  const days = [];
+  for (let i = 0; i < 7; i++) { const d = time.addDays(mon, i); if (c.workdays.includes(wdOf(d))) days.push(d); }
+  return days;
+}
+/** Калории и белки дня рациона Balance — по техкартам (как на наклейках). */
+function dayNutr(day, M) {
+  let kcal = 0, prot = 0;
+  for (const [, , ing] of day) for (const [name, g] of ing) { const n = M.nutr[name]; if (n) { kcal += n[0] * g / 100; prot += n[1] * g / 100; } }
+  return { kcal: Math.round(kcal / 10) * 10, prot: Math.round(prot) };
+}
+
+/** Данные страницы: всё живое — из настроек и меню программы. */
+function data(c = dom.cfg()) {
+  const sell = dom.PLANS.filter((k) => +c.prices[k] > 0 && +c.kcal[k] > 0);
+  const plan = (k) => ({ k, name: dom.PLAN_N[k], kcal: +c.kcal[k], day: +c.prices[k], meals: dom.MEALS_N[k] || 5 });
+  const full = sell.filter((k) => (dom.MEALS_N[k] || 5) >= 4).map(plan), part = sell.filter((k) => (dom.MEALS_N[k] || 5) < 4).map(plan);
+  const all = [...full, ...part];
+  const cab = { cash: false, cutoff: 15, on: true, signup: true, ...(c.cabinet || {}) };
+  const prov = pay.available(c);
+  const M = MENU;
+  const week = menuWeek(c).map((d) => { const day = M.days[menuIdx(d, c)] || []; return { d, meals: day.map(([meal, dish]) => ({ meal, dish })), ...dayNutr(day, M) }; });
+  return {
+    c, full, part, all, cab, week,
+    online: prov.filter((p) => p.online).map((p) => p.name), cash: prov.some((p) => p.id === 'cash'),
+    minDay: full.length ? Math.min(...full.map((p) => p.day)) : 0,
+    kcalMin: full.length ? Math.min(...full.map((p) => p.kcal)) : 0, kcalMax: full.length ? Math.max(...full.map((p) => p.kcal)) : 0,
+    disc: [6, 12, 24].map((d) => ({ d, pct: +(c.disc[String(d)] || 0) })).filter((x) => x.pct > 0), trialPct: +c.trialPct || 0,
+    phone: phoneFmt(dom.smsPhone(c)), label: c.label || {},
+    delivery: (c.delivery || []).filter((x) => x && x.days && x.days.length),
+  };
+}
+
+// ================= подбор рациона =================
+const int = (v, a, b) => { const n = Number(String(v == null ? '' : v).replace(',', '.').trim()); return Number.isFinite(n) && n >= a && n <= b ? n : null; };
+/** Ответы анкеты (из адреса страницы или запроса /api/site/pick) → рекомендация той же функцией, что в кабинете. */
+function pick(q, c = dom.cfg()) {
+  const f = {
+    goal: dom.GOALS.includes(q.goal) ? q.goal : '', meals: ['full', 'ou', 'brk'].includes(q.meals) ? q.meals : 'full',
+    sex: ['m', 'f'].includes(q.sex) ? q.sex : '', age: String(q.age || '').slice(0, 3), height_cm: String(q.height_cm || '').slice(0, 3), weight_kg: String(q.weight_kg || '').slice(0, 5),
+    activity: dom.ACTS.includes(q.activity) ? q.activity : 'low',
+  };
+  if (!q.goal) return { f, rec: null, err: null, asked: false };
+  if (!f.goal) return { f, rec: null, err: 'Выберите цель', asked: true };
+  const age = int(f.age, 14, 100), h = int(f.height_cm, 120, 230), w = int(f.weight_kg, 30, 300);
+  const any = f.sex || f.age || f.height_cm || f.weight_kg;
+  if (any && !(f.sex && age && h && w)) return { f, rec: null, err: 'Чтобы посчитать норму, укажите пол, возраст (14–100), рост (120–230 см) и вес (30–300 кг) — или оставьте эти поля пустыми.', asked: true };
+  const cl = { goal: f.goal, pref_meals: f.meals, sex: f.sex || null, birth_year: age ? Number(time.today().slice(0, 4)) - Math.round(age) : null, height_cm: h, weight_kg: w, activity: f.activity };
+  const rec = cabinet.recommend(cl, c);
+  return { f, rec, err: rec ? null : 'Не нашли подходящий рацион — позвоните нам, подберём вместе.', asked: true };
+}
+
+// ================= разметка =================
+const MARK = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg>';
+const ICON = {
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  phone: '<path d="M6.6 3.5h2.6l1.4 4-1.9 1.3a12 12 0 0 0 6.5 6.5l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
+  send: '<path d="M21 3.5L10.2 14.3M21 3.5l-6.6 17-4.2-6.2L4 10.1z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/>',
+};
+const ic = (n, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+
+/** Картинка с вариантами ширины: браузер берёт нужный размер сам. */
+function img(asset, name, widths, sizes, alt, { cls = '', eager = false, w, h } = {}) {
+  const set = widths.map((x) => `${asset(`/site/img/${name}-${x}.webp`)} ${x}w`).join(', ');
+  return `<img class="${cls}" src="${asset(`/site/img/${name}-${widths[widths.length - 1]}.webp`)}" srcset="${set}" sizes="${sizes}" alt="${esc(alt)}" width="${w}" height="${h}"${eager ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}>`;
+}
+
+function render(lang, o) {
+  const { asset, app, site, q } = o;
+  const D = data();
+  const T = (s) => esc(I.tr(s, lang)).replace(/\+\d+…\+\d+ °C/g, (m) => `<span class="nw">${m}</span>`).replace(/(\d) (дня|дней|день|kun|kunlik|days?)\b/g, '$1\u00a0$2');
+  const order = (k) => `${app}/my?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
+  const N = (v) => (lang === 'en' ? nf(v).replace(/\u00a0/g, ',') : nf(v)); // число вне переводимой фразы
+  const login = `${app}/my?lang=${lang}`;
+  const P = pick(q || {}, D.c);
+  const W = D.week;
+  const tel = D.phone ? telHref(D.phone) : '';
+
+  const nav = [['#plans', 'Рационы'], ['#how', 'Как это работает'], ['#menu', 'Меню'], ['#pick', 'Подбор'], ['#faq', 'Вопросы']];
+  const langs = LANGS.map((l) => `<a href="${PATH[l]}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''} title="${esc(LNAME[l])}">${LCODE[l]}</a>`).join('');
+
+  // ---------- шапка и первый экран ----------
+  const head = `<header class="top"><div class="wrap top-in">
+    <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
+    <nav class="links" aria-label="${T('Разделы')}">${nav.map(([h, n]) => `<a href="${h}">${T(n)}</a>`).join('')}</nav>
+    <span class="sp"></span>
+    <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
+    <a class="login" href="${login}">${ic('user')}<span>${T('Войти')}</span></a>
+    <a class="btn pri sm" href="${order()}">${T('Заказать питание')}</a>
+  </div></header>`;
+
+  const hero = `<section class="hero" aria-labelledby="h1"><div class="wrap hero-in">
+    <div class="hero-txt">
+      <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
+      <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
+      <p class="price">${T(`от ${nf(D.minDay)} сум в день`)}</p>
+      <div class="acts"><a class="btn pri lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a><a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a></div>
+      <ul class="facts">
+        <li><b>${T('14 дней')}</b><span>${T('меню без повторов')}</span></li>
+        <li><b>19:00–22:00</b><span>${T('доставка накануне')}</span></li>
+        <li><b>${D.trialPct ? `−${pct(D.trialPct)}%` : T('2 дня')}</b><span>${T('на пробные 2 дня')}</span></li>
+      </ul>
+    </div>
+    <div class="hero-pic ph">${img(asset, 'hero', [640, 1000, 1600], '(min-width: 960px) 46vw, 100vw', T('Контейнеры с готовой едой на день'), { eager: true, w: 1600, h: 1200 })}</div>
+  </div></section>`;
+
+  // ---------- рационы и цены ----------
+  const row = (p) => `<li class="plan">
+      <div class="p-name"><h3>${esc(p.name)}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
+      <div class="p-kcal"><b>${N(p.kcal)}</b><span>${T('ккал в день')}</span></div>
+      <div class="p-price"><b>${N(p.day)}</b><span>${T('сум в день')}</span></div>
+      <a class="btn ghost sm" href="${order(p.k)}" aria-label="${T('Заказать питание')}: ${esc(p.name)}">${T('Заказать')}</a>
+    </li>`;
+  const plans = `<section class="band white" id="plans" aria-labelledby="h-plans"><div class="wrap plans-in">
+    <div class="plans-side">
+      <h2 id="h-plans">${T('Рационы и цены')}</h2>
+      <p class="lead">${T('Цена — за день. Чем длиннее подписка, тем дешевле день.')}</p>
+      <ul class="chips">${D.disc.map((x) => `<li><b>${T(dn(x.d))}</b><span>−${pct(x.pct)}%</span></li>`).join('')}${D.trialPct ? `<li class="lime"><b>${T('Пробные 2 дня')}</b><span>−${pct(D.trialPct)}%</span></li>` : ''}</ul>
+      <p class="small mute">${T('Пробные дни — один раз на человека.')}</p>
+      <div class="ph side-pic">${img(asset, 'salad', [600, 900], '(min-width: 960px) 34vw, 100vw', T('Свежие овощи и салат на светлом столе'), { w: 900, h: 1125 })}</div>
+    </div>
+    <div class="plans-list">
+      <p class="kicker">${T('На весь день')}</p>
+      <ul class="plist">${D.full.map(row).join('')}</ul>
+      ${D.part.length ? `<p class="kicker">${T('Не на весь день')}</p><ul class="plist">${D.part.map(row).join('')}</ul>` : ''}
+    </div>
+  </div></section>`;
+
+  // ---------- как это работает ----------
+  const payStep = D.online.length
+    ? [T('Оплатите онлайн'), `${T('Прямо в кабинете')}: ${esc(D.online.join(', '))}.${D.cash ? ' ' + T('Можно и наличными курьеру.') : ''}`]
+    : D.cash ? [T('Оплатите курьеру'), T('Наличными при первой доставке. Онлайн-оплата скоро появится.')]
+      : [T('Подтвердите заказ'), T('Онлайн-оплата скоро появится — пока оформим по телефону.')];
+  const steps = [
+    [T('Выберите рацион'), T('В личном кабинете: рацион, срок и первый день. Вход — по номеру телефона и коду из SMS.')],
+    payStep,
+    [T('Получите вечером'), T(`Курьер привозит еду накануне с 19:00 до 22:00, сразу на 1–2 дня. Заказ до ${D.cab.cutoff}:00 — можно привезти уже сегодня.`)],
+    [T('Ешьте по графику'), T(`Каждый приём — в своём контейнере с наклейкой: блюдо, калории, срок. Храните в холодильнике при ${D.label.store || '+2…+6 °C'}.`)],
+  ];
+  const how = `<section class="band" id="how" aria-labelledby="h-how"><div class="wrap how-in">
+    <div class="how-txt">
+      <h2 id="h-how">${T('Как это работает')}</h2>
+      <ol class="steps">${steps.map(([h, p], i) => `<li><span class="n">${i + 1}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>
+      ${D.online.length ? '' : D.phone ? `<p class="small mute">${T('Телефон')}: <a href="${tel}">${esc(D.phone)}</a></p>` : ''}
+    </div>
+    <div class="ph how-pic">${img(asset, 'box', [800, 1200], '(min-width: 960px) 44vw, 100vw', T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 })}</div>
+  </div></section>`;
+
+  // ---------- личный кабинет ----------
+  const feats = ['Дни доставки и сколько дней осталось', 'Покупка и продление подписки', 'Подбор рациона по норме калорий', 'Дневник веса', 'Новости кухни и уведомления', 'Язык кабинета и SMS: русский, узбекский или английский'];
+  const cab = `<section class="band deep" id="cabinet" aria-labelledby="h-cab"><div class="wrap cab-in">
+    <div class="cab-txt">
+      <h2 id="h-cab">${T('Всё о подписке — в личном кабинете')}</h2>
+      <p class="lead">${T('Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там.')}</p>
+      <ul class="ticks">${feats.map((f) => `<li>${ic('check')}<span>${T(f)}</span></li>`).join('')}</ul>
+      <div class="acts"><a class="btn lime lg" href="${login}">${T('Войти в кабинет')}${ic('arrow')}</a></div>
+    </div>
+    <div class="phone">${img(asset, `cab-${lang}`, [390, 600], '(min-width: 960px) 300px, 70vw', T('Личный кабинет Ritmo на телефоне'), { w: 600, h: 1298 })}</div>
+  </div></section>`;
+
+  // ---------- меню недели ----------
+  const menu = W.length ? `<section class="band" id="menu" aria-labelledby="h-menu"><div class="wrap">
+    <div class="sec-head">
+      <h2 id="h-menu">${T('Меню на неделю')} <span class="nw">${esc(rangeTxt(W[0].d, W[W.length - 1].d, lang))}</span></h2>
+      <p class="lead">${T('Так выглядит день в рационе Balance. В других рационах те же блюда, меняются порции; Duo — обед и ужин, Morning — завтрак и перекус. Меню повторяется раз в две недели.')}</p>
+    </div>
+    <div class="strip">${[['kitchen', 'Повар нарезает зелень'], ['bowl', 'Боул с курицей и овощами в руке'], ['close', 'Тарелки с овощным салатом']].map(([n, a]) => `<div class="ph">${img(asset, n, [800, 1200], '(min-width: 960px) 30vw, 90vw', T(a), { w: 1200, h: 800 })}</div>`).join('')}</div>
+    <ol class="days">${W.map((x) => `<li class="day">
+      <h3><span>${esc(WD[lang][wdOf(x.d)])}</span><small>${esc(dateTxt(x.d, lang))}</small></h3>
+      <dl>${x.meals.map((m) => `<div><dt>${T(m.meal)}</dt><dd>${T(m.dish)}</dd></div>`).join('')}</dl>
+      <p class="nutr">${T(`≈${nf(x.kcal)} ккал · белки ${x.prot} г`)}</p>
+    </li>`).join('')}</ol>
+    <div class="acts"><a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a></div>
+  </div></section>` : '';
+
+  // ---------- подбор рациона ----------
+  const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n, h]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span class="t">${T(n)}</span>${h ? `<span class="h">${T(h)}</span>` : ''}</label>`).join('')}</div>`;
+  const f = P.f;
+  const pickSec = `<section class="band white" id="pick" aria-labelledby="h-pick"><div class="wrap pick-in">
+    <div class="pick-form">
+      <h2 id="h-pick">${T('Подберём рацион под вас')}</h2>
+      <p class="lead">${T('Ответьте на несколько вопросов — посчитаем норму калорий и подскажем, какой рацион подходит.')}</p>
+      <form class="form" method="get" action="${PATH[lang]}#pick" data-pick data-lang="${lang}" novalidate>
+        <fieldset class="wide"><legend>${T('Ваша цель')}</legend>${seg('goal', GOAL_O, f.goal)}</fieldset>
+        <fieldset class="wide"><legend>${T('Что привозить')}</legend>${seg('meals', MEALS_O, f.meals, 'three')}</fieldset>
+        <fieldset class="wide"><legend>${T('Пол')}</legend>${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], f.sex)}</fieldset>
+        <label class="f">${T('Возраст, лет')}<input name="age" inputmode="numeric" maxlength="3" value="${esc(f.age)}" autocomplete="off"></label>
+        <label class="f">${T('Рост, см')}<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(f.height_cm)}" autocomplete="off"></label>
+        <label class="f">${T('Вес, кг')}<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(f.weight_kg)}" autocomplete="off"></label>
+        <fieldset class="wide"><legend>${T('Активность')}</legend>${seg('activity', ACT_O, f.activity, 'acts')}</fieldset>
+        <p class="hint wide">${T('Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.')}</p>
+        <div class="wide"><button class="btn pri lg" type="submit">${T('Подобрать рацион')}</button></div>
+      </form>
+    </div>
+    <div class="pick-side">
+      <div class="pick-out" id="pick-out" aria-live="polite">${pickResult(P, lang, order)}</div>
+      <div class="ph pick-pic">${img(asset, 'oats', [600, 900], '(min-width: 960px) 36vw, 100vw', T('Овсянка с ягодами и семечками'), { w: 900, h: 1125 })}</div>
+    </div>
+  </div></section>`;
+
+  // ---------- вопросы ----------
+  const wdl = (d) => (lang === 'ru' ? WD.ru[d].toLowerCase() : WD[lang][d]);
+  const sched = D.delivery.map((x) => `<li><b>${esc(WD[lang][x.eve])}</b> ${ic('arrow', 's')} ${x.days.map((d) => esc(wdl(d))).join(', ')}</li>`).join('');
+  const off = [0, 1, 2, 3, 4, 5, 6].filter((d) => !D.c.workdays.includes(d)).map(wdl);
+  const faq = [
+    [T('Когда привозите?'), `<p>${T('Вечером накануне, с 19:00 до 22:00, сразу на один-два дня:')}</p><ul class="sched">${sched}</ul>${off.length ? `<p>${T('Выходной')}: ${esc(off.join(', '))}.</p>` : ''}`],
+    [T('Куда доставляете?'), `<p>${T('По Намангану — до двери. Адрес и точку на карте вы указываете в личном кабинете.')}</p>`],
+    [T('Как хранить и разогревать?'), `<p>${T(`В холодильнике при ${D.label.store || '+2…+6 °C'}. Срок — ${D.label.shelf || 48} часов с приготовления, он есть на наклейке. Разогрейте 1–2 минуты в микроволновке.`)}</p>`],
+    [T('Можно убрать продукты, которые я не ем?'), `<p>${T('Да. Напишите нам, что вы не едите, — кухня заменит блюдо на другое из меню.')}</p>`],
+    [T('Можно попробовать перед подпиской?'), `<p>${D.trialPct ? T(`Да: пробные 2 дня со скидкой ${pct(D.trialPct)}%, один раз на человека.`) : T('Да: начните с подписки на 6 дней.')}</p>`],
+    [T('Как оплатить?'), `<p>${D.online.length ? `${T('Онлайн в личном кабинете')}: ${esc(D.online.join(', '))}.${D.cash ? ' ' + T('Или наличными курьеру.') : ''}` : D.cash ? T('Наличными курьеру при первой доставке. Онлайн-оплата скоро появится.') : T('Онлайн-оплата скоро появится. Пока позвоните или напишите нам — оформим подписку и подскажем, как оплатить.')}</p>`],
+  ];
+  const faqSec = `<section class="band" id="faq" aria-labelledby="h-faq"><div class="wrap">
+    <h2 id="h-faq">${T('Частые вопросы')}</h2>
+    <div class="faq">${faq.map(([qq, a]) => `<div class="qa"><h3>${qq}</h3>${a}</div>`).join('')}</div>
+  </div></section>`;
+
+  // ---------- контакты и подвал ----------
+  const end = `<footer class="band deep end" id="contacts" aria-labelledby="h-end"><div class="wrap">
+    <div class="end-in">
+      <div>
+        <h2 id="h-end">${T('Остались вопросы? Позвоните или напишите')}</h2>
+        ${D.phone ? `<p class="tel"><a href="${tel}">${esc(D.phone)}</a></p>` : ''}
+        <div class="acts">${D.phone ? `<a class="btn ghost-l" href="${tel}">${ic('phone')}${T('Позвонить')}</a><a class="btn ghost-l" href="${tgHref(D.phone)}" target="_blank" rel="noopener">${ic('send')}${T('Написать в Telegram')}</a>` : ''}</div>
+      </div>
+      <div class="end-side">
+        <a class="btn lime lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a>
+        <a class="end-login" href="${login}">${ic('user')}${T('Войти в кабинет')}</a>
+      </div>
+    </div>
+    <div class="foot">
+      <span class="brand sm">${MARK}<span class="wm">ritmo<b>.</b></span></span>
+      <span>© ${time.today().slice(0, 4)} Ritmo · ${T('Наманган')}</span>
+      <span class="sp"></span>
+      <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
+      <span class="credit">${T('Фото')}: Pexels</span>
+    </div>
+  </div></footer>`;
+
+  // ---------- документ ----------
+  const title = I.tr('Ritmo: правильное питание с доставкой в Намангане', lang);
+  const desc = I.tr(`Готовые рационы от ${nf(D.kcalMin)} до ${nf(D.kcalMax)} ккал: меню на 14 дней, доставка по Намангану вечером накануне. От ${nf(D.minDay)} сум в день.`, lang);
+  const url = site + (lang === 'ru' ? '/' : PATH[lang]);
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'FoodEstablishment', name: 'Ritmo', url, description: desc, servesCuisine: I.tr('Правильное питание', lang),
+    areaServed: { '@type': 'City', name: lang === 'ru' ? 'Наманган' : 'Namangan' }, address: { '@type': 'PostalAddress', addressLocality: lang === 'ru' ? 'Наманган' : 'Namangan', addressCountry: 'UZ' },
+    ...(D.phone ? { telephone: D.phone.replace(/\s/g, '') } : {}), image: site + asset('/site/img/hero-1000.webp'),
+    makesOffer: D.all.map((p) => ({ '@type': 'Offer', name: p.name, price: p.day, priceCurrency: 'UZS' })),
+  };
+  return `<!doctype html>
+<html lang="${lang}" data-type="product">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(title)}</title>
+  <meta name="description" content="${esc(desc)}">
+  <meta name="page-type" content="product"><meta name="site-kind" content="other">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="${url}">
+  ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${site}${PATH[l]}">`).join('\n  ')}
+  <link rel="alternate" hreflang="x-default" href="${site}/">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Ritmo"><meta property="og:url" content="${url}">
+  <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:locale" content="${OG_LOCALE[lang]}">
+  <meta property="og:image" content="${site}${asset('/site/img/hero-1000.webp')}"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="750">
+  <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
+  <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="(min-width: 960px) 46vw, 100vw">
+  <link rel="stylesheet" href="${asset('/site/site.css')}">
+  <script src="${asset('/site/site.js')}" defer></script>
+  <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
+</head>
+<body>
+<a class="skip" href="#main">${T('К содержанию')}</a>
+${head}
+<main id="main">
+${hero}
+${plans}
+${how}
+${cab}
+${menu}
+${pickSec}
+${faqSec}
+</main>
+${end}
+</body>
+</html>
+`;
+}
+
+/** Ответ подбора: рекомендация с кнопкой заказа, ошибка или пустая подсказка. */
+function pickResult(P, lang, order) {
+  const T = (s) => esc(I.tr(s, lang));
+  if (P.err) return `<div class="res err" tabindex="-1"><p>${T(P.err)}</p></div>`;
+  const r = P.rec;
+  if (!r) return `<div class="res idle"><p class="res-lbl">${T('Здесь появится рацион, который вам подходит')}</p><p class="mute">${T('Выберите цель и нажмите «Подобрать рацион».')}</p></div>`;
+  return `<div class="res ok" tabindex="-1">
+    <p class="res-lbl">${ic('check')}${T('Вам подходит')}</p>
+    <p class="res-name">${esc(r.name)}</p>
+    <p class="res-kcal"><b>${T(`~${nf(r.kcal)} ккал`)}</b>${r.precise ? ` · ${T(`ваша норма ~${nf(r.target)} ккал`)}` : ''}</p>
+    <p>${T(r.why)}</p>${(r.warn || []).map((w) => `<p class="warn">${T(w)}</p>`).join('')}
+    <a class="btn pri lg" href="${order(r.k)}">${T('Заказать питание')}${ic('arrow')}</a>
+  </div>`;
+}
+
+// ================= запросы к сайту =================
+/** Хост сайта: PP_SITE_HOST (ritmo-health.uz) и www. Остальное — программа. */
+function hostOf(req) {
+  const site = String(process.env.PP_SITE_HOST || '').toLowerCase();
+  const h = String(req.headers.host || '').toLowerCase();
+  if (!site || !h) return null;
+  if (h === site) return 'site';
+  if (h === 'www.' + site) return 'www';
+  return null;
+}
+const STATIC = /^\/(site\/.+|fonts\/.+|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
+/** Обработать запрос к сайту. Возвращает false, если запрос нужно отдать программе (проверка здоровья). */
+function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson }) {
+  const site = String(process.env.PP_SITE_HOST).toLowerCase();
+  const proto = secure || process.env.NODE_ENV === 'production' ? 'https' : 'http';
+  const kind = hostOf(req);
+  if (pathname === '/api/health') return false;
+  if (kind === 'www' || (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http')) {
+    res.writeHead(301, { Location: `https://${site}${req.url}` }); res.end(); return true;
+  }
+  const canon = process.env.PP_CANONICAL_HOST;
+  const app = process.env.PP_SITE_APP || `https://${canon || 'ritmo-app.uz'}`;
+  const origin = `${proto}://${site}`;
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true; }
+  const q = Object.fromEntries(url.searchParams);
+  if (pathname === '/api/site/pick') {
+    const lang = LANGS.includes(q.lang) ? q.lang : 'ru';
+    const order = (k) => `${app}/my?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
+    const P = pick(q);
+    sendJson(res, 200, { ok: !P.err && !!P.rec, plan: P.rec ? P.rec.k : null, html: pickResult(P, lang, order) });
+    return true;
+  }
+  const page = { '/': 'ru', '/index.html': 'ru', '/ru': 'ru', '/ru/': 'ru', '/uz': 'uz', '/uz/': 'uz', '/en': 'en', '/en/': 'en' }[pathname];
+  if (page) {
+    if (pathname.endsWith('/') && pathname !== '/') { res.writeHead(301, { Location: PATH[page] + url.search }); res.end(); return true; }
+    if (pathname === '/ru' || pathname === '/index.html') { res.writeHead(301, { Location: '/' + url.search }); res.end(); return true; }
+    const html = render(page, { asset, app, site: origin, q });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': page, Vary: 'Accept-Encoding' });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return true;
+  }
+  if (pathname === '/robots.txt') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    res.end(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`); return true;
+  }
+  if (pathname === '/sitemap.xml') {
+    const alt = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${PATH[l]}"/>`).join('');
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.map((l) => `<url><loc>${origin}${PATH[l]}</loc>${alt}</url>`).join('\n')}\n</urlset>\n`);
+    return true;
+  }
+  if (STATIC.test(pathname)) { serveStatic(req, res, pathname, { strict: true }); return true; }
+  // кабинет и программа живут на своём адресе
+  if (pathname === '/my' || pathname.startsWith('/my/')) { res.writeHead(301, { Location: app + req.url }); res.end(); return true; }
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ritmo — страница не найдена</title><link rel="stylesheet" href="${asset('/site/site.css')}"><body class="nf"><main class="wrap"><p class="wm">ritmo<b>.</b></p><h1>Страница не найдена</h1><p><a class="btn pri" href="/">На главную</a></p></main></body></html>`);
+  return true;
+}
+
+module.exports = { hostOf, handle, render, pick, data, menuIdx, LANGS, PATH };

@@ -1,0 +1,75 @@
+# Названия блюд из меню (server/menu.json): сайт ritmo-health.uz и меню в программе. Наклейки печатаются по-русски.
+# Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English.
+
+Шакшука с брынзой, хурма ¦ Brinzali shakshuka, xurmo ¦ Shakshuka with feta, persimmon
+Йогурт-парфе с гранолой и гранатом ¦ Granola va anorli yogurt-parfe ¦ Yogurt parfait with granola and pomegranate
+Боул: курица, гречка, овощи, соус на катыке ¦ Boul: tovuq, grechka, sabzavotlar, qatiqli sous ¦ Bowl: chicken, buckwheat, vegetables, katyk sauce
+Яйцо, морковные и огуречные палочки ¦ Tuxum, sabzi va bodring tayoqchalari ¦ Egg, carrot and cucumber sticks
+Индейка, запечённая с кабачком и перцем ¦ Qovoqcha va qalampir bilan pishirilgan kurka go‘shti ¦ Turkey baked with zucchini and pepper
+Ленивая овсянка в банке с яблоком, яйцо ¦ Olmali tungi suli bo‘tqasi, tuxum ¦ Overnight oats with apple, egg
+Творог с хурмой ¦ Xurmoli tvorog ¦ Cottage cheese with persimmon
+ПП-плов с курицей и нутом, ачичук ¦ Tovuq va no‘xatli yengil palov, achchiq-chuchuk ¦ Light plov with chicken and chickpeas, achichuk salad
+Кефир, грецкий орех ¦ Kefir, yong‘oq ¦ Kefir, walnuts
+Перцы, фаршированные говядиной и рисом ¦ Mol go‘shti va guruch solingan qalampir dolma ¦ Peppers stuffed with beef and rice
+Фриттата с кабачком и брынзой, мандарины ¦ Qovoqcha va brinzali frittata, mandarinlar ¦ Frittata with zucchini and feta, tangerines
+Энергетические шарики из кураги и орехов ¦ O‘rik qoqi va yong‘oqli energetik sharchalar ¦ Dried apricot and nut energy balls
+Тёплый салат с куриным бедром и булгуром ¦ Tovuq soni va bulg‘urli iliq salat ¦ Warm salad with chicken thigh and bulgur
+Йогурт с бананом ¦ Bananli yogurt ¦ Yogurt with banana
+Куриные тефтели в томатном соусе, рис, цветная капуста ¦ Pomidor sousidagi tovuq tefteli, guruch, gulkaram ¦ Chicken meatballs in tomato sauce, rice, cauliflower
+Творожная запеканка с тыквой без муки, йогурт ¦ Unsiz qovoqli tvorog zapekankasi, yogurt ¦ Flourless pumpkin cottage cheese bake, yogurt
+Печёное яблоко с орехами и мёдом ¦ Yong‘oq va asal bilan pishirilgan olma ¦ Baked apple with nuts and honey
+Боул: курица-гриль, яйцо, булгур, овощи ¦ Boul: grilda pishirilgan tovuq, tuxum, bulg‘ur, sabzavotlar ¦ Bowl: grilled chicken, egg, bulgur, vegetables
+Овсяный маффин с яблоком и корицей без муки ¦ Olma va dolchinli unsiz suli maffini ¦ Flourless oat muffin with apple and cinnamon
+Куриное бедро, тушённое с капустой, рис ¦ Karam bilan dimlangan tovuq soni, guruch ¦ Chicken thigh braised with cabbage, rice
+Скрэмбл с помидорами и зеленью, гречка ¦ Pomidor va ko‘katli skrembl, grechka ¦ Scrambled eggs with tomatoes and herbs, buckwheat
+Йогурт с гранатом ¦ Anorli yogurt ¦ Yogurt with pomegranate
+Курица терияки с рисом и овощами ¦ Guruch va sabzavotli teriyaki tovuq ¦ Teriyaki chicken with rice and vegetables
+Яйцо, огурец и морковь ¦ Tuxum, bodring va sabzi ¦ Egg, cucumber and carrot
+Говяжьи котлеты на пару, салат из свёклы с орехом ¦ Bug‘da pishirilgan mol go‘shti kotletlari, yong‘oqli lavlagi salati ¦ Steamed beef patties, beetroot salad with walnuts
+Овсянка с печёной тыквой и грецким орехом ¦ Pishirilgan qovoq va yong‘oqli suli bo‘tqasi ¦ Oatmeal with roasted pumpkin and walnuts
+Два яйца, огурец ¦ Ikkita tuxum, bodring ¦ Two eggs, cucumber
+Булгур с курицей и овощами по-средиземноморски ¦ O‘rta yer dengizi uslubida tovuq va sabzavotli bulg‘ur ¦ Mediterranean bulgur with chicken and vegetables
+Творог с бананом ¦ Bananli tvorog ¦ Cottage cheese with banana
+Котлеты из индейки на пару, гречка, салат капуста-огурец ¦ Bug‘da pishirilgan kurka kotletlari, grechka, karam va bodring salati ¦ Steamed turkey patties, buckwheat, cabbage and cucumber salad
+Йогурт-парфе с гранолой и хурмой, яйцо ¦ Granola va xurmoli yogurt-parfe, tuxum ¦ Yogurt parfait with granola and persimmon, egg
+Мандарины ¦ Mandarinlar ¦ Tangerines
+Говядина по-деревенски с картофелем и овощами ¦ Kartoshka va sabzavotli qishloqcha mol go‘shti ¦ Rustic beef with potatoes and vegetables
+Творог с гранатом ¦ Anorli tvorog ¦ Cottage cheese with pomegranate
+Куриное бедро с цветной капустой и булгуром ¦ Gulkaram va bulg‘urli tovuq soni ¦ Chicken thigh with cauliflower and bulgur
+Сырники без муки с курагой, йогуртовый соус ¦ O‘rik qoqili unsiz sirniklar, yogurtli sous ¦ Flourless syrniki with dried apricots, yogurt sauce
+Яблоко, грецкий орех ¦ Olma, yong‘oq ¦ Apple, walnuts
+Поке-боул с курицей и рисом ¦ Tovuq va guruchli poke-boul ¦ Chicken and rice poke bowl
+Кефир ¦ Kefir ¦ Kefir
+Куриные котлеты с тыквой, гречка, салат из редьки ¦ Qovoqli tovuq kotletlari, grechka, turp salati ¦ Chicken and pumpkin patties, buckwheat, radish salad
+Рисовая каша с тыквой на молоке, яйцо ¦ Qovoqli sutli guruch bo‘tqasi, tuxum ¦ Milk rice porridge with pumpkin, egg
+Творог с курагой ¦ O‘rik qoqili tvorog ¦ Cottage cheese with dried apricots
+ПП-плов с говядиной и нутом, ачичук ¦ Mol go‘shti va no‘xatli yengil palov, achchiq-chuchuk ¦ Light plov with beef and chickpeas, achichuk salad
+Куриное бедро под овощами, рис, огурец ¦ Sabzavotlar ostida pishirilgan tovuq soni, guruch, bodring ¦ Chicken thigh baked under vegetables, rice, cucumber
+Ленивая овсянка с бананом и какао ¦ Banan va kakaoli tungi suli bo‘tqasi ¦ Overnight oats with banana and cocoa
+Два яйца, морковные палочки ¦ Ikkita tuxum, sabzi tayoqchalari ¦ Two eggs, carrot sticks
+Тёплый салат с курицей, гречкой и печёной тыквой ¦ Tovuq, grechka va pishirilgan qovoqli iliq salat ¦ Warm salad with chicken, buckwheat and roasted pumpkin
+Печёное яблоко с творогом ¦ Tvorog bilan pishirilgan olma ¦ Baked apple with cottage cheese
+Говядина в грибном соусе, гречка, огурец ¦ Qo‘ziqorin sousidagi mol go‘shti, grechka, bodring ¦ Beef in mushroom sauce, buckwheat, cucumber
+Творожная запеканка с изюмом без муки, йогурт ¦ Unsiz mayizli tvorog zapekankasi, yogurt ¦ Flourless cottage cheese bake with raisins, yogurt
+Хурма, грецкий орех ¦ Xurmo, yong‘oq ¦ Persimmon, walnuts
+Куриные биточки с фасолью, рис, салат ¦ Loviyali tovuq bitochkalari, guruch, salat ¦ Chicken and bean patties, rice, salad
+Кефир, курага ¦ Kefir, o‘rik qoqi ¦ Kefir, dried apricots
+Индейка в сметанно-горчичном соусе с овощами, булгур ¦ Smetana-xantal sousidagi kurka go‘shti, sabzavotlar, bulg‘ur ¦ Turkey in sour cream and mustard sauce with vegetables, bulgur
+Овсяноблин с творогом и бананом ¦ Tvorog va bananli suli blini ¦ Oat pancake with cottage cheese and banana
+Йогурт с хурмой ¦ Xurmoli yogurt ¦ Yogurt with persimmon
+Машкичири с говядиной, салат капуста-огурец ¦ Mol go‘shtli moshkichiri, karam va bodring salati ¦ Mashkichiri (mung beans and rice) with beef, cabbage and cucumber salad
+Кефир, мандарин ¦ Kefir, mandarin ¦ Kefir, tangerine
+Куриное филе, запечённое с овощами, рис ¦ Sabzavotlar bilan pishirilgan tovuq filesi, guruch ¦ Chicken breast baked with vegetables, rice
+Яичный блинчик с брынзой и зеленью, овощи, хурма ¦ Brinza va ko‘katli tuxum blinchigi, sabzavotlar, xurmo ¦ Egg crepe with feta and herbs, vegetables, persimmon
+ПП-морковный торт без муки с йогуртовым кремом ¦ Yogurt kremli unsiz sabzi torti ¦ Flourless carrot cake with yogurt cream
+Куриная грудка в соусе карри с рисом и овощами ¦ Guruch va sabzavotli karri sousidagi tovuq to‘shi ¦ Chicken breast in curry sauce with rice and vegetables
+Лазанья из кабачков с куриным фаршем ¦ Tovuq qiymali qovoqcha lazanyasi ¦ Zucchini lasagna with minced chicken
+Овсянка с яблоком и корицей, яйцо ¦ Olma va dolchinli suli bo‘tqasi, tuxum ¦ Oatmeal with apple and cinnamon, egg
+Печёная тыква с орехами и мёдом ¦ Yong‘oq va asal bilan pishirilgan qovoq ¦ Baked pumpkin with nuts and honey
+Куриное бедро по-деревенски с картофелем, салат из свёклы ¦ Kartoshkali qishloqcha tovuq soni, lavlagi salati ¦ Rustic chicken thigh with potatoes, beetroot salad
+Индейка, запечённая с цветной капустой, булгур, соус на катыке ¦ Gulkaram bilan pishirilgan kurka go‘shti, bulg‘ur, qatiqli sous ¦ Turkey baked with cauliflower, bulgur, katyk sauce
+Омлет с помидором, перцем и брынзой, яблоко ¦ Pomidor, qalampir va brinzali omlet, olma ¦ Omelette with tomato, pepper and feta, apple
+Творог с яблоком и мёдом ¦ Olma va asalli tvorog ¦ Cottage cheese with apple and honey
+Курица с гречкой и салатом из огурца и помидора ¦ Grechka va bodring-pomidor salatli tovuq ¦ Chicken with buckwheat and cucumber-tomato salad
+Кефир и яблоко ¦ Kefir va olma ¦ Kefir and apple
+Курица, запечённая с кабачком и перцем, булгур ¦ Qovoqcha va qalampir bilan pishirilgan tovuq, bulg‘ur ¦ Chicken baked with zucchini and pepper, bulgur

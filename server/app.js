@@ -12,6 +12,7 @@ const dom = require('./domain');
 const system = require('./system');
 const geo = require('./geo');
 const cabinet = require('./cabinet');
+const site = require('./site');
 const pay = require('./pay');
 const notices = require('./notices');
 
@@ -44,9 +45,13 @@ function loadAssets() {
     idx.body = Buffer.from(html, 'utf8');
   }
   // Стили ссылаются на шрифты: подставляем хеши, чтобы кэш обновлялся вместе с файлом
-  const css = assets.get('/style.css');
-  if (css) css.body = Buffer.from(css.body.toString('utf8').replace(/url\((\/fonts\/[^)]+)\)/g, (_, p) => `url(${p}?v=${assets.get(p) ? assets.get(p).hash : '0'})`), 'utf8');
+  for (const f of ['/style.css', '/site/site.css']) {
+    const css = assets.get(f);
+    if (css) css.body = Buffer.from(css.body.toString('utf8').replace(/url\((\/fonts\/[^)]+)\)/g, (_, p) => `url(${p}?v=${assets.get(p) ? assets.get(p).hash : '0'})`), 'utf8');
+  }
 }
+/** Адрес файла с хешем содержимого: браузер кэширует его навсегда и берёт новый после обновления. */
+const assetUrl = (p) => `${p}?v=${assets.get(p) ? assets.get(p).hash : '0'}`;
 const version = () => ({ version: PKG.version, build: BUILD });
 /** «Что нового»: версии из CHANGELOG.md — «## X.Y.Z — дата» и пункты «- …». */
 function readChangelog(file = path.join(__dirname, '..', 'CHANGELOG.md')) {
@@ -205,6 +210,8 @@ async function handle(req, res) {
   try { url = new URL(req.url, 'http://x'); pathname = decodeURIComponent(url.pathname); } catch (_) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Неверный адрес');
   }
+  // сайт ritmo-health.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
+  if (site.hostOf(req) && site.handle(req, res, { pathname, url, secure, asset: assetUrl, serveStatic, sendJson }) !== false) return;
   const canonical = process.env.PP_CANONICAL_HOST;
   if (canonical && req.headers.host && req.headers.host !== canonical && pathname !== '/api/health') {
     if (pathname.startsWith('/api/')) {
@@ -289,10 +296,11 @@ async function handle(req, res) {
   }
 }
 
-function serveStatic(req, res, pathname) {
+function serveStatic(req, res, pathname, { strict = false } = {}) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let a = assets.get(pathname);
   let isIndex = false;
+  if (strict && !a) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
   // кабинет клиента: /my, /my/paid/1001 (возврат из Payme и Click)
   if (pathname === '/my' || pathname.startsWith('/my/') || pathname === '/my.html') { a = assets.get('/my.html'); isIndex = true; }
   else if (pathname === '/' || pathname === '/index.html' || (!a && !path.extname(pathname))) { a = assets.get('/index.html'); isIndex = true; }

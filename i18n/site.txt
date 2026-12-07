@@ -1,0 +1,107 @@
+# Сайт ritmo-health.uz (server/site.js): страница, подбор рациона, вопросы.
+# Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, «названия».
+
+# ---------- шапка и первый экран ----------
+Рационы ¦ Ratsionlar ¦ Meal plans
+Как это работает ¦ Bu qanday ishlaydi ¦ How it works
+Меню ¦ Menyu ¦ Menu
+Подбор ¦ Tanlash ¦ Plan finder
+Вопросы ¦ Savollar ¦ FAQ
+Заказать питание ¦ Ovqat buyurtma qilish ¦ Order meals
+Заказать ¦ Buyurtma ¦ Order
+К содержанию ¦ Asosiy qismga o‘tish ¦ Skip to content
+Правильное питание с доставкой в Намангане ¦ Namanganda to‘g‘ri ovqat yetkazib berish ¦ Healthy meal delivery in Namangan
+Рационы на {1}–{2} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике. ¦ Kuniga {1}–{2} kkal ratsionlar. Kunduzi tayyorlaymiz, bir kun oldin kechqurun olib kelamiz — ertalab nonushta allaqachon muzlatgichda. ¦ Plans from {1} to {2} kcal a day. We cook during the day and deliver the evening before, so breakfast is already in your fridge in the morning.
+от {1} сум в день ¦ kuniga {1} so‘mdan ¦ from {1} UZS a day
+меню без повторов ¦ takrorlanmaydigan menyu ¦ menu without repeats
+доставка накануне ¦ bir kun oldin yetkazamiz ¦ delivery the evening before
+на пробные {1} дня ¦ {1} kunlik sinovga ¦ off a {1}-day trial
+Контейнеры с готовой едой на день ¦ Bir kunlik tayyor ovqat solingan idishlar ¦ Containers with a day of ready meals
+
+# ---------- рационы и цены ----------
+Рационы и цены ¦ Ratsionlar va narxlar ¦ Meal plans and prices
+Цена — за день. Чем длиннее подписка, тем дешевле день. ¦ Narx — bir kun uchun. Obuna qancha uzoq bo‘lsa, kun shuncha arzon. ¦ Prices are per day. The longer the subscription, the cheaper each day.
+Пробные дни — один раз на человека. ¦ Sinov kunlari — har bir kishiga bir marta. ¦ The trial is available once per person.
+Свежие овощи и салат на светлом столе ¦ Yorug‘ stolda yangi sabzavotlar va salat ¦ Fresh vegetables and salad on a light table
+На весь день ¦ Butun kun uchun ¦ For the whole day
+Не на весь день ¦ Kunning bir qismi uchun ¦ For part of the day
+ккал в день ¦ kkal kuniga ¦ kcal a day
+сум в день ¦ so‘m kuniga ¦ UZS a day
+
+# ---------- как это работает ----------
+В личном кабинете: рацион, срок и первый день. Вход — по номеру телефона и коду из SMS. ¦ Shaxsiy kabinetda: ratsion, muddat va birinchi kun. Kirish — telefon raqami va SMS-kod orqali. ¦ In your account: plan, length and first day. Sign in with your phone number and an SMS code.
+Оплатите онлайн ¦ Onlayn to‘lang ¦ Pay online
+Прямо в кабинете ¦ To‘g‘ridan-to‘g‘ri kabinetda ¦ Right in your account
+Можно и наличными курьеру. ¦ Kuryerga naqd pul bilan ham to‘lash mumkin. ¦ You can also pay the courier in cash.
+Оплатите курьеру ¦ Kuryerga to‘lang ¦ Pay the courier
+Наличными при первой доставке. Онлайн-оплата скоро появится. ¦ Birinchi yetkazishda naqd pul bilan. Onlayn to‘lov tez orada paydo bo‘ladi. ¦ In cash on first delivery. Online payment is coming soon.
+Подтвердите заказ ¦ Buyurtmani tasdiqlang ¦ Confirm your order
+Онлайн-оплата скоро появится — пока оформим по телефону. ¦ Onlayn to‘lov tez orada paydo bo‘ladi — hozircha telefon orqali rasmiylashtiramiz. ¦ Online payment is coming soon; for now we take orders by phone.
+Получите вечером ¦ Kechqurun qabul qiling ¦ Get it in the evening
+Курьер привозит еду накануне с {1}:{2} до {3}:{4}, сразу на {5}–{6} дня. Заказ до {7}:{8} — можно привезти уже сегодня. ¦ Kuryer ovqatni bir kun oldin soat {1}:{2} dan {3}:{4} gacha, birdaniga {5}–{6} kunga olib keladi. Soat {7}:{8} gacha buyurtma bersangiz, bugunoq olib kelishimiz mumkin. ¦ The courier brings your food the evening before, {1}:{2}–{3}:{4}, for {5}–{6} days at a time. Order by {7}:{8} and it can arrive today.
+Ешьте по графику ¦ Jadval bo‘yicha ovqatlaning ¦ Eat on schedule
+Каждый приём — в своём контейнере с наклейкой: блюдо, калории, срок. Храните в холодильнике при +{1}…+{2} °C. ¦ Har bir mahal — yorlig‘i bor alohida idishda: taom, kaloriya, muddat. Muzlatgichda +{1}…+{2} °C da saqlang. ¦ Every meal comes in its own container with a label: dish, calories, use-by time. Keep refrigerated at +{1}…+{2} °C.
+Рис, курица и овощи в контейнере ¦ Idishda guruch, tovuq va sabzavotlar ¦ Rice, chicken and vegetables in a container
+
+# ---------- личный кабинет ----------
+Всё о подписке — в личном кабинете ¦ Obuna haqida hammasi — shaxsiy kabinetda ¦ Everything about your subscription is in your account
+Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там. ¦ Telefon raqami va SMS-kod orqali kirish, parolsiz. Agar siz allaqachon mijozimiz bo‘lsangiz, obunangiz o‘sha yerda. ¦ Sign in with your phone number and an SMS code, no password. If you are already our client, your subscription is already there.
+Дни доставки и сколько дней осталось ¦ Yetkazish kunlari va necha kun qolgani ¦ Delivery days and how many are left
+Покупка и продление подписки ¦ Obunani sotib olish va uzaytirish ¦ Buying and renewing a subscription
+Подбор рациона по норме калорий ¦ Kaloriya me’yori bo‘yicha ratsion tanlash ¦ A plan matched to your calorie target
+Дневник веса ¦ Vazn kundaligi ¦ Weight log
+Новости кухни и уведомления ¦ Oshxona yangiliklari va bildirishnomalar ¦ Kitchen news and notifications
+Язык кабинета и SMS: русский, узбекский или английский ¦ Kabinet va SMS tili: rus, o‘zbek yoki ingliz ¦ Account and SMS language: Russian, Uzbek or English
+Войти в кабинет ¦ Kabinetga kirish ¦ Sign in to your account
+Личный кабинет Ritmo на телефоне ¦ Telefondagi Ritmo shaxsiy kabineti ¦ The Ritmo account on a phone
+
+# ---------- меню ----------
+Меню на неделю ¦ Haftalik menyu ¦ Weekly menu
+Так выглядит день в рационе Balance. В других рационах те же блюда, меняются порции; Duo — обед и ужин, Morning — завтрак и перекус. Меню повторяется раз в две недели. ¦ Balance ratsionidagi bir kun shunday ko‘rinadi. Boshqa ratsionlarda taomlar o‘sha, faqat porsiyalar farq qiladi; Duo — tushlik va kechki ovqat, Morning — nonushta va tamaddi. Menyu ikki haftada bir takrorlanadi. ¦ This is one day on the Balance plan. Other plans have the same dishes in different portions; Duo is lunch and dinner, Morning is breakfast and a snack. The menu repeats every two weeks.
+Повар нарезает зелень ¦ Oshpaz ko‘kat to‘g‘rayapti ¦ A cook chopping herbs
+Боул с курицей и овощами в руке ¦ Qo‘ldagi tovuq va sabzavotli boul ¦ A chicken and vegetable bowl in hand
+Тарелки с овощным салатом ¦ Sabzavotli salat solingan likopchalar ¦ Plates of vegetable salad
+≈{1} ккал · белки {2} г ¦ ≈{1} kkal · oqsil {2} g ¦ ≈{1} kcal · protein {2} g
+
+# ---------- подбор рациона ----------
+Здесь появится рацион, который вам подходит ¦ Bu yerda sizga mos ratsion chiqadi ¦ Your matching plan will appear here
+Выберите цель и нажмите {1}. ¦ Maqsadni tanlang va {1} tugmasini bosing. ¦ Choose a goal and press {1}.
+Овсянка с ягодами и семечками ¦ Rezavorlar va urug‘lar qo‘shilgan suli bo‘tqasi ¦ Oatmeal with berries and seeds
+Чтобы посчитать норму, укажите пол, возраст ({1}–{2}), рост ({3}–{4} см) и вес ({5}–{6} кг) — или оставьте эти поля пустыми. ¦ Me’yorni hisoblash uchun jins, yosh ({1}–{2}), bo‘y ({3}–{4} sm) va vaznni ({5}–{6} kg) kiriting — yoki bu maydonlarni bo‘sh qoldiring. ¦ To calculate your target, enter sex, age ({1}–{2}), height ({3}–{4} cm) and weight ({5}–{6} kg), or leave these fields empty.
+Не нашли подходящий рацион — позвоните нам, подберём вместе. ¦ Mos ratsion topilmadi — bizga qo‘ng‘iroq qiling, birga tanlaymiz. ¦ We couldn’t find a matching plan. Call us and we’ll choose one together.
+ваша норма ~{1} ккал ¦ me’yoringiz ~{1} kkal ¦ your target ~{1} kcal
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный из наших рационов. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng to‘yimlisi. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal, our most filling plan.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный из наших рационов. Примерно +{6} кг в неделю. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng to‘yimlisi. Haftasiga taxminan +{6} kg. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal, our most filling plan. About +{6} kg a week.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный из наших рационов. До нормы не хватает ~{6} ккал — добавьте свой перекус. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng to‘yimlisi. Me’yorgacha ~{6} kkal yetmaydi — o‘zingizdan tamaddi qo‘shing. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal, our most filling plan. You are ~{6} kcal short — add a snack of your own.
+Ваша норма — около {1} ккал в день (на {2}% больше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый сытный из наших рационов. Примерно +{6} кг в неделю. До нормы не хватает ~{7} ккал — добавьте свой перекус. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% ko‘p, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng to‘yimlisi. Haftasiga taxminan +{6} kg. Me’yorgacha ~{7} kkal yetmaydi — o‘zingizdan tamaddi qo‘shing. ¦ Your target is about {1} kcal a day ({2}% more than you burn, ~{3}). {4} is ~{5} kcal, our most filling plan. About +{6} kg a week. You are ~{7} kcal short — add a snack of your own.
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый лёгкий из наших рационов. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng yengili. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} is ~{5} kcal, our lightest plan.
+Ваша норма — около {1} ккал в день (на {2}% меньше, чем вы тратите, — ~{3}). {4} — ~{5} ккал: самый лёгкий из наших рационов. Если есть только наш рацион — примерно −{6} кг в неделю. ¦ Me’yoringiz — kuniga taxminan {1} kkal (sarflaganingizdan {2}% kam, ~{3}). {4} — ~{5} kkal: ratsionlarimiz ichida eng yengili. Faqat bizning ratsion bilan — haftasiga taxminan −{6} kg. ¦ Your target is about {1} kcal a day ({2}% less than you burn, ~{3}). {4} is ~{5} kcal, our lightest plan. Eating only our meals, about −{6} kg a week.
+
+# ---------- вопросы ----------
+Частые вопросы ¦ Ko‘p beriladigan savollar ¦ Frequently asked questions
+Когда привозите? ¦ Qachon olib kelasiz? ¦ When do you deliver?
+Вечером накануне, с {1}:{2} до {3}:{4}, сразу на один-два дня: ¦ Bir kun oldin kechqurun, soat {1}:{2} dan {3}:{4} gacha, birdaniga bir-ikki kunga: ¦ The evening before, {1}:{2}–{3}:{4}, for one or two days at a time:
+Выходной ¦ Dam olish kuni ¦ Day off
+Куда доставляете? ¦ Qayerga yetkazasiz? ¦ Where do you deliver?
+По Намангану — до двери. Адрес и точку на карте вы указываете в личном кабинете. ¦ Namangan bo‘ylab — eshigingizgacha. Manzil va xaritadagi nuqtani shaxsiy kabinetda ko‘rsatasiz. ¦ Across Namangan, to your door. You set your address and map pin in your account.
+Как хранить и разогревать? ¦ Qanday saqlash va isitish kerak? ¦ How do I store and reheat it?
+В холодильнике при +{1}…+{2} °C. Срок — {3} часов с приготовления, он есть на наклейке. Разогрейте {4}–{5} минуты в микроволновке. ¦ Muzlatgichda, +{1}…+{2} °C da. Muddat — tayyorlangandan keyin {3} soat, u yorliqda yozilgan. Mikroto‘lqinli pechda {4}–{5} daqiqa isiting. ¦ In the fridge at +{1}…+{2} °C. It keeps for {3} hours after cooking; the time is on the label. Reheat for {4}–{5} minutes in a microwave.
+Можно убрать продукты, которые я не ем? ¦ Men yemaydigan mahsulotlarni olib tashlash mumkinmi? ¦ Can you leave out foods I don’t eat?
+Да. Напишите нам, что вы не едите, — кухня заменит блюдо на другое из меню. ¦ Ha. Nimani yemasligingizni yozing — oshxona taomni menyudagi boshqasiga almashtiradi. ¦ Yes. Tell us what you don’t eat and the kitchen will swap the dish for another one from the menu.
+Можно попробовать перед подпиской? ¦ Obunadan oldin sinab ko‘rsa bo‘ladimi? ¦ Can I try before subscribing?
+Да: пробные {1} дня со скидкой {2}%, один раз на человека. ¦ Ha: {1} kunlik sinov {2}% chegirma bilan, har bir kishiga bir marta. ¦ Yes: a {1}-day trial at {2}% off, once per person.
+Да: начните с подписки на {1} дней. ¦ Ha: {1} kunlik obunadan boshlang. ¦ Yes: start with a {1}-day subscription.
+Как оплатить? ¦ Qanday to‘lash mumkin? ¦ How do I pay?
+Онлайн в личном кабинете ¦ Shaxsiy kabinetda onlayn ¦ Online in your account
+Или наличными курьеру. ¦ Yoki kuryerga naqd pul bilan. ¦ Or in cash to the courier.
+Наличными курьеру при первой доставке. Онлайн-оплата скоро появится. ¦ Birinchi yetkazishda kuryerga naqd pul bilan. Onlayn to‘lov tez orada paydo bo‘ladi. ¦ In cash to the courier on first delivery. Online payment is coming soon.
+Онлайн-оплата скоро появится. Пока позвоните или напишите нам — оформим подписку и подскажем, как оплатить. ¦ Onlayn to‘lov tez orada paydo bo‘ladi. Hozircha bizga qo‘ng‘iroq qiling yoki yozing — obunani rasmiylashtiramiz va qanday to‘lashni aytamiz. ¦ Online payment is coming soon. For now, call or message us: we’ll set up your subscription and explain how to pay.
+
+# ---------- контакты, подвал, описание страницы ----------
+Остались вопросы? Позвоните или напишите ¦ Savollaringiz bormi? Qo‘ng‘iroq qiling yoki yozing ¦ Still have questions? Call or message us
+Наманган ¦ Namangan ¦ Namangan
+Фото ¦ Foto ¦ Photos
+Написать в Telegram ¦ Telegram orqali yozish ¦ Message on Telegram
+Ritmo: правильное питание с доставкой в Намангане ¦ Ritmo: Namanganda to‘g‘ri ovqat yetkazib berish ¦ Ritmo: healthy meal delivery in Namangan
+Готовые рационы от {1} до {2} ккал: меню на {3} дней, доставка по Намангану вечером накануне. От {4} сум в день. ¦ {1} dan {2} kkal gacha tayyor ratsionlar: {3} kunlik menyu, Namangan bo‘ylab bir kun oldin kechqurun yetkazib berish. Kuniga {4} so‘mdan. ¦ Ready-made meal plans from {1} to {2} kcal: a {3}-day menu and delivery across Namangan the evening before. From {4} UZS a day.
+Правильное питание ¦ To‘g‘ri ovqatlanish ¦ Healthy eating
