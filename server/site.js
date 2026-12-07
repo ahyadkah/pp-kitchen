@@ -1,5 +1,5 @@
 'use strict';
-// Сайт ritmo-health.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
+// Сайт ritmo-food.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
 // и меню недели берутся из той же базы, что видит программа: владелец меняет цену — сайт показывает новую.
 // «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmo-app.uz/my).
 // Тексты написаны по-русски; узбекский и английский — из словарей i18n/*.txt (server/i18n.js).
@@ -379,7 +379,7 @@ function pickResult(P, lang, order) {
 }
 
 // ================= запросы к сайту =================
-/** Хост сайта: PP_SITE_HOST (ritmo-health.uz) и www. Остальное — программа. */
+/** Хост сайта: PP_SITE_HOST (ritmo-food.uz) и www. Остальное — программа. */
 function hostOf(req) {
   const site = String(process.env.PP_SITE_HOST || '').toLowerCase();
   const h = String(req.headers.host || '').toLowerCase();

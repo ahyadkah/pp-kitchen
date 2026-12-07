@@ -1,5 +1,5 @@
 'use strict';
-// Сайт ritmo-health.uz: страница на трёх языках из живых данных программы, подбор рациона, адреса и переадресации.
+// Сайт ritmo-food.uz: страница на трёх языках из живых данных программы, подбор рациона, адреса и переадресации.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,7 +11,7 @@ process.env.PP_SETUP_TOKEN = 'test-setup-code-123';
 process.env.PP_SCRYPT_N = '1024';
 process.env.PP_QUIET = '1';
 for (const k of ['PP_PAYME_ID', 'PP_PAYME_KEY', 'PP_CLICK_SERVICE_ID', 'PP_CLICK_MERCHANT_ID', 'PP_CLICK_SECRET', 'PP_CANONICAL_HOST']) delete process.env[k];
-process.env.PP_SITE_HOST = 'ritmo-health.uz';
+process.env.PP_SITE_HOST = 'ritmo-food.uz';
 process.env.PP_SITE_APP = 'https://app.test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-site-'));
 const app = require('../server/app');
@@ -20,7 +20,7 @@ const time = require('../server/time');
 let server; let port;
 
 /** Запрос с нужным заголовком Host (fetch его не меняет). */
-function get(url, host = 'ritmo-health.uz', method = 'GET') {
+function get(url, host = 'ritmo-food.uz', method = 'GET') {
   return new Promise((ok, fail) => {
     const r = http.request({ host: '127.0.0.1', port, path: url, method, headers: { Host: host } }, (res) => {
       const ch = []; res.on('data', (c) => ch.push(c)); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body: Buffer.concat(ch).toString('utf8') }));
@@ -60,7 +60,7 @@ test('главная страница по-русски: рационы, цен�
   assert.match(r.body, /≈1 \d{3} ккал · белки \d+ г/);
   // онлайн-оплаты нет — честно пишем, что оформляем по телефону
   assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
-  assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-health\.uz\/uz"/);
+  assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-food\.uz\/uz"/);
   assert.equal(r.headers['cache-control'], 'no-cache');
 });
 
@@ -123,8 +123,8 @@ test('подбор рациона: запрос со страницы и обы�
 });
 
 test('адреса сайта: www, кабинет, файлы, robots, sitemap, проверка здоровья', async () => {
-  let r = await get('/uz?x=1', 'www.ritmo-health.uz');
-  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://ritmo-health.uz/uz?x=1');
+  let r = await get('/uz?x=1', 'www.ritmo-food.uz');
+  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://ritmo-food.uz/uz?x=1');
   r = await get('/my');
   assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://app.test/my');
   assert.equal((await get('/uz/')).headers.location, '/uz');
@@ -136,9 +136,9 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   assert.equal((await get('/app.js')).status, 404, 'программа сотрудников на сайте не открывается');
   r = await get('/nope');
   assert.equal(r.status, 404); assert.match(r.body, /Страница не найдена/);
-  assert.equal((await get('/', 'ritmo-health.uz', 'POST')).status, 405);
+  assert.equal((await get('/', 'ritmo-food.uz', 'POST')).status, 405);
   r = await get('/robots.txt');
-  assert.match(r.body, /Sitemap: http:\/\/ritmo-health\.uz\/sitemap\.xml/);
+  assert.match(r.body, /Sitemap: http:\/\/ritmo-food\.uz\/sitemap\.xml/);
   r = await get('/sitemap.xml');
   assert.equal((r.body.match(/<url>/g) || []).length, 3);
   r = await get('/api/health');

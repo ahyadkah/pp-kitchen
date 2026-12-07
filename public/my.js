@@ -125,7 +125,7 @@ async function api(method, url, body) {
 
 /* ================= состояние ================= */
 let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
-/* Ссылка с сайта ritmo-health.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
+/* Ссылка с сайта ritmo-food.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
    (/my?buy=1 — «Купить» без выбранного рациона). */
 let wantPlan = null;
 (() => {

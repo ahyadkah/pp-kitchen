@@ -210,7 +210,7 @@ async function handle(req, res) {
   try { url = new URL(req.url, 'http://x'); pathname = decodeURIComponent(url.pathname); } catch (_) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Неверный адрес');
   }
-  // сайт ritmo-health.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
+  // сайт ritmo-food.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
   if (site.hostOf(req) && site.handle(req, res, { pathname, url, secure, asset: assetUrl, serveStatic, sendJson }) !== false) return;
   const canonical = process.env.PP_CANONICAL_HOST;
   if (canonical && req.headers.host && req.headers.host !== canonical && pathname !== '/api/health') {
