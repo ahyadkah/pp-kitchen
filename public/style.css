@@ -552,9 +552,7 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels .l-qrc{display:block;width:var(--q,14mm);height:var(--q,14mm);fill:#000}
 #labels .l-qr span{font-size:.72em;font-weight:700;white-space:nowrap}
 #labels .l-sost{flex:0 1 auto;min-height:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:.8em;line-height:1.18}
-#labels .l-dots{display:flex;gap:.6mm}
-#labels .l-dots i{width:1.35mm;height:1.35mm;border-radius:50%;border:.22mm solid currentColor;box-sizing:border-box}
-#labels .l-dots i.on{background:currentColor}
+#labels .l-dots{display:block;flex:none;overflow:visible}
 #labels .l-foot{display:flex;align-items:flex-end;gap:1.5mm;flex:none}
 #labels .l-who{flex:1;min-width:0;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #labels .l-who .l-w{white-space:normal}
@@ -681,7 +679,6 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels .vc.ldish{flex-direction:row;gap:1.6mm;padding-left:0}
 #labels .vc .l-side{flex:none;width:6.6mm;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1.6mm 0 1.4mm;margin:-1.3mm 0 -1.4mm}
 #labels .vc .l-side .l-meal{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:800;font-size:1.2em;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
-#labels .vc .l-side .l-dots{flex-direction:column-reverse}
 #labels .vc .l-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:.45mm}
 #labels .vc .l-dd{font-weight:800;font-size:.88em;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #labels .vc .l-hero{margin-top:auto;display:flex;align-items:flex-end;gap:2mm;padding-top:.6mm;border-top:.3mm solid #000;flex:none}

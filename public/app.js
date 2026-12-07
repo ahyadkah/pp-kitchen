@@ -40,6 +40,13 @@ const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w)
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
 const telHref = (p) => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
 const tgHref = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return 'https://t.me/+' + d; };
+/** Поиск клиента: имя и адрес — по тексту, номер — по цифрам, с пробелами и без («0001» находит «+998 88 845 00 01»). */
+function qHit(q, text, phone) {
+  if (!q) return true;
+  if (String(text || '').toLowerCase().includes(q)) return true;
+  const d = q.replace(/\D/g, '');
+  return d.length >= 2 && /^[\d\s+()-]+$/.test(q) && String(phone || '').replace(/\D/g, '').includes(d);
+}
 const mapHref = (a) => 'https://yandex.uz/maps/?text=' + encodeURIComponent('Наманган, ' + a);
 const hasGeo = (o) => !!o && o.lat != null && o.lng != null && o.lat !== '' && o.lng !== '';
 const llStr = (o) => `${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}`;
@@ -647,7 +654,7 @@ function subRows(T, f, q) {
     ended: (r) => r.st.k === 'end' && r.st.last >= addD(T, -30),
     all: () => true,
   };
-  const out = rows.filter(F[f] || F.active).filter((r) => !q || [r.cl.name, r.cl.phone].join(' ').toLowerCase().includes(q));
+  const out = rows.filter(F[f] || F.active).filter((r) => qHit(q, [r.cl.name, r.cl.phone].join(' '), r.cl.phone));
   const by = { active: (a, b) => (a.st.k === b.st.k ? (a.st.last || '').localeCompare(b.st.last || '') : a.st.k === 'on' ? -1 : 1), unpaid: (a, b) => a.s.start.localeCompare(b.s.start), ending: (a, b) => a.st.last.localeCompare(b.st.last), ended: (a, b) => b.st.last.localeCompare(a.st.last), all: (a, b) => b.s.start.localeCompare(a.s.start) };
   return { out: out.sort(by[f] || by.active), rows, owes };
 }
@@ -724,7 +731,7 @@ function vClients() {
   const T = S.date, q = S.ui.q.trim().toLowerCase(), f = S.ui.cf;
   const rn = new Map(renewList(T).filter((x) => !x.done).map((x) => [x.c.id, x])), wk = new Map(weeklyList(T).map((x) => [x.c.id, x]));
   const rows = [...S.clients.values()].map((c) => { const ss = clientSubs(c.id); const cur = ss.find((s) => ['on', 'soon'].includes(subState(s, T).k)) || ss[0]; return { c, cur, st: cur ? subState(cur, T) : null }; })
-    .filter((r) => !q || [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' ').toLowerCase().includes(q))
+    .filter((r) => qHit(q, [r.c.name, r.c.phone, r.c.addr, r.c.district].join(' '), r.c.phone))
     .filter((r) => f === 'all' || (f === 'active' && r.st && ['on', 'soon'].includes(r.st.k)) || (f === 'renew' && rn.has(r.c.id)) || (f === 'week' && wk.has(r.c.id)) || (f === 'none' && (!r.st || ['end', 'none'].includes(r.st.k))) || (f === 'unpaid' && r.cur && !r.cur.paid && r.cur.price > 0) || (f === 'nogeo' && !hasGeo(r.c)))
     .sort((a, b) => a.c.name.localeCompare(b.c.name, 'ru'));
   const active = live().filter((s) => ['on', 'soon'].includes(subState(s, T).k)).length;
@@ -1181,9 +1188,21 @@ function boxLabel(b, x) {
       <div class="l-s l-ml">${d.meals}</div><div class="l-s"><b>${d.kcal} ккал</b> · ${d.mn}</div>${lblWarn(d.warn)}</div>
       ${d.qr ? `<div class="l-qr">${d.qr}<span>Мой кабинет</span></div>` : ''}</div></div>`;
 }
+/** Кружки «какой это приём из N» — картинкой (SVG): на термопринтере все кружки одинаково круглые, рамка одной толщины.
+ *  Раньше это были рамки CSS 1,35 мм: при печати 8 точек на мм они округлялись по-разному и сжимались в тесной строке. */
+function lblDots(n, i, vertical = false) {
+  if (n < 2) return '';
+  const r = 4, sw = 1.5, step = 12.5, a = r + sw / 2, len = step * (n - 1) + 2 * a, mm = (u) => `${(u * 0.19).toFixed(2)}mm`;
+  const circles = Array.from({ length: n }, (_, j) => {
+    const pos = (a + (vertical ? n - 1 - j : j) * step).toFixed(2); // столбиком — первый приём внизу
+    return `<circle cx="${vertical ? a : pos}" cy="${vertical ? pos : a}" r="${r}" fill="${j === i ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${sw}"/>`;
+  }).join('');
+  const [w, h] = vertical ? [2 * a, len] : [len, 2 * a];
+  return `<svg class="l-dots" viewBox="0 0 ${w} ${h}" width="${mm(w)}" height="${mm(h)}" aria-hidden="true">${circles}</svg>`;
+}
 function dishLabel(b, m, x) {
   const [kc, p, f, u] = m.n.map((v) => Math.round(v)), i = b.meals.indexOf(m), st = lblStyle(x.L);
-  const dots = b.meals.length > 1 ? `<span class="l-dots" aria-hidden="true">${b.meals.map((_, j) => `<i${j === i ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  const dots = lblDots(b.meals.length, i, st === 'c');
   const flags = esc([m.zam ? 'Замена' : '', b.c.excl ? 'без: ' + b.c.excl : ''].filter(Boolean).join(' · '));
   const who = `<b>${esc(b.c.name || '—')}</b> · ${esc(PL[b.s.plan].s)}`, day = esc(lblDay(b.D)), sost = (+x.L.h || 40) >= 35 ? `<div class="l-s l-sost">Состав: ${esc(m.sost)}</div>` : '';
   const date = `<div class="l-s l-date">Изг. ${ddmm(x.P)} · годен до ${ddmm(x.until)} · ${esc(x.L.store || '+2…+6 °C')}</div>`;
