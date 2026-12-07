@@ -47,7 +47,7 @@ test('первичная настройка и вход владельца', asy
   assert.equal(ok.status, 200);
   const me = await owner('GET', '/api/me');
   assert.equal(me.body.staff.role, 'owner');
-  assert.equal((await owner('GET', '/api/state')).body.cfg.brand, 'Ritmda');
+  assert.equal((await owner('GET', '/api/state')).body.cfg.brand, 'Ritmo');
   assert.equal((await owner('GET', '/api/setup/status')).body.needed, false);
 });
 
@@ -322,7 +322,7 @@ test('меню: 14 дней по 5 приёмов, у каждого проду�
   const m = (await owner('GET', '/api/state')).body.menu;
   assert.equal(m.days.length, 14);
   for (const d of m.days) assert.deepEqual(d.map((x) => x[0]), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
-  // калории приёмов по техкартам: из них кухня считает множители порций; день Ritmda Balance — около 1500 ккал
+  // калории приёмов по техкартам: из них кухня считает множители порций; день Ritmo Balance — около 1500 ккал
   assert.deepEqual(Object.keys(m.mealKcal), ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин']);
   const day = Object.values(m.mealKcal).reduce((a, b) => a + b, 0);
   assert.ok(day > 1450 && day < 1600, String(day));
@@ -355,7 +355,7 @@ test('настройки, пример данных и резервная коп
   assert.equal(st3.clients.filter((x) => x.demo).length, 7);
   assert.ok(st3.subs.some((x) => x.demo && x.plan === 'ou') && st3.subs.some((x) => x.demo && x.plan === 'max'));
   const tr = st3.subs.find((x) => x.demo && x.trial);
-  assert.equal(tr.days, 2); assert.equal(tr.price, 144000); // Ritmda Balance 92 000 × 2 − 22%, до тысячи
+  assert.equal(tr.days, 2); assert.equal(tr.price, 144000); // Ritmo Balance 92 000 × 2 − 22%, до тысячи
   assert.ok(st3.clients.some((x) => x.demo && x.swaps.length === 1));
   assert.equal((await owner('POST', '/api/demo/clear')).status, 200);
   const st4 = (await owner('GET', '/api/state')).body;
@@ -404,7 +404,7 @@ test('CHANGELOG.md совпадает с версией', async () => {
 
 test('доставленные приёмы: сервер считает сумку при каждой отметке, итог — в подписке', async () => {
   const c = await owner('POST', '/api/clients', { name: 'Шахноза', phone: '+998 90 777 88 99' });
-  // Ritmda Lite: 4 приёма в день (без полдника), 6 дней со вторника 2 февраля 2027
+  // Ritmo Lite: 4 приёма в день (без полдника), 6 дней со вторника 2 февраля 2027
   const s = await owner('POST', '/api/subs', { client_id: c.body.id, plan: 'lite', days: 6, start: '2027-02-02', price: 436500, pay: 'later' });
   const sid = s.body.id;
   const got = async () => (await owner('GET', '/api/state')).body.subs.find((x) => x.id === sid).got;
@@ -434,7 +434,7 @@ test('доставленные приёмы: сервер считает сум�
 test('наклейки: КБЖУ каждого продукта меню и настройки наклейки', async () => {
   const st = (await owner('GET', '/api/state')).body, m = st.menu;
   for (const [, , ing] of [...m.days.flat(), ...m.backup]) for (const [n] of ing) { assert.ok(Array.isArray(m.nutr[n]) && m.nutr[n].length === 4, n); }
-  // день Ritmda Balance по КБЖУ продуктов — те же ~1530 ккал, что в техкартах
+  // день Ritmo Balance по КБЖУ продуктов — те же ~1530 ккал, что в техкартах
   const day = (d) => d.reduce((a, [, , ing]) => a + ing.reduce((b, [n, g]) => b + g / 100 * m.nutr[n][0], 0), 0);
   const avg = m.days.reduce((a, d) => a + day(d), 0) / m.days.length;
   assert.ok(Math.abs(avg - Object.values(m.mealKcal).reduce((a, b) => a + b, 0)) < 5, String(avg));

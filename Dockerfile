@@ -1,4 +1,4 @@
-# Ritmda: Node.js 22 без внешних зависимостей, база SQLite на томе /data
+# Ritmo: Node.js 22 без внешних зависимостей, база SQLite на томе /data
 FROM node:22-slim
 ENV NODE_ENV=production \
     PORT=3000

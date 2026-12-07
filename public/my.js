@@ -1,4 +1,4 @@
-// Ritmda: личный кабинет клиента (/my). Вход по коду из SMS; данные приходят с сервера (/api/my).
+// Ritmo: личный кабинет клиента (/my). Вход по коду из SMS; данные приходят с сервера (/api/my).
 'use strict';
 (() => {
 /* ================= утилиты ================= */
@@ -47,9 +47,9 @@ const P = {
   pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
-/** Логотип — как в программе: в шапке надпись «ritmda.», на экране входа — ещё и значок «r». */
-const brand = '<span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmda<b>.</b></span></span>';
-const wordmark = '<span class="brand"><span class="wm">ritmda<b>.</b></span></span>';
+/** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
+const brand = '<span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmo<b>.</b></span></span>';
+const wordmark = '<span class="brand"><span class="wm">ritmo<b>.</b></span></span>';
 
 /** Рационы: что входит в день и для чего (названия и калории приходят с сервера). */
 const PLAN_D = { mini: 'Мягкое снижение веса', lite: 'Снижение веса', bal: 'Баланс и поддержание формы', bal2: 'Поддержание при активном дне', sport: 'Для тренировок', max: 'Много движения и набор', mass: 'Набор массы', ou: 'Обед и ужин', brk: 'Завтрак и перекус' };
@@ -125,7 +125,7 @@ async function api(method, url, body) {
 
 /* ================= состояние ================= */
 let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
-/* Ссылка с сайта ritmda.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
+/* Ссылка с сайта ritmo-health.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
    (/my?buy=1 — «Купить» без выбранного рациона). */
 let wantPlan = null;
 (() => {
@@ -261,7 +261,7 @@ function render() {
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'sub';
   app.innerHTML = `<div class="mshell">
     <header class="mtop">
-      <a href="/my" class="brandlink" aria-label="Ritmda — кабинет">${wordmark}</a><span class="sp"></span>
+      <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
       ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль" data-raw>${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
       ${langSel()}
       <button class="iconbtn bell" type="button" data-tab="inbox" aria-label="Новости${d.unread ? `: ${d.unread} новых` : ''}">${ic('bell')}${d.unread ? `<span class="badge">${d.unread}</span>` : ''}</button>
@@ -508,10 +508,10 @@ let pushSub = null;
 function pushCard() {
   if (!pushOK) {
     if (isIOS && !standalone()) return `<h2>Уведомления на телефон</h2><p class="small">На iPhone уведомления работают, когда кабинет добавлен на экран «Домой»:</p>
-      <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmda с экрана «Домой» и включите уведомления здесь.</li></ol>`;
+      <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmo с экрана «Домой» и включите уведомления здесь.</li></ol>`;
     return '<h2>Уведомления на телефон</h2><p class="small mute">Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS.</p>';
   }
-  if (Notification.permission === 'denied') return '<h2>Уведомления на телефон</h2><p class="small">Уведомления запрещены в настройках браузера. Разрешите их для ritmda-app.uz и обновите страницу.</p>';
+  if (Notification.permission === 'denied') return '<h2>Уведомления на телефон</h2><p class="small">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</p>';
   return pushSub ? `<div class="row"><span class="sp"><b>Уведомления включены</b><br><span class="small mute">Сообщим о доставке и окончании подписки.</span></span>
       <button class="btn sm" type="button" data-act="push-test">Проверить</button><button class="btn ghost sm" type="button" data-act="push-off">Выключить</button></div>`
     : `<div class="row"><span class="sp"><b>Уведомления на телефон</b><br><span class="small mute">Сообщим, когда везём питание и когда подписка заканчивается.</span></span>

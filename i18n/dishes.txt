@@ -1,4 +1,4 @@
-# Названия блюд из меню (server/menu.json): сайт ritmda.uz и меню в программе. Наклейки печатаются по-русски.
+# Названия блюд из меню (server/menu.json): сайт ritmo-health.uz и меню в программе. Наклейки печатаются по-русски.
 # Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English.
 
 Шакшука с брынзой, хурма ¦ Brinzali shakshuka, xurmo ¦ Shakshuka with feta, persimmon

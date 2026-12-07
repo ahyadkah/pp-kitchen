@@ -8,7 +8,7 @@ const port = parseInt(process.env.PORT || '3000', 10);
 const server = app.createServer();
 server.keepAliveTimeout = 65000;
 server.listen(port, '0.0.0.0', () => {
-  log(`Ritmda ${info.version} (${info.build}) слушает порт ${port}`);
+  log(`Ritmo ${info.version} (${info.build}) слушает порт ${port}`);
   app.startScheduler();
 });
 

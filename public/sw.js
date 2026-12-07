@@ -10,7 +10,7 @@ self.addEventListener('fetch', () => { /* запросы идут в сеть к
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Ritmda', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Ritmo', {
     body: d.body || '', tag: d.tag || undefined, icon: '/icon-192.png', badge: '/favicon.png', lang: d.lang || 'ru', data: { url: d.url || '/my' },
   }));
 });

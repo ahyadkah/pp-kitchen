@@ -1,4 +1,4 @@
-# Сайт ritmda.uz (server/site.js): страница, подбор рациона, вопросы.
+# Сайт ritmo-health.uz (server/site.js): страница, подбор рациона, вопросы.
 # Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, «названия».
 
 # ---------- шапка и первый экран ----------
@@ -53,7 +53,7 @@
 Новости кухни и уведомления ¦ Oshxona yangiliklari va bildirishnomalar ¦ Kitchen news and notifications
 Язык кабинета и SMS: русский, узбекский или английский ¦ Kabinet va SMS tili: rus, o‘zbek yoki ingliz ¦ Account and SMS language: Russian, Uzbek or English
 Войти в кабинет ¦ Kabinetga kirish ¦ Sign in to your account
-Личный кабинет Ritmda на телефоне ¦ Telefondagi Ritmda shaxsiy kabineti ¦ The Ritmda account on a phone
+Личный кабинет Ritmo на телефоне ¦ Telefondagi Ritmo shaxsiy kabineti ¦ The Ritmo account on a phone
 
 # ---------- меню ----------
 Меню на неделю ¦ Haftalik menyu ¦ Weekly menu
@@ -104,6 +104,6 @@
 Наманган ¦ Namangan ¦ Namangan
 Фото ¦ Foto ¦ Photos
 Написать в Telegram ¦ Telegram orqali yozish ¦ Message on Telegram
-Ritmda: правильное питание с доставкой в Намангане ¦ Ritmda: Namanganda to‘g‘ri ovqat yetkazib berish ¦ Ritmda: healthy meal delivery in Namangan
+Ritmo: правильное питание с доставкой в Намангане ¦ Ritmo: Namanganda to‘g‘ri ovqat yetkazib berish ¦ Ritmo: healthy meal delivery in Namangan
 Готовые рационы от {1} до {2} ккал: меню на {3} дней, доставка по Намангану вечером накануне. От {4} сум в день. ¦ {1} dan {2} kkal gacha tayyor ratsionlar: {3} kunlik menyu, Namangan bo‘ylab bir kun oldin kechqurun yetkazib berish. Kuniga {4} so‘mdan. ¦ Ready-made meal plans from {1} to {2} kcal: a {3}-day menu and delivery across Namangan the evening before. From {4} UZS a day.
 Правильное питание ¦ To‘g‘ri ovqatlanish ¦ Healthy eating

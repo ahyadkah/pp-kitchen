@@ -10,7 +10,7 @@ const FAR_KM = 60;
 const UZ = { lat: [37.1, 45.6], lng: [55.9, 73.2] };
 const inUz = (lat, lng) => lat >= UZ.lat[0] && lat <= UZ.lat[1] && lng >= UZ.lng[0] && lng <= UZ.lng[1];
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
-const UA = 'Ritmda/1.0 (+https://ritmda-app.uz; delivery address)';
+const UA = 'Ritmo/1.0 (+https://ritmo-app.uz; delivery address)';
 
 function distKm(a, b) {
   const rad = Math.PI / 180;

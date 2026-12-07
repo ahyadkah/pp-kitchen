@@ -62,9 +62,9 @@ test('перевод фраз с числами, датами и днями не
   assert.equal(I.tr('Осталось доставить 1 день', 'en'), '1 day left to deliver');
   assert.equal(I.tr('Осталось доставить 3 дня', 'en'), '3 days left to deliver');
   // фраза из частей: каждая часть переводится отдельно
-  assert.equal(I.tr('Ritmda Lite · Оплачено', 'en'), 'Ritmda Lite · Paid');
+  assert.equal(I.tr('Ritmo Lite · Оплачено', 'en'), 'Ritmo Lite · Paid');
   // «название» в кавычках переводится внутри
-  assert.equal(I.tr('Выбрать «Ritmda Lite»', 'en'), 'Choose “Ritmda Lite”');
+  assert.equal(I.tr('Выбрать «Ritmo Lite»', 'en'), 'Choose “Ritmo Lite”');
   // русский и фразы без перевода не меняются
   assert.equal(I.tr('Доставлено 5 из 12 дней', 'ru'), 'Доставлено 5 из 12 дней');
   assert.equal(I.tr('Совсем новая фраза', 'uz'), 'Совсем новая фраза');
@@ -75,8 +75,8 @@ test('телефоны, названия рационов, списки прод
   // телефон не превращается в число «90,111»
   assert.equal(I.tr('Телефон: +998 90 111 22 33', 'en'), 'Phone: +998 90 111 22 33');
   // название рациона — как есть, остальное переводится
-  assert.equal(I.tr('Поддержание · Ritmda Balance, 24 дней', 'en'), 'Maintenance · Ritmda Balance, 24 days');
-  assert.equal(I.tr('Ritmda Start, день', 'uz'), 'Ritmda Start, kuniga');
+  assert.equal(I.tr('Поддержание · Ritmo Balance, 24 дней', 'en'), 'Maintenance · Ritmo Balance, 24 days');
+  assert.equal(I.tr('Ritmo Start, день', 'uz'), 'Ritmo Start, kuniga');
   // список продуктов с граммами переводится, а название блюда через запятую — нет (не смешиваем языки)
   assert.equal(I.tr('гречка 60, куриное филе 120', 'uz'), 'grechka 60, tovuq filesi 120');
   assert.equal(I.tr('Яблоко, тыквенные семечки', 'uz'), 'Яблоко, тыквенные семечки');
@@ -96,7 +96,7 @@ test('узбекская кириллица из латиницы', () => {
   assert.equal(I.toCyr('O‘zbekcha'), 'Ўзбекча');
   assert.equal(I.toCyr('yetkazildi'), 'етказилди');
   assert.equal(I.toCyr('choy'), 'чой');
-  assert.equal(I.toCyr('Ritmda Balance · 6 kun'), 'Ritmda Balance · 6 кун');
+  assert.equal(I.toCyr('Ritmo Balance · 6 kun'), 'Ritmo Balance · 6 кун');
   assert.equal(I.toCyr('G‘alaba, shanba'), 'Ғалаба, шанба');
 });
 
@@ -129,7 +129,7 @@ test('код входа приходит на выбранном языке, я�
   assert.equal(c.status, 200, JSON.stringify(c.body));
   assert.equal((await a('POST', '/api/my/code', { phone: '90 555 66 77', lang: 'en' })).status, 200);
   const log = db.get("SELECT text FROM sms_log WHERE kind = 'code' ORDER BY created_at DESC LIMIT 1").text;
-  assert.match(log, /^Ritmda: your sign-in code is \d{6}\. Do not share it with anyone\.$/);
+  assert.match(log, /^Ritmo: your sign-in code is \d{6}\. Do not share it with anyone\.$/);
   const code = log.match(/(\d{6})/)[1];
   assert.equal((await a('POST', '/api/my/login', { phone: '90 555 66 77', code, lang: 'uz' })).status, 200);
   const id = c.body.id || (c.body.client && c.body.client.id);
@@ -146,7 +146,7 @@ test('код входа приходит на выбранном языке, я�
   assert.equal(db.get('SELECT lang FROM clients WHERE id = ?', id).lang, '');
   // заголовки уведомлений переводятся тем же словарём
   assert.equal(i18n.tr('Питание доставлено', 'en'), 'Meals delivered');
-  assert.equal(i18n.tr('Привезли «Ritmda Lite» на 2 фев', 'uz'), '2-fev uchun «Ritmda Lite» olib kelindi');
+  assert.equal(i18n.tr('Привезли «Ritmo Lite» на 2 фев', 'uz'), '2-fev uchun «Ritmo Lite» olib kelindi');
 });
 
 test('язык программы сотрудника сохраняется и приходит в /api/me', async () => {
@@ -166,12 +166,12 @@ test('тексты SMS на узбекском и английском сохр�
   assert.equal((await owner('POST', '/api/auth/login', { phone: '+998 90 111 22 33', password: 'password1' })).status, 200);
   const st = (await owner('GET', '/api/state')).body;
   const sms = JSON.parse(JSON.stringify(st.cfg.sms));
-  sms.delivery.tx = { uz: 'Salom, {имя}! Bugun ovqat keladi. Ritmda', en: '' };
+  sms.delivery.tx = { uz: 'Salom, {имя}! Bugun ovqat keladi. Ritmo', en: '' };
   let r = await owner('PUT', '/api/settings', { ...st.cfg, sms });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const S = dom.cfg().sms;
-  assert.equal(S.delivery.tx.uz, 'Salom, {имя}! Bugun ovqat keladi. Ritmda');
-  assert.equal(dom.smsText(S, 'delivery', 'uz', { имя: 'Азиз' }), 'Salom, Aziz! Bugun ovqat keladi. Ritmda');
+  assert.equal(S.delivery.tx.uz, 'Salom, {имя}! Bugun ovqat keladi. Ritmo');
+  assert.equal(dom.smsText(S, 'delivery', 'uz', { имя: 'Азиз' }), 'Salom, Aziz! Bugun ovqat keladi. Ritmo');
   assert.match(dom.smsText(S, 'delivery', 'en', { имя: 'Азиз', дни: '2 фев', телефон: '1' }), /^Hello, Aziz!/);
   // длинный узбекский текст: латиницей помещается, а кириллицей — нет
   sms.delivery.tx = { uz: 'Assalomu alaykum, {имя}! ' + 'Bugun kechqurun ovqatingizni olib kelamiz. '.repeat(3), en: '' };

@@ -33,7 +33,7 @@ const publicKey = () => vapid().pub;
 function reset() { keys = null; }
 
 /** Адрес для связи в подписи VAPID: push-сервисы (особенно Apple) требуют https или mailto. */
-const subject = () => process.env.PP_PUSH_SUBJECT || `https://${process.env.PP_CANONICAL_HOST || 'ritmda-app.uz'}`;
+const subject = () => process.env.PP_PUSH_SUBJECT || `https://${process.env.PP_CANONICAL_HOST || 'ritmo-app.uz'}`;
 function jwt(aud) {
   const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
   const p = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject() }));

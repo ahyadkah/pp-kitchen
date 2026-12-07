@@ -1,5 +1,5 @@
 'use strict';
-// Кабинет клиента (ritmda-app.uz/my): вход по коду из SMS, подписки и остаток дней, дневник веса,
+// Кабинет клиента (ritmo-app.uz/my): вход по коду из SMS, подписки и остаток дней, дневник веса,
 // покупка подписки с оплатой (Payme, Click, наличные курьеру), уведомления в кабинете и push на телефон.
 const crypto = require('node:crypto');
 const db = require('./db');
@@ -83,7 +83,7 @@ async function requestCode(ctx) {
   db.run('DELETE FROM client_codes WHERE created_at < ?', ago(3 * 86400000));
   // текст — на языке кабинета; латиница — с обычным апострофом, чтобы SMS было дешевле (кодировка GSM)
   const lang = i18n.norm(ctx.body.lang);
-  let text = i18n.tr(`Ritmda: код для входа в кабинет ${code}. Никому его не сообщайте.`, lang);
+  let text = i18n.tr(`Ritmo: код для входа в кабинет ${code}. Никому его не сообщайте.`, lang);
   if (lang === 'uz' || lang === 'en') text = i18n.smsSafe(text);
   // в журнале SMS код виден только в тестовом режиме: владелец может проверить вход до подключения Eskiz
   const r = await dom.smsSend({ kind: 'code', phone, text, logText: sms.mode() === 'test' ? text : text.replace(code, '••••••') });
@@ -306,7 +306,7 @@ function geoReverse(ctx) {
   if (geoHits.size > 2000) geoHits.delete(geoHits.keys().next().value);
   return geo.reverseAt(ctx.query || {});
 }
-const originOf = (ctx) => ctx.origin || 'https://ritmda-app.uz';
+const originOf = (ctx) => ctx.origin || 'https://ritmo-app.uz';
 function buy(ctx) {
   const c = dom.cfg();
   if (!cab(c).on) throw err.forbidden('Кабинет клиента пока закрыт');
@@ -449,7 +449,7 @@ function pushOff(ctx) {
   return { ok: true };
 }
 async function pushTest(ctx) {
-  const r = await notices.pushTo(ctx.my.phone, { title: 'Ritmda', body: 'Уведомления включены: здесь будут новости о доставке и подписке.', url: '/my', tag: 'test' });
+  const r = await notices.pushTo(ctx.my.phone, { title: 'Ritmo', body: 'Уведомления включены: здесь будут новости о доставке и подписке.', url: '/my', tag: 'test' });
   return r;
 }
 

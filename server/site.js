@@ -1,7 +1,7 @@
 'use strict';
-// Сайт ritmda.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
+// Сайт ritmo-health.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
 // и меню недели берутся из той же базы, что видит программа: владелец меняет цену — сайт показывает новую.
-// «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmda-app.uz/my).
+// «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmo-app.uz/my).
 // Тексты написаны по-русски; узбекский и английский — из словарей i18n/*.txt (server/i18n.js).
 const dom = require('./domain');
 const cabinet = require('./cabinet');
@@ -157,7 +157,7 @@ function render(lang, o) {
 
   // ---------- шапка и первый экран ----------
   const head = `<header class="top"><div class="wrap top-in">
-    <a class="brand" href="${PATH[lang]}" aria-label="Ritmda">${MARK}<span class="wm">ritmda<b>.</b></span></a>
+    <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
     <nav class="links" aria-label="${T('Разделы')}">${nav.map(([h, n]) => `<a href="${h}">${T(n)}</a>`).join('')}</nav>
     <span class="sp"></span>
     <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
@@ -231,7 +231,7 @@ function render(lang, o) {
       <ul class="ticks">${feats.map((f) => `<li>${ic('check')}<span>${T(f)}</span></li>`).join('')}</ul>
       <div class="acts"><a class="btn lime lg" href="${login}">${T('Войти в кабинет')}${ic('arrow')}</a></div>
     </div>
-    <div class="phone">${img(asset, `cab-${lang}`, [390, 600], '(min-width: 960px) 300px, 70vw', T('Личный кабинет Ritmda на телефоне'), { w: 600, h: 1298 })}</div>
+    <div class="phone">${img(asset, `cab-${lang}`, [390, 600], '(min-width: 960px) 300px, 70vw', T('Личный кабинет Ritmo на телефоне'), { w: 600, h: 1298 })}</div>
   </div></section>`;
 
   // ---------- меню недели ----------
@@ -305,8 +305,8 @@ function render(lang, o) {
       </div>
     </div>
     <div class="foot">
-      <span class="brand sm">${MARK}<span class="wm">ritmda<b>.</b></span></span>
-      <span>© ${time.today().slice(0, 4)} Ritmda · ${T('Наманган')}</span>
+      <span class="brand sm">${MARK}<span class="wm">ritmo<b>.</b></span></span>
+      <span>© ${time.today().slice(0, 4)} Ritmo · ${T('Наманган')}</span>
       <span class="sp"></span>
       <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
       <span class="credit">${T('Фото')}: Pexels</span>
@@ -314,11 +314,11 @@ function render(lang, o) {
   </div></footer>`;
 
   // ---------- документ ----------
-  const title = I.tr('Ritmda: правильное питание с доставкой в Намангане', lang);
+  const title = I.tr('Ritmo: правильное питание с доставкой в Намангане', lang);
   const desc = I.tr(`Готовые рационы от ${nf(D.kcalMin)} до ${nf(D.kcalMax)} ккал: меню на 14 дней, доставка по Намангану вечером накануне. От ${nf(D.minDay)} сум в день.`, lang);
   const url = site + (lang === 'ru' ? '/' : PATH[lang]);
   const ld = {
-    '@context': 'https://schema.org', '@type': 'FoodEstablishment', name: 'Ritmda', url, description: desc, servesCuisine: I.tr('Правильное питание', lang),
+    '@context': 'https://schema.org', '@type': 'FoodEstablishment', name: 'Ritmo', url, description: desc, servesCuisine: I.tr('Правильное питание', lang),
     areaServed: { '@type': 'City', name: lang === 'ru' ? 'Наманган' : 'Namangan' }, address: { '@type': 'PostalAddress', addressLocality: lang === 'ru' ? 'Наманган' : 'Namangan', addressCountry: 'UZ' },
     ...(D.phone ? { telephone: D.phone.replace(/\s/g, '') } : {}), image: site + asset('/site/img/hero-1000.webp'),
     makesOffer: D.all.map((p) => ({ '@type': 'Offer', name: p.name, price: p.day, priceCurrency: 'UZS' })),
@@ -335,7 +335,7 @@ function render(lang, o) {
   <link rel="canonical" href="${url}">
   ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${site}${PATH[l]}">`).join('\n  ')}
   <link rel="alternate" hreflang="x-default" href="${site}/">
-  <meta property="og:type" content="website"><meta property="og:site_name" content="Ritmda"><meta property="og:url" content="${url}">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Ritmo"><meta property="og:url" content="${url}">
   <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:locale" content="${OG_LOCALE[lang]}">
   <meta property="og:image" content="${site}${asset('/site/img/hero-1000.webp')}"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="750">
   <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="32x32">
@@ -379,7 +379,7 @@ function pickResult(P, lang, order) {
 }
 
 // ================= запросы к сайту =================
-/** Хост сайта: PP_SITE_HOST (ritmda.uz) и www. Остальное — программа. */
+/** Хост сайта: PP_SITE_HOST (ritmo-health.uz) и www. Остальное — программа. */
 function hostOf(req) {
   const site = String(process.env.PP_SITE_HOST || '').toLowerCase();
   const h = String(req.headers.host || '').toLowerCase();
@@ -399,7 +399,7 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
     res.writeHead(301, { Location: `https://${site}${req.url}` }); res.end(); return true;
   }
   const canon = process.env.PP_CANONICAL_HOST;
-  const app = process.env.PP_SITE_APP || `https://${canon || 'ritmda-app.uz'}`;
+  const app = process.env.PP_SITE_APP || `https://${canon || 'ritmo-app.uz'}`;
   const origin = `${proto}://${site}`;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true; }
   const q = Object.fromEntries(url.searchParams);
@@ -433,7 +433,7 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   // кабинет и программа живут на своём адресе
   if (pathname === '/my' || pathname.startsWith('/my/')) { res.writeHead(301, { Location: app + req.url }); res.end(); return true; }
   res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ritmda — страница не найдена</title><link rel="stylesheet" href="${asset('/site/site.css')}"><body class="nf"><main class="wrap"><p class="wm">ritmda<b>.</b></p><h1>Страница не найдена</h1><p><a class="btn pri" href="/">На главную</a></p></main></body></html>`);
+  res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ritmo — страница не найдена</title><link rel="stylesheet" href="${asset('/site/site.css')}"><body class="nf"><main class="wrap"><p class="wm">ritmo<b>.</b></p><h1>Страница не найдена</h1><p><a class="btn pri" href="/">На главную</a></p></main></body></html>`);
   return true;
 }
 

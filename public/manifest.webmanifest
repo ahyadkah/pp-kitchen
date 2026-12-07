@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Ritmda",
-  "short_name": "Ritmda",
-  "description": "Ritmda — учёт доставки правильного питания: клиенты, кухня, доставка, деньги",
+  "name": "Ritmo",
+  "short_name": "Ritmo",
+  "description": "Ritmo — учёт доставки правильного питания: клиенты, кухня, доставка, деньги",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

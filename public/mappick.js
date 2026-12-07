@@ -15,7 +15,7 @@
 
   function gps(o = {}) {
     return new Promise((res, rej) => {
-      if (!navigator.geolocation || !window.isSecureContext) { rej(new Error('Геолокация недоступна: откройте Ritmda по адресу с https')); return; }
+      if (!navigator.geolocation || !window.isSecureContext) { rej(new Error('Геолокация недоступна: откройте Ritmo по адресу с https')); return; }
       navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }),
         (e) => rej(new Error(e.code === 1 ? 'Нет доступа к местоположению — разрешите его для этого сайта в настройках браузера' : e.code === 3 ? 'Не удалось определить место — выйдите на открытое место или включите GPS и попробуйте ещё раз' : 'Не удалось определить место — включите геолокацию (GPS) на телефоне')),
         { enableHighAccuracy: true, timeout: 20000, maximumAge: 0, ...o });
