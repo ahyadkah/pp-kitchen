@@ -1,6 +1,6 @@
 {
   "name": "pp-kitchen",
-  "version": "1.33.2",
+  "version": "1.34.0",
   "private": true,
   "description": "Ritmo — учёт бизнеса правильного питания (Наманган): клиенты, подписки, кухня, доставка, деньги",
   "main": "server/index.js",

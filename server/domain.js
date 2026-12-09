@@ -46,6 +46,8 @@ const DEF_CFG = {
   },
   // кабинет клиента (/my): открыт; наличные курьеру при покупке — выключены; заказ на завтра — до 15:00; новые клиенты могут зарегистрироваться
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
+  // соцсети на сайте: имя аккаунта Instagram и канала (или аккаунта) Telegram; пусто — не показываем, Telegram пишет на номер
+  social: { instagram: '', telegram: '' },
 };
 /** SMS на узбекском и английском по умолчанию (владелец может заменить в «Настройках»). Узбекская кириллица —
     из латиницы автоматически. Без длинных тире и «ёлочек»: латиница тогда идёт в кодировке GSM — 153 знака в части. */
@@ -105,7 +107,7 @@ function cfg() {
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) }, social: { ...DEF_CFG.social, ...(d.social || {}) } };
 }
 function menu() {
   const c = cfg();
@@ -741,6 +743,20 @@ const dmy = (d) => `${+d.slice(8, 10)} ${MONS[+d.slice(5, 7) - 1]}`;
 const daysTxt = (ds) => (ds.length === 1 ? dmy(ds[0]) : ds.slice(0, -1).map((d) => +d.slice(8, 10)).join(', ') + ' и ' + dmy(ds[ds.length - 1]));
 /** Подставляет {имя}, {рацион}, {дата}, {дни}, {доставка}, {телефон} в текст шаблона. */
 function smsFill(text, v) { return String(text).replace(/\{([а-яё]+)\}/gi, (m, k) => (v[k.toLowerCase()] != null ? String(v[k.toLowerCase()]) : m)).replace(/\s+/g, ' ').trim(); }
+/** Имя в соцсети из того, что вписал владелец: «@ritmo.food», «instagram.com/ritmo.food/», «https://t.me/ritmo_food». */
+function socialName(v, host, re, msg) {
+  const s = String(v == null ? '' : v).trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(host, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  if (!s) return '';
+  if (!re.test(s)) throw err.validation(msg);
+  return s;
+}
+function socialCfg(b) {
+  if (!b || typeof b !== 'object') return cfg().social;
+  return {
+    instagram: socialName(b.instagram, /^instagram\.com\//i, /^[A-Za-z0-9._]{1,30}$/, 'Instagram: имя аккаунта — латиница, цифры, точка и _, до 30 знаков (например, ritmo.food)'),
+    telegram: socialName(b.telegram, /^(t|telegram)\.me\//i, /^[A-Za-z][A-Za-z0-9_]{3,31}$/, 'Telegram: имя канала или аккаунта — латиница, цифры и _, от 4 до 32 знаков (например, ritmo_food)'),
+  };
+}
 function smsPhone(c) {
   if (c.sms.phone) return c.sms.phone;
   const o = db.get("SELECT phone FROM staff WHERE role = 'owner' ORDER BY created_at LIMIT 1");
@@ -932,6 +948,7 @@ function saveSettings(me, body) {
       const x = body.cabinet && typeof body.cabinet === 'object' ? body.cabinet : cfg().cabinet;
       return { on: x.on !== false, cash: !!x.cash, signup: x.signup !== false, cutoff: Math.round(num(x.cutoff ?? DEF_CFG.cabinet.cutoff, 8, 20, 'Заказ на завтра в кабинете — до какого часа')) };
     })(),
+    social: socialCfg(body.social),
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');

@@ -104,6 +104,16 @@
 Наманган ¦ Namangan ¦ Namangan
 Фото ¦ Foto ¦ Photos
 Написать в Telegram ¦ Telegram orqali yozish ¦ Message on Telegram
+Заказать по звонку ¦ Qo‘ng‘iroq orqali buyurtma ¦ Order by phone
+Не знаете, что выбрать? Подберём рацион ¦ Qaysi birini tanlashni bilmayapsizmi? Ratsion tanlab beramiz ¦ Not sure which to choose? Let us find your plan
+Заказ по телефону ¦ Telefon orqali buyurtma ¦ Order by phone
+Позвоните — оформим заказ за вас ¦ Qo‘ng‘iroq qiling — buyurtmani o‘zimiz rasmiylashtiramiz ¦ Call us and we’ll place the order for you
+Поможем выбрать рацион, запишем адрес и первый день доставки, ответим на вопросы. Неудобно говорить — напишите в Telegram. ¦ Ratsion tanlashga yordam beramiz, manzil va birinchi yetkazish kunini yozib olamiz, savollaringizga javob beramiz. Gaplashish noqulay bo‘lsa, Telegramda yozing. ¦ We’ll help you choose a plan, note your address and first delivery day, and answer your questions. Can’t talk right now? Message us on Telegram.
+Или оформите сами в личном кабинете ¦ Yoki shaxsiy kabinetda o‘zingiz rasmiylashtiring ¦ Or order online in your account
+Контакты ¦ Aloqa ¦ Contacts
+Клиентам ¦ Mijozlarga ¦ For customers
+Наманган, доставка до двери ¦ Namangan, eshikkacha yetkazib beramiz ¦ Namangan, door-to-door delivery
+Привозим с {1}:{2} до {3}:{4} ¦ Soat {1}:{2} dan {3}:{4} gacha yetkazamiz ¦ Delivery {1}:{2}–{3}:{4}
 Ritmo: правильное питание с доставкой в Намангане ¦ Ritmo: Namanganda to‘g‘ri ovqat yetkazib berish ¦ Ritmo: healthy meal delivery in Namangan
 Готовые рационы от {1} до {2} ккал: меню на {3} дней, доставка по Намангану вечером накануне. От {4} сум в день. ¦ {1} dan {2} kkal gacha tayyor ratsionlar: {3} kunlik menyu, Namangan bo‘ylab bir kun oldin kechqurun yetkazib berish. Kuniga {4} so‘mdan. ¦ Ready-made meal plans from {1} to {2} kcal: a {3}-day menu and delivery across Namangan the evening before. From {4} UZS a day.
 Правильное питание ¦ To‘g‘ri ovqatlanish ¦ Healthy eating

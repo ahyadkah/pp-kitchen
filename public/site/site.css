@@ -64,7 +64,7 @@ img{max-width:100%;display:block}
 .top{position:fixed;inset:0 0 auto;height:var(--nav);background:#fff;border-bottom:1px solid var(--line);z-index:50}
 .top-in{display:flex;align-items:center;gap:22px;height:100%}
 .links{display:flex;gap:22px;margin-left:12px}
-.links a{position:relative;text-decoration:none;font-size:15px;font-weight:500;padding:6px 0}
+.links a{position:relative;text-decoration:none;font-size:15px;font-weight:500;padding:6px 0;white-space:nowrap}
 .links a::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--green);transform:scaleX(0);transform-origin:left;transition:transform .2s ease}
 .links a:hover::after,.links a[aria-current]::after{transform:scaleX(1)}
 .links a[aria-current]{color:var(--green)}
@@ -205,44 +205,79 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
 .sched b{color:var(--ink);font-weight:600}
 .sched .ic{color:var(--green)}
 
-/* ---------- контакты и подвал ---------- */
-.end{padding-bottom:32px}
-.end-in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:40px clamp(32px,5vw,80px);align-items:end}
-.tel{margin-top:20px}
-.tel a{font-size:clamp(2rem,4vw,3.2rem);font-weight:800;letter-spacing:-.02em;color:var(--lime);text-decoration:none;white-space:nowrap}
-.tel a:hover{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
-.end-side{display:grid;gap:16px;justify-items:end}
-.end-login{display:inline-flex;align-items:center;gap:8px;color:#dce7d8;text-decoration:none;font-weight:500}
-.end-login:hover{text-decoration:underline;text-underline-offset:4px}
-.foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:80px;padding-top:24px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;color:#a9bba5}
-.foot .brand svg{width:30px;height:30px}
-.foot .wm{color:#fff;font-size:24px}
+/* ---------- заказ по телефону ---------- */
+.call-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px clamp(32px,5vw,80px);align-items:center}
+.call .kicker{color:var(--lime)}
+.call-card{position:relative;padding:clamp(28px,3.4vw,44px);border-radius:var(--r);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);display:grid;justify-items:start;gap:6px}
+.call-ic{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--lime);color:var(--deep);margin-bottom:12px}
+.call-ic .ic{width:24px;height:24px}
+.call-num{font-size:clamp(2rem,3.6vw,3rem);font-weight:800;letter-spacing:-.02em;line-height:1.1;color:#fff;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.call-num:hover{color:var(--lime)}
+.call-card .acts{margin-top:22px}
+.call-alt{margin-top:18px;font-size:15px;color:#a9bba5}
+.call-alt a{color:#fff;font-weight:600;text-underline-offset:4px}
+.call-alt a:hover{color:var(--lime)}
+
+/* ---------- подвал ---------- */
+.foot{background:#0f2a13;color:#a9bba5;font-size:15px;padding:clamp(56px,8vh,80px) 0 28px}
+.fcols{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:40px clamp(24px,4vw,56px)}
+.fbrand p{margin-top:16px;max-width:17em;line-height:1.45;color:#c6d4c2}
+.foot .wm{color:#fff}
 .foot .wm b{color:var(--lime)}
+.soc{display:flex;gap:10px;margin-top:22px}
+.soc a{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.2);color:#fff;transition:background-color .16s,border-color .16s,color .16s,transform .16s}
+.soc a:hover{background:var(--lime);border-color:var(--lime);color:var(--deep);transform:translateY(-2px)}
+.fcol h3{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--lime);margin-bottom:16px}
+.fcol ul{display:grid;gap:11px}
+.fcol li{display:flex;align-items:flex-start;gap:9px;line-height:1.4}
+.fcol li>.ic{margin-top:2px;color:#7f9a7a}
+.fcol a{display:inline-flex;align-items:flex-start;gap:9px;color:#dce7d8;text-decoration:none;transition:color .15s}
+.fcol a .ic{margin-top:2px;color:#7f9a7a;transition:color .15s}
+.fcol a:hover,.fcol a:hover .ic{color:var(--lime)}
+.fcol .fphone{font-size:1.25rem;font-weight:700;color:#fff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fbar{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:56px;padding-top:22px;border-top:1px solid rgba(255,255,255,.12);font-size:14px}
 .foot .langs{border-color:rgba(255,255,255,.2)}
 .foot .langs a{color:#c6d4c2}
 .foot .langs a[aria-current]{background:var(--lime);color:var(--deep)}
+
+/* ---------- телефон в шапке и на первом экране ---------- */
+.hcall{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;text-decoration:none;color:var(--deep);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hcall .ic{color:var(--green)}
+.hcall:hover span{text-decoration:underline;text-underline-offset:4px}
+.t-short{display:none}
+.alt{margin-top:16px;font-size:15px}
+.alt a{display:inline-flex;align-items:center;gap:6px;color:var(--green);font-weight:600;text-decoration:none}
+.alt a:hover{text-decoration:underline;text-underline-offset:4px}
+.alt .ic{transition:transform .2s ease}
+.alt a:hover .ic{transform:translateX(3px)}
 
 /* ---------- страница 404 ---------- */
 .nf main{min-height:100vh;display:grid;align-content:center;gap:20px}
 
 /* ---------- ширина экрана ---------- */
-@media (max-width:1120px){.links{display:none}}
+@media (max-width:1260px){.links{display:none}}
 @media (max-width:960px){
   .hero{min-height:0;padding-top:calc(var(--nav) + 32px)}
-  .hero-in,.plans-in,.how-in,.cab-in,.sec-head,.pick-in,.end-in{grid-template-columns:minmax(0,1fr)}
+  .hero-in,.plans-in,.how-in,.cab-in,.sec-head,.pick-in,.call-in{grid-template-columns:minmax(0,1fr)}
+  .fcols{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .fbrand{grid-column:1/-1}
   .hero-pic{aspect-ratio:4/3}
   .plans-side,.pick-side{position:static}
   .side-pic{aspect-ratio:16/9}
   .how-pic{min-height:0;aspect-ratio:4/3}
   .days{grid-template-columns:repeat(2,minmax(0,1fr))}
   .faq{grid-template-columns:minmax(0,1fr)}
-  .end-side{justify-items:start}
   .phone{width:min(280px,70vw)}
 }
 @media (max-width:640px){
   body{font-size:16px}
   .top-in{gap:12px}
   .login span{display:none}
+  .hcall span{display:none}
+  .hcall{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line2)}
+  .fcols{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 20px}
+  .fcon{grid-column:1/-1}
+  .call-card .acts .btn{flex:1 1 auto}
   .facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .facts b{font-size:1.1rem}
   .facts span{font-size:13px;line-height:1.35;display:block}
@@ -260,6 +295,8 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
   .top .wm,.top .login{display:none}
   .langs a{padding:5px 8px}
   .top .btn.sm{padding:0 14px}
+  .t-full{display:none}
+  .t-short{display:inline}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

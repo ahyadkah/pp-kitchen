@@ -90,6 +90,27 @@ test('цены и калории — из настроек программы', 
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
 });
 
+test('заказ по звонку: кнопка, телефон в шапке, подвал с соцсетями из настроек', async () => {
+  const c = JSON.parse((db.get("SELECT value FROM settings WHERE key = 'cfg'") || { value: '{}' }).value);
+  const put = (x) => db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, ...x }), time.nowIso());
+  put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' } });
+  let r = await get('/');
+  assert.ok(r.body.includes('<a class="btn ghost lg" href="tel:+998872508888" title="+998 87 250 88 88">'), 'кнопка «Заказать по звонку» на первом экране');
+  assert.ok(r.body.includes('Заказать по звонку'));
+  assert.match(r.body, /<a class="hcall" href="tel:\+998872508888"/, 'телефон в шапке');
+  assert.match(r.body, /<section class="band deep call" id="contacts"/, 'блок «Заказ по телефону»');
+  assert.match(r.body, /<footer class="foot"/);
+  assert.ok(r.body.includes('href="https://t.me/+998872508888"'), 'без канала Telegram пишет на номер');
+  assert.ok(!r.body.includes('instagram.com'), 'Instagram не задан — не показываем');
+  put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' }, social: { instagram: 'ritmo.food', telegram: 'ritmo_food' } });
+  r = await get('/');
+  assert.ok(r.body.includes('href="https://instagram.com/ritmo.food"'));
+  assert.ok(r.body.includes('href="https://t.me/ritmo_food"'));
+  assert.ok(!r.body.includes('t.me/+998'), 'канал Telegram вместо номера');
+  for (const [l, t] of [['uz', 'Qo‘ng‘iroq orqali buyurtma'], ['en', 'Order by phone']]) assert.ok((await get('/' + l)).body.includes(t), l);
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
+});
+
 test('срок хранения: «72 часа», «48 часов» — и перевод находится', async () => {
   const c = JSON.parse((db.get("SELECT value FROM settings WHERE key = 'cfg'") || { value: '{}' }).value);
   assert.ok((await get('/')).body.includes('Срок — 48 часов с приготовления'));

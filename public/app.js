@@ -1375,6 +1375,13 @@ function cabFields(c) {
     <label class="chk wide"><input type="checkbox" name="cab_cash"${k.cash ? ' checked' : ''}> <span>При покупке в кабинете можно выбрать «оплачу курьеру наличными»</span></label>
     <label class="f">Заказ на завтра — до${'<select name="cab_cutoff">' + Array.from({ length: 11 }, (_, i) => i + 10).map((h) => `<option value="${h}"${h === +(k.cutoff || 15) ? ' selected' : ''}>${h}:00</option>`).join('') + '</select>'}<span class="hint">Позже — первый день не раньше, чем через день: кухня готовит на вечер днём</span></label>`;
 }
+/** Соцсети для сайта (в общей форме настроек). */
+function socialFields(c) {
+  const s = c.social || {};
+  return `<header class="wide"><h2>Сайт: соцсети</h2></header>
+    <label class="f">Instagram<input name="soc_ig" value="${esc(s.instagram || '')}" placeholder="ritmo.food" autocomplete="off" spellcheck="false"><span class="hint">Имя аккаунта, можно с @ или ссылкой. Пусто — на сайте Instagram не показываем</span></label>
+    <label class="f">Telegram<input name="soc_tg" value="${esc(s.telegram || '')}" placeholder="ritmo_food" autocomplete="off" spellcheck="false"><span class="hint">Канал или аккаунт. Пусто — «Написать в Telegram» откроет чат с номером «Телефон для ответа» из SMS. Этот же номер — на сайте</span></label>`;
+}
 /** Карточка «Кабинет клиента»: ссылка, кто пользуется, подключение Payme и Click, онлайн-заказы. */
 function cabCard() {
   const x = cabCache;
@@ -1474,6 +1481,7 @@ function vSettings() {
     <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
     ${smsFields(c)}
     ${cabFields(c)}
+    ${socialFields(c)}
     <header class="wide"><h2>Рабочие дни и доставка</h2></header>
     <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
     <div class="f wide">Когда привозим каждый день питания
@@ -2039,7 +2047,8 @@ document.addEventListener('submit', async (e) => {
         label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat, roll: fdat.lroll || c.label.roll || 'plain' },
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
           renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
-        cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 } };
+        cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 },
+        social: { instagram: fdat.soc_ig || '', telegram: fdat.soc_tg || '' } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
       cabCache = null;

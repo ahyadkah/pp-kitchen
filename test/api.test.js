@@ -267,6 +267,14 @@ test('рационы, скидки за срок и пробные дни', asyn
   const c2 = (await owner('GET', '/api/state')).body.cfg; // сохранённые вручную 3/5/8% уже не трогаем
   assert.deepEqual(c2.disc, { 6: 3, 12: 5, 24: 8 }); assert.equal(c2.trialPct, 25); assert.equal(c2.kcal.brk, 560);
   assert.equal((await owner('PUT', '/api/settings', { ...c, trialPct: 80 })).status, 400);
+  // соцсети для сайта: имя из ссылки или с @; неверное имя не сохраняется; без поля — остаются прежние
+  assert.equal((await owner('PUT', '/api/settings', { ...c, social: { instagram: 'https://www.instagram.com/ritmo.food/?hl=ru', telegram: '@ritmo_food' } })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.social, { instagram: 'ritmo.food', telegram: 'ritmo_food' });
+  assert.equal((await owner('PUT', '/api/settings', { ...c, social: undefined })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.social, { instagram: 'ritmo.food', telegram: 'ritmo_food' });
+  for (const bad of [{ instagram: 'ритмо' }, { telegram: 't.me/+AbCdEf' }, { instagram: 'a b' }]) assert.equal((await owner('PUT', '/api/settings', { ...c, social: bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await owner('PUT', '/api/settings', { ...c, social: { instagram: '', telegram: '' } })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.social, { instagram: '', telegram: '' });
   assert.equal((await owner('PUT', '/api/settings', c)).status, 200);
 });
 

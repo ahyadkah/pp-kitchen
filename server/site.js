@@ -100,6 +100,7 @@ function data(c = dom.cfg()) {
     kcalMin: full.length ? Math.min(...full.map((p) => p.kcal)) : 0, kcalMax: full.length ? Math.max(...full.map((p) => p.kcal)) : 0,
     disc: [6, 12, 24].map((d) => ({ d, pct: +(c.disc[String(d)] || 0) })).filter((x) => x.pct > 0), trialPct: +c.trialPct || 0,
     phone: phoneFmt(dom.smsPhone(c)), label: c.label || {},
+    ig: (c.social || {}).instagram || '', tg: (c.social || {}).telegram || '',
     delivery: (c.delivery || []).filter((x) => x && x.days && x.days.length),
   };
 }
@@ -131,6 +132,9 @@ const ICON = {
   phone: '<path d="M6.6 3.5h2.6l1.4 4-1.9 1.3a12 12 0 0 0 6.5 6.5l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
   send: '<path d="M21 3.5L10.2 14.3M21 3.5l-6.6 17-4.2-6.2L4 10.1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/>',
+  insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".9" fill="currentColor" stroke="none"/>',
+  pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
@@ -151,6 +155,9 @@ function render(lang, o) {
   const P = pick(q || {}, D.c);
   const W = D.week;
   const tel = D.phone ? telHref(D.phone) : '';
+  const tg = D.tg ? `https://t.me/${D.tg}` : D.phone ? tgHref(D.phone) : '';
+  const ig = D.ig ? `https://instagram.com/${D.ig}` : '';
+  const callBtn = (cls) => (D.phone ? `<a class="btn ${cls}" href="${tel}" title="${esc(D.phone)}">${ic('phone')}${T('Заказать по звонку')}</a>` : '');
 
   const nav = [['#plans', 'Рационы'], ['#how', 'Как это работает'], ['#menu', 'Меню'], ['#pick', 'Подбор'], ['#faq', 'Вопросы']];
   const langs = LANGS.map((l) => `<a href="${PATH[l]}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''} title="${esc(LNAME[l])}">${LCODE[l]}</a>`).join('');
@@ -158,11 +165,12 @@ function render(lang, o) {
   // ---------- шапка и первый экран ----------
   const head = `<header class="top"><div class="wrap top-in">
     <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
-    <nav class="links" aria-label="${T('Разделы')}">${nav.map(([h, n]) => `<a href="${h}">${T(n)}</a>`).join('')}</nav>
+    <nav class="links" aria-label="${T('Разделы')}">${nav.filter(([h]) => h !== '#how').map(([h, n]) => `<a href="${h}">${T(n)}</a>`).join('')}</nav>
     <span class="sp"></span>
     <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
+    ${D.phone ? `<a class="hcall" href="${tel}" aria-label="${T('Позвонить')}: ${esc(D.phone)}">${ic('phone')}<span>${esc(D.phone)}</span></a>` : ''}
     <a class="login" href="${login}">${ic('user')}<span>${T('Войти')}</span></a>
-    <a class="btn pri sm" href="${order()}">${T('Заказать питание')}</a>
+    <a class="btn pri sm" href="${order()}"><span class="t-full">${T('Заказать питание')}</span><span class="t-short">${T('Заказать')}</span></a>
   </div></header>`;
 
   const hero = `<section class="hero" aria-labelledby="h1"><div class="wrap hero-in">
@@ -170,7 +178,8 @@ function render(lang, o) {
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
       <p class="price">${T(`от ${nf(D.minDay)} сум в день`)}</p>
-      <div class="acts"><a class="btn pri lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a><a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a></div>
+      <div class="acts"><a class="btn pri lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a>${D.phone ? callBtn('ghost lg') : `<a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a>`}</div>
+      ${D.phone ? `<p class="alt"><a href="#pick">${T('Не знаете, что выбрать? Подберём рацион')}${ic('arrow', 's')}</a></p>` : ''}
       <ul class="facts">
         <li><b>${T('14 дней')}</b><span>${T('меню без повторов')}</span></li>
         <li><b>19:00–22:00</b><span>${T('доставка накануне')}</span></li>
@@ -291,21 +300,44 @@ function render(lang, o) {
     <div class="faq">${faq.map(([qq, a]) => `<div class="qa"><h3>${qq}</h3>${a}</div>`).join('')}</div>
   </div></section>`;
 
-  // ---------- контакты и подвал ----------
-  const end = `<footer class="band deep end" id="contacts" aria-labelledby="h-end"><div class="wrap">
-    <div class="end-in">
-      <div>
-        <h2 id="h-end">${T('Остались вопросы? Позвоните или напишите')}</h2>
-        ${D.phone ? `<p class="tel"><a href="${tel}">${esc(D.phone)}</a></p>` : ''}
-        <div class="acts">${D.phone ? `<a class="btn ghost-l" href="${tel}">${ic('phone')}${T('Позвонить')}</a><a class="btn ghost-l" href="${tgHref(D.phone)}" target="_blank" rel="noopener">${ic('send')}${T('Написать в Telegram')}</a>` : ''}</div>
-      </div>
-      <div class="end-side">
-        <a class="btn lime lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a>
-        <a class="end-login" href="${login}">${ic('user')}${T('Войти в кабинет')}</a>
-      </div>
+  // ---------- заказ по телефону и подвал ----------
+  const off2 = [0, 1, 2, 3, 4, 5, 6].filter((d) => !D.c.workdays.includes(d));
+  const soc = [tg && ['send', 'Telegram', tg, D.tg ? '@' + D.tg : T('Написать в Telegram')], ig && ['insta', 'Instagram', ig, '@' + D.ig]].filter(Boolean);
+  const call = D.phone ? `<section class="band deep call" id="contacts" aria-labelledby="h-call"><div class="wrap call-in">
+    <div class="call-txt">
+      <p class="kicker">${T('Заказ по телефону')}</p>
+      <h2 id="h-call">${T('Позвоните — оформим заказ за вас')}</h2>
+      <p class="lead">${T('Поможем выбрать рацион, запишем адрес и первый день доставки, ответим на вопросы. Неудобно говорить — напишите в Telegram.')}</p>
     </div>
-    <div class="foot">
-      <span class="brand sm">${MARK}<span class="wm">ritmo<b>.</b></span></span>
+    <div class="call-card">
+      <span class="call-ic">${ic('phone')}</span>
+      <a class="call-num" href="${tel}">${esc(D.phone)}</a>
+      <div class="acts"><a class="btn lime lg" href="${tel}">${ic('phone')}${T('Позвонить')}</a><a class="btn ghost-l lg" href="${tg}" target="_blank" rel="noopener">${ic('send')}${T('Написать в Telegram')}</a></div>
+      <p class="call-alt">${T('Или оформите сами в личном кабинете')}: <a href="${order()}">${T('Заказать питание')}</a></p>
+    </div>
+  </div></section>` : '';
+  const end = `<footer class="foot" ${D.phone ? '' : 'id="contacts" '}aria-label="${T('Контакты')}"><div class="wrap">
+    <div class="fcols">
+      <div class="fbrand">
+        <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
+        <p>${T('Правильное питание с доставкой в Намангане')}</p>
+        ${soc.length ? `<div class="soc">${soc.map(([i, n, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ic(i)}</a>`).join('')}</div>` : ''}
+      </div>
+      <nav class="fcol" aria-label="${T('Разделы')}"><h3>${T('Разделы')}</h3><ul>${nav.map(([h, n]) => `<li><a href="${h}">${T(n)}</a></li>`).join('')}</ul></nav>
+      <div class="fcol"><h3>${T('Клиентам')}</h3><ul>
+        <li><a href="${order()}">${T('Заказать питание')}</a></li>
+        ${D.phone ? `<li><a href="${tel}">${T('Заказать по звонку')}</a></li>` : ''}
+        <li><a href="${login}">${T('Войти в кабинет')}</a></li>
+        <li><a href="#pick">${T('Подобрать рацион')}</a></li>
+      </ul></div>
+      <div class="fcol fcon"><h3>${T('Контакты')}</h3><ul>
+        ${D.phone ? `<li><a class="fphone" href="${tel}">${esc(D.phone)}</a></li>` : ''}
+        ${soc.map(([i, n, h, t]) => `<li><a href="${h}" target="_blank" rel="noopener">${ic(i, 's')}<span>${n === 'Telegram' && !D.tg ? t : `${n} ${esc(t)}`}</span></a></li>`).join('')}
+        <li>${ic('pin', 's')}<span>${T('Наманган, доставка до двери')}</span></li>
+        <li>${ic('clock', 's')}<span>${T('Привозим с 19:00 до 22:00')}${off2.length ? `. ${T('Выходной')}: ${esc(off2.map(wdl).join(', '))}` : ''}</span></li>
+      </ul></div>
+    </div>
+    <div class="fbar">
       <span>© ${time.today().slice(0, 4)} Ritmo · ${T('Наманган')}</span>
       <span class="sp"></span>
       <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
@@ -356,6 +388,7 @@ ${cab}
 ${menu}
 ${pickSec}
 ${faqSec}
+${call}
 </main>
 ${end}
 </body>
