@@ -53,12 +53,9 @@ const llStr = (o) => `${(+o.lat).toFixed(5)}, ${(+o.lng).toFixed(5)}`;
 const yRoute = (o) => `https://yandex.uz/maps/?rtext=~${+o.lat},${+o.lng}&rtt=auto`;
 const yPoint = (o) => `https://yandex.uz/maps/?pt=${+o.lng},${+o.lat}&z=17&l=map`;
 const gPoint = (o) => `https://www.google.com/maps/search/?api=1&query=${+o.lat},${+o.lng}`;
+/** Маршрут в Яндекс Картах по точкам в том порядке, как в списке доставки (его считает public/route.js); начало — где сейчас курьер. */
 function routeAll(pts) {
-  // ближайший сосед, начиная с первого адреса по списку: Яндекс поведёт от текущего места курьера
-  const left = pts.slice(1), out = [pts[0]];
-  const d2 = (a, b) => { const k = Math.cos(+a.lat * Math.PI / 180); return (+a.lat - +b.lat) ** 2 + ((+a.lng - +b.lng) * k) ** 2; };
-  while (left.length) { const cur = out[out.length - 1]; let bi = 0; for (let i = 1; i < left.length; i++) if (d2(cur, left[i]) < d2(cur, left[bi])) bi = i; out.push(left.splice(bi, 1)[0]); }
-  return 'https://yandex.uz/maps/?rtext=' + out.map((p) => `~${+p.lat},${+p.lng}`).join('') + '&rtt=auto';
+  return 'https://yandex.uz/maps/?rtext=' + pts.map((p) => `~${+p.lat},${+p.lng}`).join('') + '&rtt=auto';
 }
 
 /* ================= иконки ================= */
@@ -314,7 +311,8 @@ function courierFor(P) {
   const dates = [...new Set([...eveDates(P), ...items.flatMap((x) => x.ds)])].sort();
   items.sort((a, b) => (a.c.district || '').localeCompare(b.c.district || '', 'ru') || (a.c.addr || '').localeCompare(b.c.addr || '', 'ru'));
   const am = [...S.orders.values()].filter((o) => o.date === P && o.deliver);
-  return { dates, items, am };
+  // порядок объезда: от точки кухни к ближайшему адресу и дальше (public/route.js); номера на карточках и наклейках — по нему
+  return { dates, items: window.RtRoute ? window.RtRoute.order(items, C().kitchen, (x) => x.c, (x) => x.c.district) : items, am };
 }
 const dget = (date, kind, ref) => S.dlv.get(`${date}|${kind}|${ref}`) || {};
 const inRamadan = (T) => T >= '2027-02-08' && T <= '2027-03-09';
@@ -1249,6 +1247,7 @@ function vDelivery() {
   if (d.am.length) h += '<h2 class="mt">Утро: заказы до 11:30</h2>' + d.am.map((o) => { const st = dget(P, 'am', o.id).status; return `<div class="stop${st === 'ok' ? ' done' : ''}"><div class="row"><span class="t">${esc(o.who)}</span><span class="pill">${[o.lunch ? 'ланч × ' + o.lunch : '', o.snack ? 'перекус × ' + o.snack : '', o.iftar ? 'ифтар × ' + o.iftar : ''].filter(Boolean).join(', ')}</span></div><div>${esc(o.addr || 'адрес не указан')}</div>${(o.collect || (isOwner() && !o.paid && o.total)) ? `<div><b>Взять оплату: ${money(o.collect || o.total)}</b></div>` : ''}
     <div class="acts">${o.phone ? `<a class="btn sm" href="${esc(telHref(o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(o) ? `<a class="btn sm" href="${esc(yRoute(o))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : o.addr ? `<a class="btn sm" href="${esc(mapHref(o.addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}<button class="btn sm${st === 'ok' ? ' on' : ' pri'}" data-act="amst" data-id="${o.id}"${lk}>${ic('check', 's')}Доставлено</button>${!hasGeo(o) && isOwner() ? `<button class="btn sm" data-act="geosave" data-k="order" data-id="${o.id}" data-name="${esc(o.who)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div></div>`; }).join('');
   h += `<h2 class="mt">Вечер: рационы${noGeo && d.items.length ? ` <span class="small mute">· без точки на карте: ${noGeo}</span>` : ''}</h2>`;
+  if (d.items.length > 1) h += `<p class="small mute">${hasGeo(c.kitchen) ? 'Порядок — от кухни к ближайшему адресу, от него к следующему ближайшему; адреса без точки — рядом с той же махаллёй.' : `Порядок — от первого адреса к ближайшему следующему.${isOwner() ? ' Укажите точку кухни в <a href="#settings">Настройках</a> — маршрут начнётся от неё.' : ''}`}</p>`;
   if (!d.items.length) return h + '<div class="empty">Адресов нет.</div>';
   return h + d.items.map((x, i) => {
     const e = dget(P, 'ev', x.s.id), cash = x.s.collect || 0, addr = [x.c.district, x.c.addr].filter(Boolean).join(', ');
@@ -1476,6 +1475,7 @@ function vSettings() {
     <label class="f wide">Рулон наклеек<select name="lroll">${[['plain', 'Белый, без печати'], ['band', 'Из типографии: зелёная полоса сверху'], ['window', 'Из типографии: зелёный, с белым окном']].map(([k, n]) => `<option value="${k}"${(c.label.roll || 'plain') === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="hint">На цветном рулоне логотип уже напечатан — программа его не печатает и оставляет место под цвет: сверху 9,5 мм, а у окна ещё и поля по краям (шрифт чуть мельче). Печать — чёрным, как обычно</span></label>
     <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
+    ${geoField(c.kitchen || {}, 'kitchen')}
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
     <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
@@ -1523,11 +1523,11 @@ function staffForm(id) {
 
 /* ================= точка на карте ================= */
 function geoField(o, kind) {
-  const g = hasGeo(o);
-  return `<div class="f wide geo" data-geo data-kind="${kind}"><span>Точка на карте<span class="hint"> — курьер поедет прямо к воротам</span></span>
+  const g = hasGeo(o), kit = kind === 'kitchen';
+  return `<div class="f wide geo" data-geo data-kind="${kind}"><span>${kit ? 'Точка кухни<span class="hint"> — отсюда курьер начинает вечерний маршрут</span>' : 'Точка на карте<span class="hint"> — курьер поедет прямо к воротам</span>'}</span>
     <div class="geo-box">
       <div class="geo-st" data-geo-st></div>
-      <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}Выбрать на карте</button><button type="button" class="btn sm" data-act="geohere">${ic('target', 's')}Я у клиента — по GPS</button></div>
+      <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}Выбрать на карте</button><button type="button" class="btn sm" data-act="geohere">${ic('target', 's')}${kit ? 'Я на кухне' : 'Я у клиента'} — по GPS</button></div>
       <input type="text" data-geo-paste inputmode="url" autocomplete="off" placeholder="…или вставьте ссылку из Google/Яндекс Карт, Telegram или координаты" aria-label="Ссылка на точку или координаты">
       <div class="geo-sug" data-geo-sug hidden></div>
       <input type="hidden" name="lat" value="${g ? esc(o.lat) : ''}"><input type="hidden" name="lng" value="${g ? esc(o.lng) : ''}">
@@ -1537,7 +1537,7 @@ function geoVal(box) { const la = box.querySelector('[name=lat]').value, ln = bo
 function geoPaint(box) {
   const p = geoVal(box), st = box.querySelector('[data-geo-st]'), note = box.dataset.note || '';
   st.innerHTML = p ? `<span class="geo-ok">${ic('pin', 's')}<b class="num">${llStr(p)}</b></span>${note ? `<span class="small ${box.dataset.warn ? 'warn-t' : 'mute'}">${esc(note)}</span>` : ''}<span class="geo-links"><a href="${esc(yPoint(p))}" target="_blank" rel="noopener">Открыть в Яндекс Картах</a><button type="button" class="linkbtn" data-act="geoclear">Убрать точку</button></span>`
-    : '<span class="mute">Точка не указана — курьер будет искать по адресу и ориентиру</span>';
+    : `<span class="mute">${box.dataset.kind === 'kitchen' ? 'Точка не указана — маршрут начнётся с первого адреса списка' : 'Точка не указана — курьер будет искать по адресу и ориентиру'}</span>`;
   box.classList.toggle('set', !!p);
 }
 function geoSet(box, p, note, warn) {
@@ -1549,6 +1549,7 @@ async function geoSuggest(box, p) {
   const sug = box.querySelector('[data-geo-sug]'); sug.hidden = true;
   let r; try { r = await api('GET', `/api/geo/reverse?lat=${+p.lat}&lng=${+p.lng}`); } catch (_) { return; }
   const cur = geoVal(box), f = box.closest('form');
+  if (box.dataset.kind === 'kitchen' || !f || !f.elements.addr) return;
   if (!r || !r.ok || (!r.district && !r.addr) || !cur || !f || !document.contains(f) || Math.abs(cur.lat - p.lat) > 1e-5 || Math.abs(cur.lng - p.lng) > 1e-5) return;
   const dEl = box.dataset.kind === 'client' ? f.elements.district : null, aEl = f.elements.addr;
   const addrVal = dEl ? r.addr : [r.district, r.addr].filter(Boolean).join(', ');
@@ -1893,7 +1894,7 @@ document.addEventListener('click', async (e) => {
       ptimers[key] = setTimeout(async () => { const val = pending[key]; try { await api('POST', '/api/pool', { date: P2, item: k, [f]: val }); delete pending[key]; await reload(); } catch (err) { delete pending[key]; handleErr(err); render(true); } }, 600);
       break;
     }
-    case 'geomap': { const box = el.closest('[data-geo]'); const r = await openMap(geoVal(box), box.dataset.kind === 'order' ? 'Точка доставки заказа' : 'Точка доставки клиента'); if (r && document.contains(box)) geoSet(box, r, 'Отмечено на карте'); break; }
+    case 'geomap': { const box = el.closest('[data-geo]'); const r = await openMap(geoVal(box), box.dataset.kind === 'order' ? 'Точка доставки заказа' : box.dataset.kind === 'kitchen' ? 'Точка кухни' : 'Точка доставки клиента'); if (r && document.contains(box)) geoSet(box, r, 'Отмечено на карте'); break; }
     case 'geohere': {
       const box = el.closest('[data-geo]'); el.disabled = true; toast('Определяем местоположение…');
       try { const p = await gps(); if (document.contains(box)) geoSet(box, p, `По GPS, точность ±${nf(p.acc)} м${p.acc > 50 ? ' — лучше проверить на карте' : ''}`, p.acc > 50); } catch (er) { toast(er.message); }
@@ -2041,7 +2042,7 @@ document.addEventListener('submit', async (e) => {
       for (const d of ['6', '12', '24']) disc[d] = +String(fdat['d_' + d]).replace(',', '.') || 0;
       delete prices.trial;
       for (const n of Object.keys(S.data.menu.prices)) { const v = num(fdat['ing_' + n]); if (v && v !== S.data.menu.prices[n]) ingPrices[n] = v; else if (c.ingPrices[n]) ingPrices[n] = c.ingPrices[n]; }
-      const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
+      const body = { brand: fdat.brand, variant: fdat.variant, menuStart: fdat.menuStart, prices, disc, courierRate: num(fdat.courierRate), kitchen: { lat: fdat.lat ?? '', lng: fdat.lng ?? '' }, poolPct: +String(fdat.poolPct).replace(',', '.'), taxLow: +String(fdat.taxLow).replace(',', '.'), taxHigh: +String(fdat.taxHigh).replace(',', '.'),
         workdays: W7.filter((w) => fdat['w_' + w]), delivery: dlvBody(fdat), ingPrices, kcal: Object.fromEntries(PK.map((k) => [k, num(fdat['k_' + k]) || c.kcal[k]])),
         trialPct: +String(fdat.trialPct ?? c.trialPct).replace(',', '.') || 0,
         label: { w: num(fdat.lw) || c.label.w, h: num(fdat.lh) || c.label.h, shelf: num(fdat.lshelf) || c.label.shelf, store: fdat.lstore || c.label.store, qr: 'lqr' in fdat, roll: fdat.lroll || c.label.roll || 'plain' },

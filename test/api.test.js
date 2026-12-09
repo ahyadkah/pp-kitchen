@@ -274,6 +274,14 @@ test('рационы, скидки за срок и пробные дни', asyn
   assert.deepEqual((await owner('GET', '/api/state')).body.cfg.social, { instagram: 'ritmo.food', telegram: 'ritmo_food' });
   for (const bad of [{ instagram: 'ритмо' }, { telegram: 't.me/+AbCdEf' }, { instagram: 'a b' }]) assert.equal((await owner('PUT', '/api/settings', { ...c, social: bad })).status, 400, JSON.stringify(bad));
   assert.equal((await owner('PUT', '/api/settings', { ...c, social: { instagram: '', telegram: '' } })).status, 200);
+  // точка кухни: сохраняется, без поля — остаётся, пустая — стирается, неверная — 400
+  assert.equal((await owner('PUT', '/api/settings', { ...c, kitchen: { lat: '41.001', lng: '71.672' } })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.kitchen, { lat: 41.001, lng: 71.672 });
+  assert.equal((await owner('PUT', '/api/settings', { ...c, kitchen: undefined })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.kitchen, { lat: 41.001, lng: 71.672 });
+  assert.equal((await owner('PUT', '/api/settings', { ...c, kitchen: { lat: 'abc', lng: '71' } })).status, 400);
+  assert.equal((await owner('PUT', '/api/settings', { ...c, kitchen: { lat: '', lng: '' } })).status, 200);
+  assert.deepEqual((await owner('GET', '/api/state')).body.cfg.kitchen, { lat: null, lng: null });
   assert.deepEqual((await owner('GET', '/api/state')).body.cfg.social, { instagram: '', telegram: '' });
   assert.equal((await owner('PUT', '/api/settings', c)).status, 200);
 });

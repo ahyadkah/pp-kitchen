@@ -48,6 +48,8 @@ const DEF_CFG = {
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
   // соцсети на сайте: имя аккаунта Instagram и Telegram-канала; пусто — не показываем («Написать в Telegram» — всегда чат с номером)
   social: { instagram: '', telegram: '' },
+  // точка кухни: отсюда курьер начинает вечерний маршрут (порядок адресов — public/route.js)
+  kitchen: { lat: null, lng: null },
 };
 /** SMS на узбекском и английском по умолчанию (владелец может заменить в «Настройках»). Узбекская кириллица —
     из латиницы автоматически. Без длинных тире и «ёлочек»: латиница тогда идёт в кодировке GSM — 153 знака в части. */
@@ -107,7 +109,7 @@ function cfg() {
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) }, social: { ...DEF_CFG.social, ...(d.social || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) }, social: { ...DEF_CFG.social, ...(d.social || {}) }, kitchen: { ...DEF_CFG.kitchen, ...(d.kitchen || {}) } };
 }
 function menu() {
   const c = cfg();
@@ -949,6 +951,7 @@ function saveSettings(me, body) {
       return { on: x.on !== false, cash: !!x.cash, signup: x.signup !== false, cutoff: Math.round(num(x.cutoff ?? DEF_CFG.cabinet.cutoff, 8, 20, 'Заказ на завтра в кабинете — до какого часа')) };
     })(),
     social: socialCfg(body.social),
+    kitchen: (body.kitchen && typeof body.kitchen === 'object' && geo.read(body.kitchen, false)) || cfg().kitchen,
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };
   if (!out.workdays.length) throw err.validation('Отметьте хотя бы один рабочий день');
