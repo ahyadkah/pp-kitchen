@@ -102,12 +102,18 @@ test('заказ по звонку: кнопка, телефон в шапке, 
   assert.match(r.body, /<footer class="foot"/);
   assert.ok(r.body.includes('href="https://t.me/+998872508888"'), 'без канала Telegram пишет на номер');
   assert.ok(!r.body.includes('instagram.com'), 'Instagram не задан — не показываем');
-  put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' }, social: { instagram: 'ritmo.food', telegram: 'ritmo_food' } });
+  put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' }, social: { instagram: 'ritmo_uz', telegram: 'ritmo_uz' } });
   r = await get('/');
-  assert.ok(r.body.includes('href="https://instagram.com/ritmo.food"'));
-  assert.ok(r.body.includes('href="https://t.me/ritmo_food"'));
-  assert.ok(!r.body.includes('t.me/+998'), 'канал Telegram вместо номера');
-  for (const [l, t] of [['uz', 'Qo‘ng‘iroq orqali buyurtma'], ['en', 'Order by phone']]) assert.ok((await get('/' + l)).body.includes(t), l);
+  assert.ok(r.body.includes('href="https://instagram.com/ritmo_uz"'));
+  assert.ok(r.body.includes('href="https://t.me/ritmo_uz"'), 'Telegram-канал');
+  assert.ok(r.body.includes('Telegram-канал @ritmo_uz'));
+  assert.match(r.body, /<a class="btn ghost-l lg" href="https:\/\/t\.me\/\+998872508888"[^>]*>.*Написать в Telegram/, '«Написать в Telegram» — чат с номером, а не канал');
+  for (const [l, t] of [['uz', 'Qo‘ng‘iroq orqali buyurtma'], ['en', 'Telegram channel @ritmo_uz']]) assert.ok((await get('/' + l)).body.includes(t), l);
+  // миграция 025: @ritmo_uz, если владелец не вписал свои; свои не трогает
+  const mig = fs.readFileSync(path.join(__dirname, '..', 'server', 'migrations', '025_social_ritmo_uz.sql'), 'utf8');
+  const soc = () => JSON.parse(db.get("SELECT value FROM settings WHERE key = 'cfg'").value).social;
+  put({}); db.exec(mig); assert.deepEqual(soc(), { instagram: 'ritmo_uz', telegram: 'ritmo_uz' });
+  put({ social: { instagram: '', telegram: 'other_chan' } }); db.exec(mig); assert.deepEqual(soc(), { instagram: 'ritmo_uz', telegram: 'other_chan' });
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
 });
 

@@ -155,7 +155,8 @@ function render(lang, o) {
   const P = pick(q || {}, D.c);
   const W = D.week;
   const tel = D.phone ? telHref(D.phone) : '';
-  const tg = D.tg ? `https://t.me/${D.tg}` : D.phone ? tgHref(D.phone) : '';
+  const tg = D.phone ? tgHref(D.phone) : ''; // «Написать в Telegram» — чат с номером
+  const tgc = D.tg ? `https://t.me/${D.tg}` : ''; // Telegram-канал
   const ig = D.ig ? `https://instagram.com/${D.ig}` : '';
   const callBtn = (cls) => (D.phone ? `<a class="btn ${cls}" href="${tel}" title="${esc(D.phone)}">${ic('phone')}${T('Заказать по звонку')}</a>` : '');
 
@@ -302,7 +303,8 @@ function render(lang, o) {
 
   // ---------- заказ по телефону и подвал ----------
   const off2 = [0, 1, 2, 3, 4, 5, 6].filter((d) => !D.c.workdays.includes(d));
-  const soc = [tg && ['send', 'Telegram', tg, D.tg ? '@' + D.tg : T('Написать в Telegram')], ig && ['insta', 'Instagram', ig, '@' + D.ig]].filter(Boolean);
+  const soc = [ig && ['insta', 'Instagram', ig, `Instagram @${D.ig}`], tgc && ['send', 'Telegram', tgc, `${T('Telegram-канал')} @${D.tg}`]].filter(Boolean);
+  const socIcons = soc.length ? soc : tg ? [['send', 'Telegram', tg]] : [];
   const call = D.phone ? `<section class="band deep call" id="contacts" aria-labelledby="h-call"><div class="wrap call-in">
     <div class="call-txt">
       <p class="kicker">${T('Заказ по телефону')}</p>
@@ -321,7 +323,7 @@ function render(lang, o) {
       <div class="fbrand">
         <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
         <p>${T('Правильное питание с доставкой в Намангане')}</p>
-        ${soc.length ? `<div class="soc">${soc.map(([i, n, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ic(i)}</a>`).join('')}</div>` : ''}
+        ${socIcons.length ? `<div class="soc">${socIcons.map(([i, n, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${n}" title="${n}">${ic(i)}</a>`).join('')}</div>` : ''}
       </div>
       <nav class="fcol" aria-label="${T('Разделы')}"><h3>${T('Разделы')}</h3><ul>${nav.map(([h, n]) => `<li><a href="${h}">${T(n)}</a></li>`).join('')}</ul></nav>
       <div class="fcol"><h3>${T('Клиентам')}</h3><ul>
@@ -332,7 +334,8 @@ function render(lang, o) {
       </ul></div>
       <div class="fcol fcon"><h3>${T('Контакты')}</h3><ul>
         ${D.phone ? `<li><a class="fphone" href="${tel}">${esc(D.phone)}</a></li>` : ''}
-        ${soc.map(([i, n, h, t]) => `<li><a href="${h}" target="_blank" rel="noopener">${ic(i, 's')}<span>${n === 'Telegram' && !D.tg ? t : `${n} ${esc(t)}`}</span></a></li>`).join('')}
+        ${tg ? `<li><a href="${tg}" target="_blank" rel="noopener">${ic('send', 's')}<span>${T('Написать в Telegram')}</span></a></li>` : ''}
+        ${soc.map(([i, n, h, t]) => `<li><a href="${h}" target="_blank" rel="noopener">${ic(i, 's')}<span>${esc(t)}</span></a></li>`).join('')}
         <li>${ic('pin', 's')}<span>${T('Наманган, доставка до двери')}</span></li>
         <li>${ic('clock', 's')}<span>${T('Привозим с 19:00 до 22:00')}${off2.length ? `. ${T('Выходной')}: ${esc(off2.map(wdl).join(', '))}` : ''}</span></li>
       </ul></div>

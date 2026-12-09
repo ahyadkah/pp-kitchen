@@ -1379,8 +1379,8 @@ function cabFields(c) {
 function socialFields(c) {
   const s = c.social || {};
   return `<header class="wide"><h2>Сайт: соцсети</h2></header>
-    <label class="f">Instagram<input name="soc_ig" value="${esc(s.instagram || '')}" placeholder="ritmo.food" autocomplete="off" spellcheck="false"><span class="hint">Имя аккаунта, можно с @ или ссылкой. Пусто — на сайте Instagram не показываем</span></label>
-    <label class="f">Telegram<input name="soc_tg" value="${esc(s.telegram || '')}" placeholder="ritmo_food" autocomplete="off" spellcheck="false"><span class="hint">Канал или аккаунт. Пусто — «Написать в Telegram» откроет чат с номером «Телефон для ответа» из SMS. Этот же номер — на сайте</span></label>`;
+    <label class="f">Instagram<input name="soc_ig" value="${esc(s.instagram || '')}" placeholder="ritmo_uz" autocomplete="off" spellcheck="false"><span class="hint">Имя аккаунта, можно с @ или ссылкой. Пусто — на сайте Instagram не показываем</span></label>
+    <label class="f">Telegram-канал<input name="soc_tg" value="${esc(s.telegram || '')}" placeholder="ritmo_uz" autocomplete="off" spellcheck="false"><span class="hint">Имя канала, можно с @ или ссылкой. Кнопка «Написать в Telegram» на сайте открывает чат с номером «Телефон для ответа» из SMS — этот же номер показан на сайте</span></label>`;
 }
 /** Карточка «Кабинет клиента»: ссылка, кто пользуется, подключение Payme и Click, онлайн-заказы. */
 function cabCard() {

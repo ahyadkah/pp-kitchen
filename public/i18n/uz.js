@@ -26,6 +26,7 @@
   "SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — {1} → {2} → журнал.": "SMS shlyuzi hali sinov rejimida: xabarlar yuborilmaydi, kodni egasi dasturda ko‘radi — {1} → {2} → jurnal.",
   "SMS: подключение и журнал": "SMS: ulanish va jurnal",
   "Start ×{1} (без полдника), Lite ×{2} (без полдника), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}": "Start ×{1} (peshin tamaddisiz), Lite ×{2} (peshin tamaddisiz), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}",
+  "Telegram-канал": "Telegram-kanal",
   "{1} = день готовки + этот срок, округлённо до дня": "{1} = tayyorlangan kun + shu muddat, kungacha yaxlitlangan",
   "{1} · {2} день · ≈{3} сум в день": "{1} · {2} kun · kuniga ≈{3} so‘m",
   "{1} · {2} дней · ≈{3} сум в день": "{1} · {2} kun · kuniga ≈{3} so‘m",

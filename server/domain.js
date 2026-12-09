@@ -46,7 +46,7 @@ const DEF_CFG = {
   },
   // кабинет клиента (/my): открыт; наличные курьеру при покупке — выключены; заказ на завтра — до 15:00; новые клиенты могут зарегистрироваться
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
-  // соцсети на сайте: имя аккаунта Instagram и канала (или аккаунта) Telegram; пусто — не показываем, Telegram пишет на номер
+  // соцсети на сайте: имя аккаунта Instagram и Telegram-канала; пусто — не показываем («Написать в Telegram» — всегда чат с номером)
   social: { instagram: '', telegram: '' },
 };
 /** SMS на узбекском и английском по умолчанию (владелец может заменить в «Настройках»). Узбекская кириллица —
@@ -753,8 +753,8 @@ function socialName(v, host, re, msg) {
 function socialCfg(b) {
   if (!b || typeof b !== 'object') return cfg().social;
   return {
-    instagram: socialName(b.instagram, /^instagram\.com\//i, /^[A-Za-z0-9._]{1,30}$/, 'Instagram: имя аккаунта — латиница, цифры, точка и _, до 30 знаков (например, ritmo.food)'),
-    telegram: socialName(b.telegram, /^(t|telegram)\.me\//i, /^[A-Za-z][A-Za-z0-9_]{3,31}$/, 'Telegram: имя канала или аккаунта — латиница, цифры и _, от 4 до 32 знаков (например, ritmo_food)'),
+    instagram: socialName(b.instagram, /^instagram\.com\//i, /^[A-Za-z0-9._]{1,30}$/, 'Instagram: имя аккаунта — латиница, цифры, точка и _, до 30 знаков (например, ritmo_uz)'),
+    telegram: socialName(b.telegram, /^(t|telegram)\.me\//i, /^[A-Za-z][A-Za-z0-9_]{3,31}$/, 'Telegram: имя канала — латиница, цифры и _, от 4 до 32 знаков (например, ritmo_uz)'),
   };
 }
 function smsPhone(c) {

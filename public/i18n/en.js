@@ -26,6 +26,7 @@
   "SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — {1} → {2} → журнал.": "The SMS gateway is still in test mode: messages are not sent, the owner sees the code in the program — {1} → {2} → log.",
   "SMS: подключение и журнал": "SMS: connection and log",
   "Start ×{1} (без полдника), Lite ×{2} (без полдника), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}": "Start ×{1} (no afternoon snack), Lite ×{2} (no afternoon snack), Standard ×{3}, Pro ×{4}, Max ×{5}, Ultra ×{6}",
+  "Telegram-канал": "Telegram channel",
   "{1} = день готовки + этот срок, округлённо до дня": "{1} = cooking day + this period, rounded to a day",
   "{1} · {2} день · ≈{3} сум в день": "{1} · {2} days · ≈{3} UZS per day",
   "{1} · {2} дней · ≈{3} сум в день": "{1} · {2} days · ≈{3} UZS per day",
