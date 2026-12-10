@@ -1093,7 +1093,7 @@ function vKitchen() {
   const lx = labelsFor(P), lb = lx.boxes.length, lm = sum(lx.boxes, (b) => b.meals.length);
   if (lb) h += `<section class="card noprint"><header><div><h2>Наклейки для термопринтера</h2><div class="small mute">${nf(lb)} ${plural(lb, 'коробка', 'коробки', 'коробок')} и ${nf(lm)} ${plural(lm, 'контейнер', 'контейнера', 'контейнеров')} · наклейка ${nf(lx.L.w)}×${nf(lx.L.h)} мм</div></div>
     <div class="row"><button class="btn" data-act="lblbox">${ic('print', 's')}На коробки</button><button class="btn" data-act="lbldish">${ic('print', 's')}На контейнеры</button></div></header>
-    <p class="note">Коробка — клиент на один день питания, номер как в маршруте курьера${C().label.qr !== false ? '; на ней QR-код на личный кабинет' : ''}. Контейнеры идут по приёмам: фасуете блюдо и сразу клеите, имя клиента на каждой наклейке. В окне печати выберите термопринтер, поля — «Нет», масштаб — 100%.</p></section>`;
+    <p class="note">Коробка — клиент на один день питания, наклейки идут в порядке маршрута курьера${C().label.qr !== false ? '; на ней QR-код на личный кабинет' : ''}. Контейнеры идут по приёмам: фасуете блюдо и сразу клеите, имя клиента на каждой наклейке. В окне печати выберите термопринтер, поля — «Нет», масштаб — 100%.</p></section>`;
   if (k.morning.length) h += `<section class="card"><header><h2>Утро, до 11:30: заказы на сегодня</h2></header><table class="tbl ktbl"><thead><tr><th>Блюдо</th><th class="num">Штук</th><th class="c">Готово</th></tr></thead><tbody>${k.morning.map((m) => `<tr><td><span class="small mute">${esc(m.meal)}</span><br>${esc(m.dish)}</td><td class="num big">${m.qty}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">Ланч-бокс — обед дня ×1,3 и салат или фрукт.</p></section>`;
   for (const b of k.blocks) {
     const u = b.used.length ? b.used : ['bal'];
@@ -1152,13 +1152,14 @@ function lblQr() {
 /** Наклейка пакета: логотип, клиент и адрес, внизу — полный день недели и дата, рацион, калории; QR на кабинет справа. */
 function boxLabel(b, x) {
   const c = b.c, zam = b.meals.filter((m) => m.zam).map((m) => m.meal.toLowerCase());
-  const addr = esc([[c.district, c.addr].filter(Boolean).join(', '), c.mark].filter(Boolean).join(' · ')).replace(/([^\s,·]+-[^\s,·]+)/g, '<span class="nw">$1</span>'); // «2-й квартал» не рвём на «2-» и «й»
+  // «2-й квартал» не рвём на «2-» и «й»; число не отрываем от слова перед ним («Навои, 27», «кв. 8»); строка не начинается с «·»
+  const addr = esc([[c.district, c.addr].filter(Boolean).join(', '), c.mark].filter(Boolean).join(NB + '· ')).replace(/ (?=\d)/g, NB).replace(/([^\s,·]+-[^\s,·]+)/g, '<span class="nw">$1</span>');
   const day = WDF[wd(b.D)], date = `<span>${esc(day[0].toUpperCase() + day.slice(1))}</span><span>${esc(`${dd(b.D)} ${MON[mm(b.D)]}`)}</span>`; // день недели полностью, дата — строкой ниже
   const warn = esc([c.excl ? 'Без: ' + c.excl : '', zam.length ? 'Замена: ' + zam.join(', ') : ''].filter(Boolean).join(' · '));
   const qr = x.L.qr !== false ? lblQr() : '', mn = `${b.meals.length} ${plural(b.meals.length, 'приём', 'приёма', 'приёмов')}`;
   return `<div class="lbl vb lbox"><div class="l-head">${lblWm()}</div>
     <div class="l-name">${esc(c.name || '—')}</div>${c.phone ? `<div class="l-b">${esc(c.phone)}</div>` : ''}${addr ? `<div class="l-s l-addr">${addr}</div>` : ''}
-    <div class="l-mid"><div class="l-info"><div class="l-when">${date}</div><div class="l-plan">${esc(PL[b.s.plan].n)}</div><div class="l-s">${mn} · <b>${nf(b.kcal)} ккал</b></div>${lblWarn(warn)}</div>
+    <div class="l-mid"><div class="l-info"><div class="l-when">${date}</div><div class="l-plan">${esc(PL[b.s.plan].n)}</div><div class="l-s l-kc">${mn}${NB}· <b>${nf(b.kcal)} ккал</b></div>${lblWarn(warn)}</div>
     ${qr ? `<div class="l-qr">${qr}<span>Личный кабинет</span></div>` : ''}</div></div>`;
 }
 const lblWarn = (t) => (t ? `<div class="l-warn"><i>!</i><span>${t}</span></div>` : '');
@@ -1185,6 +1186,49 @@ function dishLabels(x) {
   const out = [];
   for (const D of [...new Set(x.boxes.map((b) => b.D))].sort()) for (const meal of MEALS) for (const b of x.boxes) if (b.D === D) for (const m of b.meals) if (m.meal === meal) out.push(dishLabel(b, m, x));
   return out;
+}
+/* Свободное место — под крупный текст. Главные строки растут вместе, в одной пропорции: на коробке — имя, телефон, адрес,
+   день и рацион; на контейнере — блюдо, состав и КБЖУ. Растут, пока ничего не стало обрезаться сильнее, чем при обычном
+   размере, и над нижней линией остаётся запас 1,2 мм. Короткое имя и адрес — крупнее, длинные — как были. */
+const LBL_GROW = '.l-name, .l-b, .l-addr, .l-info, .l-dish, .l-sost, .l-kb';
+const LBL_V = '.l-name, .l-addr, .l-dish, .l-sost, .l-w, .l-warn span'; // текст, который обрезается по высоте (многоточие, сжатый состав)
+const LBL_H = '.l-who, .l-date'; // строки с многоточием в конце
+/** Насколько что вылезло или обрезано, в пикселях: [элемент, сколько, размер шрифта у текста, вид]. Хвосты букв за строкой тоже попадают
+    сюда (2–3 пикселя у крупного имени) — поэтому сравниваем с тем, что было при обычном размере, а не с нулём. */
+function lblMeasure(n) {
+  const out = [], rg = document.createRange();
+  out.push([n, Math.max(n.scrollHeight - n.clientHeight, n.scrollWidth - n.clientWidth), 0, 'box']);
+  for (const e of n.querySelectorAll('.l-mid, .l-info')) out.push([e, e.scrollHeight - e.clientHeight, 0, 'box']);
+  for (const e of n.querySelectorAll('.l-info, .l-kb')) out.push([e, e.scrollWidth - e.clientWidth, 0, 'box']);
+  for (const e of n.querySelectorAll(LBL_V)) out.push([e, e.scrollHeight - e.clientHeight, parseFloat(getComputedStyle(e).fontSize) || 1, 'text']);
+  // ширину строки берём точно, с дробями (scrollWidth округляет — многоточие появлялось на полпикселя раньше), и с запасом 1 пиксель
+  for (const e of n.querySelectorAll(LBL_H)) { rg.selectNodeContents(e); out.push([e, rg.getBoundingClientRect().width + 1 - e.clientWidth, 0, 'line']); }
+  return out;
+}
+function lblGrow(el, grow, max) {
+  const slack = 1.2 * 96 / 25.4; // 1,2 мм в пикселях экрана
+  const lines = (e) => Math.round(e.scrollHeight / (parseFloat(getComputedStyle(e).lineHeight) || 1e9));
+  const st = [];
+  for (const n of el.querySelectorAll('.lbl')) {
+    const m0 = lblMeasure(n);
+    // уже не влезло (вылезло за край или обрезан растущий текст — длинное имя, длинный адрес) — оставляем как есть;
+    // строка с многоточием внизу контейнера (длинное имя клиента) сама не растёт и остальному расти не мешает
+    if (m0.some(([e, v, f, k]) => (k === 'text' ? v > f * 0.6 && e.closest(grow) : k === 'box' && v > 1))) continue;
+    // имя клиента, телефон и строку «5 приёмов · 1 543 ккал» не разрываем ради крупного шрифта: была одна строка — остаётся одна
+    st.push({ n, m0, lo: 1, hi: max, pb: parseFloat(getComputedStyle(n).paddingBottom) || 0,
+      keep: [...n.querySelectorAll('.l-name, .l-kc, .l-b')].map((e) => [e, lines(e)]),
+      els: [...n.querySelectorAll(grow)].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]) });
+  }
+  const worse = (s) => lblMeasure(s.n).some(([, v, f], i) => { const [, v0, f0] = s.m0[i]; return v > (f ? Math.max(0, v0) / f0 * f + 1.5 : Math.max(0, v0) + 1); })
+    || s.keep.some(([e, k]) => lines(e) > k);
+  const set = (s, g) => { for (const [e, f] of s.els) e.style.fontSize = (f * g).toFixed(2) + 'px'; };
+  for (const s of st) s.n.style.paddingBottom = s.pb + slack + 'px';
+  // все наклейки сразу: сначала меняем размеры у всех, потом меряем — браузер пересчитывает раскладку один раз за шаг
+  for (let i = 0; i < 7; i++) {
+    for (const s of st) set(s, (s.lo + s.hi) / 2);
+    for (const s of st) { if (worse(s)) s.hi = (s.lo + s.hi) / 2; else s.lo = (s.lo + s.hi) / 2; }
+  }
+  for (const s of st) { set(s, s.lo); s.n.style.paddingBottom = ''; }
 }
 let lblRules = [];
 function lblCleanup() {
@@ -1226,6 +1270,8 @@ function printLabels(kind) {
     const n = Math.floor((e.clientHeight + 1) / (parseFloat(getComputedStyle(e).lineHeight) || 1e9));
     e.classList.add('c' + Math.max(0, Math.min(n, 5)));
   }
+  lblGrow(el, LBL_GROW, 1.6);
+  lblGrow(el, '.l-b, .l-addr, .l-sost', 1.5); // строка калорий упёрлась в QR, а место ещё есть — дальше растут телефон и адрес (у контейнера — состав)
   el.classList.remove('measure');
   document.body.classList.add('lblprint');
   window.addEventListener('afterprint', lblCleanup, { once: true });
