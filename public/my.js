@@ -435,7 +435,7 @@ function vBuy() {
 }
 /* ---------- подбор рациона: анкета и рекомендация ---------- */
 const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
-const MEALS_O = [['full', 'Весь день', '4–5 приёмов'], ['ou', 'Обед и ужин', ''], ['brk', 'Завтрак и перекус', '']];
+const MEALS_O = [['full', 'Весь день', '4–5 приёмов']]; // «Обед и ужин» и «Завтрак и перекус» убраны (1.37.0): подбираем рацион только на весь день
 const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
   ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
 const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n, h]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${n}</span>${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div>`;
@@ -458,7 +458,7 @@ function advice() {
     <p class="small mute">Ответьте на несколько вопросов — посчитаем норму калорий и подскажем, какой рацион подходит.</p>
     <form class="form" data-form="prefs" novalidate>
       <div class="f wide">Ваша цель${seg('goal', GOAL_O, c.goal || '')}</div>
-      <div class="f wide">Что привозить${seg('meals', MEALS_O, c.pref_meals || 'full', 'wraps')}</div>
+      <div class="f wide">Что привозить${seg('meals', MEALS_O, 'full', 'wraps')}</div>
       <div class="f wide">Пол${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], c.sex || '')}</div>
       <label class="f">Возраст, лет<input name="age" inputmode="numeric" maxlength="3" value="${esc(c.age || '')}"></label>
       <label class="f">Рост, см<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(c.height_cm || '')}"></label>

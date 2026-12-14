@@ -137,8 +137,9 @@ test('подбор рациона: запрос со страницы и обы�
   assert.ok(j.html.includes(`https://app.test/my?plan=${j.plan}&amp;lang=en`) || j.html.includes(`https://app.test/my?plan=${j.plan}&lang=en`));
   assert.ok(j.html.includes('Order meals'));
   assert.ok(!/[А-Яа-яЁё]/.test(j.html), 'ответ по-английски');
-  // без тела — по цели; обед и ужин — Duo
-  assert.equal(JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=ou')).body).plan, 'ou');
+  // без тела — по цели; «Обед и ужин» убран: старая ссылка с meals=ou — рацион на весь день, как без него
+  assert.equal(JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=ou')).body).plan, JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=full')).body).plan);
+  assert.notEqual(JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=brk')).body).plan, 'brk');
   // неполные данные тела — понятная ошибка
   const bad = JSON.parse((await get('/api/site/pick?lang=ru&goal=lose&sex=f&age=30')).body);
   assert.equal(bad.ok, false);
@@ -147,6 +148,9 @@ test('подбор рациона: запрос со страницы и обы�
   const page = await get('/?goal=gain&meals=full');
   assert.match(page.body, /Вам подходит/);
   assert.match(page.body, /<input type="radio" name="goal" value="gain" checked>/);
+  // «Что привозить» — только «Весь день, 4–5 приёмов», он и выбран
+  assert.match(page.body, /<input type="radio" name="meals" value="full" checked>/);
+  assert.equal((page.body.match(/name="meals"/g) || []).length, 1);
 });
 
 test('адреса сайта: www, кабинет, файлы, robots, sitemap, проверка здоровья', async () => {

@@ -208,10 +208,12 @@ test('подбор рациона: по цели, по норме калорий
   // набор массы — самый лёгкий не ниже нормы (2300 → «Ritmo Max», 2250)
   r = await nig('POST', '/api/my/prefs', { cid, goal: 'gain', meals: 'full' });
   assert.deepEqual([r.body.rec.k, r.body.rec.target], ['max', 2300]);
-  // только обед и ужин — «Ritmo Duo», остальное своё
+  // «Обед и ужин» из анкеты убран: ответ со старой страницы (meals: 'ou') — рацион на весь день, без ошибки
   r = await nig('POST', '/api/my/prefs', { cid, goal: 'keep', meals: 'ou' });
-  assert.equal(r.body.rec.k, 'ou');
-  assert.match(r.body.rec.why, /обед и ужин, ~820 ккал. Остальное — ~1 230 ккал/);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.rec.meals, 'full');
+  assert.ok(!['ou', 'brk'].includes(r.body.rec.k));
+  assert.equal(db.get('SELECT pref_meals FROM clients WHERE id = ?', cid).pref_meals, 'full');
   assert.equal((await nig('POST', '/api/my/prefs', { cid, goal: 'lose', meals: 'full' })).status, 200);
 });
 

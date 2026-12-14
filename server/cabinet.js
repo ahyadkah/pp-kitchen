@@ -191,7 +191,9 @@ function subsOf(cl, c) {
 
 // ================= подбор рациона =================
 const GOAL_N = { lose: 'Похудеть', keep: 'Держать вес', gain: 'Набрать массу' };
-const MEALS_PREF = ['full', 'ou', 'brk'];
+/* Анкета подбирает рацион только на весь день (с 1.37.0). «Обед и ужин» (Duo) и «Завтрак и перекус» (Morning) из неё убраны —
+   их по-прежнему можно купить из списка рационов. Старый ответ из открытой давно страницы (ou / brk) считаем «весь день». */
+const MEALS_PREF = ['full'], MEALS_OLD = ['ou', 'brk'];
 const kc = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const kgs = (v) => String(Math.round(Math.abs(v) * 10) / 10).replace('.', ',');
 /** Рацион под анкету клиента: цель, какие приёмы пищи нужны, а если есть пол, возраст, рост, вес и активность —
@@ -204,11 +206,6 @@ function recommend(cl, c) {
   const out = (k, why, x = {}) => ({ k, name: dom.PLAN_N[k], kcal: +c.kcal[k], goal, meals, precise: !!n, target: n ? n.target : null, tdee: n ? n.tdee : null,
     bmi: n ? Math.round(n.bmi * 10) / 10 : null, warn: n ? n.warn : [], why, ...x });
   const norm = n ? `Ваша норма — около ${kc(n.target)} ккал в день${n.goal === 'lose' ? ` (на 20% меньше, чем вы тратите, — ~${kc(n.tdee)})` : n.goal === 'gain' ? ` (на 12% больше, чем вы тратите, — ~${kc(n.tdee)})` : ''}.` : '';
-  if (meals !== 'full') {
-    if (!sell(meals)) return null;
-    const part = +c.kcal[meals];
-    return out(meals, `${norm} «${dom.PLAN_N[meals]}» — ${meals === 'ou' ? 'обед и ужин' : 'завтрак и перекус'}, ~${kc(part)} ккал.${n ? ` Остальное — ~${kc(Math.max(0, n.target - part))} ккал — ваши приёмы пищи.` : ''}`.trim());
-  }
   if (!n) {
     const k = [{ lose: 'lite', keep: 'bal', gain: 'max' }[goal], 'bal', ...dom.PLANS].find((x) => sell(x) && dom.MEALS_N[x] >= 4);
     if (!k) return null;
@@ -228,7 +225,7 @@ function recommend(cl, c) {
 function savePrefs(ctx) {
   const cl = profile(ctx.my, ctx.body.cid), b = ctx.body;
   const goal = V.oneOf(b, 'goal', dom.GOALS, { label: 'Цель' });
-  const meals = V.oneOf(b, 'meals', MEALS_PREF, { label: 'Приёмы пищи' });
+  const meals = MEALS_OLD.includes(b.meals) ? 'full' : V.oneOf(b, 'meals', MEALS_PREF, { label: 'Приёмы пищи' });
   const has = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => b[k] !== undefined && b[k] !== null && b[k] !== '');
   let body = null;
   if (has) {

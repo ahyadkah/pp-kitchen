@@ -31,7 +31,7 @@ const MEALS_T = { mini: 'завтрак, перекус, обед, ужин', li
 const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, полдник, ужин';
 /** Подбор рациона: те же вопросы и слова, что в кабинете. */
 const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
-const MEALS_O = [['full', 'Весь день', '4–5 приёмов'], ['ou', 'Обед и ужин', ''], ['brk', 'Завтрак и перекус', '']];
+const MEALS_O = [['full', 'Весь день', '4–5 приёмов']]; // «Обед и ужин» и «Завтрак и перекус» убраны (1.37.0): подбираем рацион только на весь день
 const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
   ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
 
@@ -110,7 +110,7 @@ const int = (v, a, b) => { const n = Number(String(v == null ? '' : v).replace('
 /** Ответы анкеты (из адреса страницы или запроса /api/site/pick) → рекомендация той же функцией, что в кабинете. */
 function pick(q, c = dom.cfg()) {
   const f = {
-    goal: dom.GOALS.includes(q.goal) ? q.goal : '', meals: ['full', 'ou', 'brk'].includes(q.meals) ? q.meals : 'full',
+    goal: dom.GOALS.includes(q.goal) ? q.goal : '', meals: 'full', // старые ссылки с meals=ou / brk тоже ведут к рациону на весь день
     sex: ['m', 'f'].includes(q.sex) ? q.sex : '', age: String(q.age || '').slice(0, 3), height_cm: String(q.height_cm || '').slice(0, 3), weight_kg: String(q.weight_kg || '').slice(0, 5),
     activity: dom.ACTS.includes(q.activity) ? q.activity : 'low',
   };
