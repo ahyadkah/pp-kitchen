@@ -348,3 +348,18 @@ form.fitonly .addrf{display:none}
 .tnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 .tnav .btn{white-space:nowrap;min-width:0;padding-left:4px;padding-right:4px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
 .musw .mchip{background:var(--surface);border:1px solid var(--line)}.musw .mchip.ok{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
+
+/* ---------- свои напоминания (1.43.0) ---------- */
+.remday{list-style:none;margin:10px 0 8px;padding:0;display:grid;gap:8px}
+.remday li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--soft)}
+.remday .tm{font-variant-numeric:tabular-nums;font-size:16px;min-width:46px}
+.remday li.late:not(.ok) .tm{color:var(--amber)}
+.remday li.ok{opacity:.7}
+.remday li.ok .btn{background:var(--brand-soft);color:var(--brand);border-color:transparent}
+.remlist .feb{align-items:center}
+.remf:not(:has(input[name=freq][value=week]:checked)) .rwd{display:none}
+.rtimes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-top:6px}
+.rtimes input{min-width:0;font-variant-numeric:tabular-nums}
+.rtimes input[hidden]{display:none}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.qchips .btn{min-height:34px;font-size:13.5px}

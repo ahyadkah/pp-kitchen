@@ -11,6 +11,7 @@ const dom = require('./domain');
 const notices = require('./notices');
 const i18n = require('./i18n');
 const FIT = require('../public/fitdata.js');
+const rems = require('./rems');
 
 const cab = () => require('./cabinet'); // кабинет подключает трекер в своём расписании — берём его лениво
 const nowIso = () => time.nowIso();
@@ -173,6 +174,7 @@ function state(ctx) {
   return {
     today: T, profile: profileOf(cl), norm, days: totals(food, ritmo, from, T), food, ritmo, weights: weights.map((w) => ({ ...w, by_client: !!w.by_client })), body,
     workouts: ws.filter((w) => w.ended_at), live, ex: exStats(cl.id), week: weekOf(cl, T, norm), lastWeek: weekOf(cl, time.addDays(T, -7), norm), recent,
+    rems: rems.list(cl.id), remDay: rems.dayOf(cl.id, T),
     bodyKg: bodyKgOf(cl.id), sub: !!db.get("SELECT 1 FROM subs WHERE client_id = ? AND deleted_at IS NULL AND demo = 0 LIMIT 1", cl.id),
   };
 }
@@ -253,6 +255,8 @@ function saveProgram(ctx) {
   auth.audit(null, 'fit_program', 'client', cl.id, 'ok', { level: o.level, place: o.place, days: n });
   return { ok: true, program: o, train_days: daysOf(days), plan: FIT.program(o, n) };
 }
+/** Свои напоминания (витамины, лекарства) — server/rems.js. */
+const remSave = (ctx) => rems.save(ctx, clientOf), remDel = (ctx) => rems.del(ctx, clientOf), remTake = (ctx) => rems.take(ctx, clientOf);
 /** Дни тренировок отдельно — с экрана «Тренировки» или главного. */
 function setDays(ctx) {
   const cl = clientOf(ctx, ctx.body.cid);
@@ -537,6 +541,6 @@ function offer(ctx) {
 }
 
 module.exports = {
-  state, day, saveProfile, saveProgram, setDays, setRemind, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
+  state, day, saveProfile, saveProgram, setDays, setRemind, remSave, remDel, remTake, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
   due, tick, users, offer, normOf, ritmoDays, weekOf, weekText, nextGoal, kOf, MEALS,
 };

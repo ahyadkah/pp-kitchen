@@ -503,3 +503,60 @@
 Справочник упражнений ¦ Mashqlar ma’lumotnomasi ¦ Exercise guide
 Техника по шагам, частые ошибки и какие мышцы работают. ¦ Qadamma-qadam texnika, ko‘p uchraydigan xatolar va qaysi mushaklar ishlashi. ¦ Step-by-step technique, common mistakes and the muscles worked.
 Ничего не нашлось. ¦ Hech narsa topilmadi. ¦ Nothing found.
+
+# 1.43.0 — свои напоминания
+Автонапоминания включены ¦ Avtomatik eslatmalar yoqilgan ¦ Auto reminders are on
+Автонапоминания выключены ¦ Avtomatik eslatmalar o‘chirilgan ¦ Auto reminders are off
+Витамины и лекарства ¦ Vitaminlar va dorilar ¦ Vitamins and medicines
+Добавьте напоминание — пришлём уведомление в нужное время. ¦ Eslatma qo‘shing — kerakli vaqtda bildirishnoma yuboramiz. ¦ Add a reminder and we will notify you at the right time.
+Приём на сегодня ¦ Bugungi qabul ¦ Today’s doses
+Принял ¦ Qabul qildim ¦ Taken
+Отметил: принято ¦ Belgilandi: qabul qilindi ¦ Marked as taken
+Все напоминания ¦ Barcha eslatmalar ¦ All reminders
+Напоминания ¦ Eslatmalar ¦ Reminders
+Мои напоминания ¦ Mening eslatmalarim ¦ My reminders
+Витамины, БАДы, лекарства, протеин — название, доза и время. В нужное время придёт уведомление, а на главной появится {1}. ¦ Vitaminlar, BFQlar, dorilar, protein — nomi, dozasi va vaqti. Kerakli vaqtda bildirishnoma keladi, bosh sahifada esa {1} paydo bo‘ladi. ¦ Vitamins, supplements, medicines, protein — name, dose and time. You get a notification at the right time, and {1} appears on the home screen.
+Включите, чтобы напоминания приходили на телефон в нужное время. ¦ Eslatmalar telefonga kerakli vaqtda kelishi uchun yoqing. ¦ Turn on to get reminders on your phone at the right time.
+Напоминания придут на этот телефон в нужное время. ¦ Eslatmalar shu telefonga kerakli vaqtda keladi. ¦ Reminders will come to this phone at the right time.
+Новое напоминание ¦ Yangi eslatma ¦ New reminder
+Витамины, БАДы, лекарства, протеин ¦ Vitaminlar, BFQlar, dorilar, protein ¦ Vitamins, supplements, medicines, protein
+Что принимать ¦ Nima ichish kerak ¦ What to take
+Например: Витамин D ¦ Masalan: D vitamini ¦ For example: Vitamin D
+Витамин D ¦ D vitamini ¦ Vitamin D
+Омега-{1} ¦ Omega-{1} ¦ Omega-{1}
+Магний ¦ Magniy ¦ Magnesium
+Протеин ¦ Protein ¦ Protein
+Креатин ¦ Kreatin ¦ Creatine
+Железо ¦ Temir ¦ Iron
+Лекарство ¦ Dori ¦ Medicine
+Доза ¦ Doza ¦ Dose
+Например: {1} капсула, {2} г, {3} г ¦ Masalan: {1} kapsula, {2} g, {3} g ¦ For example: {1} capsule, {2} g, {3} g
+Сколько раз в день ¦ Kuniga necha marta ¦ Times a day
+Время приёма {1} ¦ {1}-qabul vaqti ¦ Dose time {1}
+Как часто ¦ Qanchalik tez-tez ¦ How often
+Каждый день ¦ Har kuni ¦ Every day
+Через день ¦ Kunora ¦ Every other day
+По будням ¦ Ish kunlari ¦ On weekdays
+По дням недели ¦ Hafta kunlari bo‘yicha ¦ On set weekdays
+Дни недели ¦ Hafta kunlari ¦ Weekdays
+Начало ¦ Boshlanishi ¦ Start
+Конец курса ¦ Kurs oxiri ¦ Course end
+Конец курса можно не указывать — напоминания будут, пока вы их не удалите. ¦ Kurs oxirini ko‘rsatmasangiz ham bo‘ladi — eslatmalar ularni o‘chirmaguningizcha keladi. ¦ You can leave the end date empty — reminders continue until you delete them.
+до {1} ¦ {1} gacha ¦ until {1}
+Напишите, что принимать ¦ Nima ichishni yozing ¦ Write what to take
+Укажите время каждого приёма ¦ Har bir qabul vaqtini ko‘rsating ¦ Set a time for each dose
+Отметьте дни недели ¦ Hafta kunlarini belgilang ¦ Pick the weekdays
+Напоминание добавлено ¦ Eslatma qo‘shildi ¦ Reminder added
+Напоминание сохранено ¦ Eslatma saqlandi ¦ Reminder saved
+Напоминание удалено ¦ Eslatma o‘chirildi ¦ Reminder deleted
+Напоминание не найдено ¦ Eslatma topilmadi ¦ Reminder not found
+Укажите время приёма ¦ Qabul vaqtini ko‘rsating ¦ Set the dose time
+Не больше {1} приёмов в день ¦ Kuniga {1} martadan ko‘p emas ¦ No more than {1} doses a day
+Время в формате {1}:{2} ¦ Vaqt {1}:{2} formatida ¦ Time as {1}:{2}
+Конец курса раньше начала ¦ Kurs oxiri boshlanishidan oldin ¦ The course ends before it starts
+Не больше {1} напоминаний ¦ {1} tadan ko‘p eslatma bo‘lmaydi ¦ No more than {1} reminders
+Отметить можно за сегодня или вчера ¦ Faqat bugun yoki kecha uchun belgilash mumkin ¦ You can only mark today or yesterday
+Такого приёма нет в расписании ¦ Jadvalda bunday qabul yo‘q ¦ This dose is not in the schedule
+Напоминание · {1}:{2} ¦ Eslatma · {1}:{2} ¦ Reminder · {1}:{2}
+Пора принять: {1}, {2}. Отметьте в кабинете, когда примете. ¦ Qabul qilish vaqti: {1}, {2}. Qabul qilgach, kabinetda belgilang. ¦ Time to take {1}, {2}. Mark it in your account once taken.
+Пора принять: {1}. Отметьте в кабинете, когда примете. ¦ Qabul qilish vaqti: {1}. Qabul qilgach, kabinetda belgilang. ¦ Time to take {1}. Mark it in your account once taken.

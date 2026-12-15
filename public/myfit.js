@@ -37,7 +37,7 @@
     }
     const reset = () => { S.f = null; S.fdays = {}; };
     /** Экраны трекера: им нужны данные /api/my/fit. */
-    const TABS_F = new Set(['home', 'food', 'train', 'body']);
+    const TABS_F = new Set(['home', 'food', 'train', 'body', 'rem']);
     const T = () => S.f.today;
     /** Еда за день: свои записи и рацион Ritmo (последние 28 дней пришли сразу, старше — по запросу). */
     function dayData(d) {
@@ -82,6 +82,7 @@
     const home = () => shell(vHome);
     const food = () => shell(() => `<div class="mhead"><h1>Питание</h1></div>${needIntro()}${vFood()}${vStats()}`);
     const train = () => shell(vTrain);
+    const rem = () => shell(vRem);
     const body = () => shell(() => `<div class="mhead brow"><button class="iconbtn sm" type="button" data-tab="home" aria-label="На главную">${ic('left')}</button><h1>Вес и замеры</h1></div>${vBody()}`);
 
     /* ---------- знакомство ---------- */
@@ -126,7 +127,7 @@
     function vHome() {
       const f = S.f, Td = T();
       return `<div class="mhead hhead"><p class="mute">${WDF[wd(Td)]}, ${esc(fdl(Td))}</p><h1>${greet()}, <span data-raw>${esc(f.profile.name || '')}</span>!</h1></div>
-        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${weightCard()}${subCard()}${weekCard()}${remCard()}`;
+        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${remDayCard()}${weightCard()}${subCard()}${weekCard()}${remCard()}`;
     }
     /** Какой сегодня день: тренировка (по выбранным дням), выходной, тренировка уже сделана или идёт. */
     function dayCard() {
@@ -200,8 +201,52 @@
     function remCard() {
       const f = S.f, pushOn = S.d.push && S.d.push.n > 0;
       if (!f.profile.done) return '';
-      return `<section class="card"><div class="row"><b class="sp">Напоминания ${f.profile.remind ? 'включены' : 'выключены'}</b><button class="btn sm" type="button" data-act="f-remind">${f.profile.remind ? 'Выключить' : 'Включить'}</button></div>
+      return `<section class="card"><div class="row"><b class="sp">${f.profile.remind ? 'Автонапоминания включены' : 'Автонапоминания выключены'}</b><button class="btn sm" type="button" data-act="f-remind">${f.profile.remind ? 'Выключить' : 'Включить'}</button></div>
           <p class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.${f.profile.remind && !pushOn ? ' Чтобы они приходили на телефон, включите уведомления в разделе Новости.' : ''}</p></section>`;
+    }
+    /* ---------- свои напоминания: витамины, БАДы, лекарства ---------- */
+    const FREQ = [['day', 'Каждый день'], ['alt', 'Через день'], ['wd', 'По будням'], ['week', 'По дням недели']];
+    const QUICK = ['Витамин D', 'Омега-3', 'Магний', 'Протеин', 'Креатин', 'Железо', 'Лекарство'];
+    const DEF_T = { 1: ['09:00'], 2: ['09:00', '21:00'], 3: ['08:00', '14:00', '20:00'], 4: ['08:00', '12:00', '16:00', '20:00'], 5: ['08:00', '11:00', '14:00', '17:00', '20:00'], 6: ['07:00', '10:00', '13:00', '16:00', '19:00', '22:00'] };
+    const remTxt = (r) => [r.freq === 'week' ? r.wdays.map((d) => DOW[d - 1]).join(', ') : OPT(FREQ, r.freq), r.times.join(', '), r.end ? `до ${fdl(r.end)}` : ''].filter(Boolean).join(' · ');
+    /** Приём на сегодня — на главной: время, что и сколько, «принял». */
+    function remDayCard() {
+      const list = S.f.remDay || [];
+      if (!list.length) return (S.f.rems || []).length ? '' : `<section class="card row remcta"><span class="sp"><b>Витамины и лекарства</b><br><span class="small mute">Добавьте напоминание — пришлём уведомление в нужное время.</span></span>
+        <button class="btn sm" type="button" data-act="f-remadd">${ic('plus', 's')} Добавить</button></section>`;
+      const done = list.filter((x) => x.taken).length, now = new Date().toTimeString().slice(0, 5);
+      return `<section class="card"><div class="row"><h2 class="sp">Приём на сегодня</h2><span class="small mute">${done} из ${list.length}</span></div>
+        <ul class="remday">${list.map((x) => `<li class="${x.taken ? 'ok' : x.time < now ? 'late' : ''}"><b class="tm">${esc(x.time)}</b><span class="sp"><span data-raw>${esc(x.name)}</span>${x.dose ? `<br><span class="small mute" data-raw>${esc(x.dose)}</span>` : ''}</span>
+          <button class="btn sm${x.taken ? ' on' : ''}" type="button" data-act="f-remtake" data-id="${esc(x.id)}" data-time="${esc(x.time)}" data-taken="${x.taken ? 1 : ''}" aria-pressed="${x.taken}">${x.taken ? `${ic('check', 's')} Принял` : 'Принял'}</button></li>`).join('')}</ul>
+        <button class="btn ghost sm" type="button" data-tab="rem">Все напоминания ${ic('right', 's')}</button></section>`;
+    }
+    function vRem() {
+      const rs = S.f.rems || [];
+      return `<div class="mhead brow"><button class="iconbtn sm" type="button" data-tab="home" aria-label="На главную">${ic('left')}</button><h1>Напоминания</h1></div>
+        <section class="card" data-push="rem">${h.pushCard ? h.pushCard('rem') : ''}</section>
+        <section class="card"><div class="row"><h2 class="sp">Мои напоминания</h2><button class="btn pri sm" type="button" data-act="f-remadd">${ic('plus', 's')} Добавить</button></div>
+          ${rs.length ? `<ul class="list remlist">${rs.map((r) => `<li><button type="button" class="feb" data-act="f-remedit" data-id="${esc(r.id)}"><span class="sp"><b data-raw>${esc(r.name)}</b>${r.dose ? ` <span class="small mute" data-raw>· ${esc(r.dose)}</span>` : ''}<br>
+            <span class="small mute">${esc(remTxt(r))}</span></span>${ic('edit', 's')}</button></li>`).join('')}</ul>`
+          : '<p class="small mute">Витамины, БАДы, лекарства, протеин — название, доза и время. В нужное время придёт уведомление, а на главной появится «Приём на сегодня».</p>'}</section>
+        ${remCard()}`;
+    }
+    function remSheet(id) {
+      const r = id ? (S.f.rems || []).find((x) => x.id === id) : null, n = r ? r.times.length : 1, ts = r ? r.times : DEF_T[1];
+      sheet(`<div class="sh"><div><h2 id="sh-title">${r ? 'Напоминание' : 'Новое напоминание'}</h2><div class="sub">Витамины, БАДы, лекарства, протеин</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <form class="form remf mt" data-form="f-rem" novalidate>${r ? `<input type="hidden" name="id" value="${esc(r.id)}">` : ''}
+          <label class="f wide">Что принимать<input name="name" maxlength="60" required value="${esc(r ? r.name : '')}" placeholder="Например: Витамин D"></label>
+          ${r ? '' : `<div class="wide qchips">${QUICK.map((q) => `<button type="button" class="btn sm" data-act="f-remq" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+          <label class="f wide">Доза<input name="dose" maxlength="40" value="${esc(r ? r.dose : '')}" placeholder="Например: 1 капсула, 5 г, 30 г"></label>
+          <div class="f wide">Сколько раз в день${seg('n', [1, 2, 3, 4, 5, 6].map((k) => [String(k), String(k)]), String(n))}</div>
+          <div class="f wide">Во сколько<div class="rtimes">${[0, 1, 2, 3, 4, 5].map((i) => `<input type="time" name="t${i}" value="${esc(ts[i] || DEF_T[6][i])}"${i >= n ? ' hidden' : ''} aria-label="Время приёма ${i + 1}">`).join('')}</div></div>
+          <div class="f wide">Как часто${seg('freq', FREQ, r ? r.freq : 'day', 'wraps')}</div>
+          <div class="f wide rwd">Дни недели<div class="seg days" role="group">${DOW.map((nm, i) => `<label class="btn"><input type="checkbox" class="vh" name="wdays" value="${i + 1}"${r && r.wdays.includes(i + 1) ? ' checked' : ''}><span>${nm}</span></label>`).join('')}</div></div>
+          <label class="f">Начало<input type="date" name="start" value="${esc(r ? r.start : T())}"></label>
+          <label class="f">Конец курса<input type="date" name="end" value="${esc(r && r.end ? r.end : '')}"></label>
+          <p class="hint wide">Конец курса можно не указывать — напоминания будут, пока вы их не удалите.</p>
+          <p class="err wide" hidden></p>
+          <div class="wide row"><button class="btn pri" type="submit">Сохранить</button>${r ? `<span class="sp"></span><button class="btn ghost danger sm" type="button" data-act="f-remdel" data-id="${esc(r.id)}">Удалить</button>` : ''}</div>
+        </form>`);
     }
     /** Графики калорий и белка за 14 дней — внизу «Питания». */
     function vStats() {
@@ -654,6 +699,9 @@
       if (a === 'f-noprog') { S.fprog = false; h.redraw(); window.scrollTo(0, 0); return; }
       if (a === 'f-progall') return progSheet();
       if (a === 'f-guide') return guideSheet(d.ex);
+      if (a === 'f-remadd') return remSheet(null);
+      if (a === 'f-remedit') return remSheet(d.id);
+      if (a === 'f-remq') { const i = $('#sheet input[name=name]'); if (i) { i.value = t.textContent.trim(); i.focus(); } return; } // название — на языке кабинета, как на кнопке
       if (a === 'f-xset') { if (S.fpick && S.frepl && d.ex !== S.frepl) S.fskip = [...(S.fskip || []), S.frepl]; S.frepl = null; S.fx = d.ex; S.fpick = false; h.redraw(); const i = $('form[data-form=f-set] input[name=reps]'); if (i) i.scrollIntoView({ block: 'center' }); return; }
       if (a === 'f-rest') { if (!S.rest) return; if (+d.s === 0) { S.rest = null; const r = $('#rest'); if (r) r.hidden = true; return; } S.rest.until += +d.s * 1000; S.rest.total = Math.max(10, S.rest.total + +d.s); S.rest.done = false; const r = $('#rest'); if (r) { r.innerHTML = restHtml(); paint(r); } return; }
       t.disabled = true;
@@ -674,6 +722,14 @@
           S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await refresh();
           if (r.empty) return toast('Пустая тренировка не сохранена');
           return summarySheet(r.summary);
+        }
+        if (a === 'f-remtake') {
+          const r = await api('POST', '/api/my/fit/rem/take', withCid({ id: d.id, time: d.time, undo: !!d.taken }));
+          S.f.remDay = r.day; h.redraw(); if (!d.taken) toast('Отметил: принято'); return;
+        }
+        if (a === 'f-remdel') {
+          if (!t.dataset.sure) { t.dataset.sure = '1'; t.disabled = false; t.textContent = 'Точно удалить?'; return; }
+          await api('POST', '/api/my/fit/rem/delete', withCid({ id: d.id })); closeSheet(); await refresh(); toast('Напоминание удалено'); return;
         }
         if (a === 'f-wcancel') {
           if (!t.dataset.sure) { t.dataset.sure = '1'; t.disabled = false; t.textContent = 'Точно удалить?'; return; }
@@ -729,6 +785,14 @@
           await api('POST', '/api/my/fit/program', withCid({ ...data, train_days: days, limits: fd.getAll('limits').join(',') }));
           S.fprog = false; S.tv = 'today'; await refresh(); window.scrollTo(0, 0); progSheet('Программа готова'); return;
         }
+        if (kind === 'f-rem') {
+          const fd = new FormData(f), n = +fd.get('n') || 1, times = [...Array(n).keys()].map((i) => fd.get('t' + i)).filter(Boolean);
+          if (!String(data.name || '').trim()) throw new Error('Напишите, что принимать');
+          if (times.length < n) throw new Error('Укажите время каждого приёма');
+          if (data.freq === 'week' && !fd.getAll('wdays').length) throw new Error('Отметьте дни недели');
+          await api('POST', '/api/my/fit/rem', withCid({ id: data.id, name: data.name, dose: data.dose, times: times.join(','), freq: data.freq || 'day', wdays: fd.getAll('wdays').join(','), start: data.start, end: data.end }));
+          closeSheet(); await refresh(); toast(data.id ? 'Напоминание сохранено' : 'Напоминание добавлено'); return;
+        }
         if (kind === 'f-wquick') {
           if (num(data.kg) === null) throw new Error('Впишите вес, например 72,5');
           await api('POST', '/api/my/fit/body', withCid({ date: T(), kg: data.kg })); await refresh(); toast(`Записал: ${kg1(num(data.kg))} кг`); return;
@@ -757,6 +821,12 @@
     }
     function input(t) {
       if (t.name === 'xq') { xFilter(t.value); return true; }
+      if (t.name === 'n' && t.form && t.form.dataset.form === 'f-rem') {
+        const n = +t.value; for (let i = 0; i < 6; i++) { const x = t.form.elements['t' + i]; if (x) x.hidden = i >= n; }
+        if (!t.form.dataset.touched) for (let i = 0; i < n; i++) t.form.elements['t' + i].value = DEF_T[n][i];
+        return true;
+      }
+      if (t.form && t.form.dataset.form === 'f-rem' && /^t\d$/.test(t.name)) { t.form.dataset.touched = '1'; return true; }
       if (t.name === 'fq' && S.fadd) { S.fadd.q = t.value; const l = $('#flist'); if (l) l.innerHTML = foodList(t.value); return true; }
       if (t.form && (t.form.dataset.form === 'f-food' || t.form.dataset.form === 'f-food-edit')) { preview(); return true; }
       return false;
@@ -767,6 +837,6 @@
       sheet(`<div class="sh"><div><h2 id="sh-title">Дни тренировок</h2><div class="sub">${DAYS_HINT[p.train_week] || 'Между тренировками лучше оставлять день отдыха'}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
         <form class="stack mt" data-form="f-days" novalidate>${daysPick(p.train_days || [])}<p class="err" hidden></p><button class="btn pri" type="submit">Сохранить</button></form>`);
     }
-    return { home, food, train, body, TABS_F, after, load, reset, click, submit, input };
+    return { home, food, train, body, rem, TABS_F, after, load, reset, click, submit, input };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

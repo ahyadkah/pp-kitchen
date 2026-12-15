@@ -168,7 +168,7 @@ const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' :
 const app = $('#app');
 /* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
 function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
-const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin }) : null;
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin, pushCard: (k) => pushCard(k) }) : null;
 let toastT = null;
 function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -292,8 +292,8 @@ function renderRegister() {
 /* Меню: Главная · Питание · Тренировки · Подписка · Новости. «Купить» — вторая вкладка «Подписки», «Вес и замеры» — с главной. */
 const TABS = FIT ? [['home', 'Главная', 'home'], ['food', 'Питание', 'food'], ['train', 'Тренировки', 'fit'], ['sub', 'Подписка', 'sub'], ['inbox', 'Новости', 'bell']]
   : [['sub', 'Подписка', 'sub'], ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
-const ROUTES = new Set([...TABS.map(([k]) => k), 'sub', 'buy', 'inbox', ...(FIT ? ['body'] : [])]);
-const NAV_OF = { buy: 'sub', body: 'home' }; // какой пункт меню подсвечивать
+const ROUTES = new Set([...TABS.map(([k]) => k), 'sub', 'buy', 'inbox', ...(FIT ? ['body', 'rem'] : [])]);
+const NAV_OF = { buy: 'sub', body: 'home', rem: 'home' }; // какой пункт меню подсвечивать
 const navOf = (t) => (FIT ? NAV_OF[t] || t : t);
 function render() {
   const d = S.d;
@@ -315,13 +315,13 @@ function render() {
 /** Над «Подпиской» и «Купить» — переключатель между ними. */
 const subNav = () => (FIT ? `<div class="seg tnav subnav" role="tablist">${[['sub', 'Моя подписка'], ['buy', 'Купить']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${S.tab === k ? ' on' : ''}" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('')}</div>` : '');
 function view() {
-  return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), inbox: vInbox })[S.tab]();
+  return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), rem: () => FIT.rem(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), inbox: vInbox })[S.tab]();
 }
 function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
 function after() {
   for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
   if (S.tab === 'inbox' && S.d.unread) markRead();
-  if (S.tab === 'inbox') pushPaint();
+  if (S.tab === 'inbox' || S.tab === 'rem') pushPaint();
   if (FIT && FIT.TABS_F.has(S.tab)) FIT.after();
   // пришли с сайта с выбранным рационом — показываем его карточку
   if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
@@ -498,7 +498,7 @@ function payBtns() {
 function vInbox() {
   const ns = S.d.notices;
   return `<div class="mhead"><h1>Новости</h1><p class="mute">Доставка, оплата, окончание подписки.</p></div>
-  <section class="card" id="push">${pushCard()}</section>
+  <section class="card" id="push" data-push="news">${pushCard()}</section>
   ${ns.length ? `<section class="card"><ul class="list nl">${ns.map((n) => `<li class="${n.read ? '' : 'new'}"><div class="nh"><span class="t">${esc(n.title)}</span><span class="small mute">${esc(when(n.created_at))}</span></div>${n.body ? `<p class="small">${esc(n.body)}</p>` : ''}</li>`).join('')}</ul></section>`
     : '<div class="empty">Пока новостей нет. Здесь появятся сообщения о доставке и оплате.</div>'}`;
 }
@@ -510,22 +510,24 @@ const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notif
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let pushSub = null;
-function pushCard() {
+/** Карточка уведомлений; rem — в «Напоминаниях» (свои тексты). */
+function pushCard(kind) {
+  const rem = kind === 'rem';
   if (!pushOK) {
     if (isIOS && !standalone()) return `<h2>Уведомления на телефон</h2><p class="small">На iPhone уведомления работают, когда кабинет добавлен на экран «Домой»:</p>
       <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmo с экрана «Домой» и включите уведомления здесь.</li></ol>`;
     return '<h2>Уведомления на телефон</h2><p class="small mute">Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS.</p>';
   }
   if (Notification.permission === 'denied') return '<h2>Уведомления на телефон</h2><p class="small">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</p>';
-  return pushSub ? `<div class="row"><span class="sp"><b>Уведомления включены</b><br><span class="small mute">Сообщим о доставке и окончании подписки.</span></span>
+  return pushSub ? `<div class="row"><span class="sp"><b>Уведомления включены</b><br><span class="small mute">${rem ? 'Напоминания придут на этот телефон в нужное время.' : 'Сообщим о доставке и окончании подписки.'}</span></span>
       <button class="btn sm" type="button" data-act="push-test">Проверить</button><button class="btn ghost sm" type="button" data-act="push-off">Выключить</button></div>`
-    : `<div class="row"><span class="sp"><b>Уведомления на телефон</b><br><span class="small mute">Сообщим, когда везём питание и когда подписка заканчивается.</span></span>
+    : `<div class="row"><span class="sp"><b>Уведомления на телефон</b><br><span class="small mute">${rem ? 'Включите, чтобы напоминания приходили на телефон в нужное время.' : 'Сообщим, когда везём питание и когда подписка заканчивается.'}</span></span>
       <button class="btn pri sm" type="button" data-act="push-on">${ic('bell', 's')} Включить</button></div>`;
 }
 async function pushPaint() {
   if (!pushOK) return;
   try { const reg = await navigator.serviceWorker.ready; pushSub = await reg.pushManager.getSubscription(); } catch (_) { pushSub = null; }
-  const el = $('#push'); if (el) el.innerHTML = pushCard();
+  for (const el of $$('[data-push]')) el.innerHTML = pushCard(el.dataset.push);
 }
 const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 async function pushOn() {

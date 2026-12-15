@@ -201,6 +201,48 @@ test('справочник: у каждого упражнения есть ри
   assert.equal((map.match(/class="bm-2"/g) || []).length, 1);
 });
 
+test('свои напоминания: расписание, «принял», push в нужное время один раз', async () => {
+  const rems = require('../server/rems');
+  const T = time.today();
+  assert.equal((await fitter('POST', '/api/my/fit/rem', { name: '', times: '09:00' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/rem', { name: 'Витамин D', times: '25:00' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/rem', { name: 'Витамин D', times: '09:00', freq: 'week' })).status, 400); // без дней недели
+  assert.equal((await fitter('POST', '/api/my/fit/rem', { name: 'Витамин D', times: '09:00', start: T, end: time.addDays(T, -1) })).status, 400);
+  const a = (await fitter('POST', '/api/my/fit/rem', { name: 'Омега-3', dose: '2 капсулы', times: '20:00,08:00,08:00' })).body.rem;
+  assert.deepEqual(a.times, ['08:00', '20:00']);
+  // через день — от даты начала
+  const b = (await fitter('POST', '/api/my/fit/rem', { name: 'Магний', times: '22:00', freq: 'alt', start: time.addDays(T, -1) })).body.rem;
+  // по дням недели: сегодня (среда) и пятница
+  const c = (await fitter('POST', '/api/my/fit/rem', { name: 'Протеин', dose: '30 г', times: '11:00', freq: 'week', wdays: '3,5' })).body.rem;
+  assert.deepEqual(c.wdays, [3, 5]);
+  let st = (await fitter('GET', '/api/my/fit')).body;
+  assert.equal(st.rems.length, 3);
+  assert.deepEqual(st.remDay.map((x) => `${x.time} ${x.name}`), ['08:00 Омега-3', '11:00 Протеин', '20:00 Омега-3']); // магний — завтра
+  assert.ok(rems.dueOn({ start_date: T, end_date: null, freq: 'alt', wdays: '' }, time.addDays(T, 2)));
+  assert.ok(!rems.dueOn({ start_date: T, end_date: null, freq: 'wd', wdays: '' }, time.addDays(T, 3))); // суббота
+  // принял и отменил
+  let r = await fitter('POST', '/api/my/fit/rem/take', { id: a.id, time: '08:00' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.day.find((x) => x.time === '08:00').taken, true);
+  assert.equal((await fitter('POST', '/api/my/fit/rem/take', { id: a.id, time: '09:30' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/rem/take', { id: b.id, time: '22:00' })).status, 400); // сегодня не по расписанию
+  // push: напоминание создано в 10:00 по Ташкенту — за прошедшее 08:00 push не шлём (сразу отмечено); в 11:10 — протеин
+  const sent = () => db.all("SELECT rem_id, time FROM fit_rem_marks WHERE sent_at IS NOT NULL AND date = ?", T).map((x) => x.time).sort();
+  time.setTestNow(T + 'T06:10:00Z'); // 11:10
+  await rems.tick();
+  assert.deepEqual(sent(), ['08:00', '11:00']);
+  await rems.tick(); // второй раз не шлём
+  assert.equal(db.get("SELECT count(*) AS n FROM fit_rem_marks WHERE time = '11:00'").n, 1);
+  time.setTestNow(T + 'T15:45:00Z'); // 20:45 — больше 30 минут после 20:00, уже не шлём
+  await rems.tick();
+  assert.deepEqual(sent(), ['08:00', '11:00']);
+  time.setTestNow('2027-02-03T05:00:00Z');
+  // чужое не удалить, своё — удаляется вместе с отметками
+  assert.equal((await nig('POST', '/api/my/fit/rem/delete', { id: a.id })).status, 404);
+  for (const x of [a, b, c]) assert.equal((await fitter('POST', '/api/my/fit/rem/delete', { id: x.id })).status, 200);
+  assert.equal(db.get('SELECT count(*) AS n FROM fit_rem_marks').n, 0);
+});
+
 test('активность по шагам и тренировкам', () => {
   assert.equal(FIT.actOf('lt5', '0'), 'min');
   assert.equal(FIT.actOf('8to12', '1-2'), 'mid');

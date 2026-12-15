@@ -160,6 +160,9 @@ route('POST', '/api/my/fit/profile', (c) => fit.saveProfile(c), MY);
 route('POST', '/api/my/fit/remind', (c) => fit.setRemind(c), MY);
 route('POST', '/api/my/fit/days', (c) => fit.setDays(c), MY);
 route('POST', '/api/my/fit/program', (c) => fit.saveProgram(c), MY);
+route('POST', '/api/my/fit/rem', (c) => fit.remSave(c), MY);
+route('POST', '/api/my/fit/rem/delete', (c) => fit.remDel(c), MY);
+route('POST', '/api/my/fit/rem/take', (c) => fit.remTake(c), MY);
 route('POST', '/api/my/fit/food', (c) => fit.addFood(c), MY);
 route('POST', '/api/my/fit/food/edit', (c) => fit.editFood(c), MY);
 route('POST', '/api/my/fit/food/delete', (c) => fit.delFood(c), MY);
@@ -365,6 +368,7 @@ function startScheduler() {
     system.dailyBackupIfDue(logFn);
     dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message)));
     cabinet.tick().catch((e) => logFn('Уведомления: ' + (e && e.message)));
+    require('./rems').tick().catch((e) => logFn('Напоминания: ' + (e && e.message)));
   };
   tick();
   timer = setInterval(tick, 60000);
