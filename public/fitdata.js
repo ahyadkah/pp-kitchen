@@ -276,7 +276,7 @@
     return ['min', 'low', 'low', 'mid', 'mid', 'high', 'max'][s + t];
   }
   const ACT_K = { min: 1.2, low: 1.375, mid: 1.55, high: 1.725, max: 1.9 };
-  /** Белок: 1,8–2 г на кг целевого веса (без цели — текущего). */
+  /** Белок: 1,8–2 г на кг желаемого веса (если не указан — текущего). */
   function protein(targetKg) { const w = +targetKg; return w > 0 ? [Math.round(w * 1.8), Math.round(w * 2)] : null; }
   const r1 = (v) => Math.round(v * 10) / 10;
   /** КБЖУ порции продукта из базы на grams граммов. */

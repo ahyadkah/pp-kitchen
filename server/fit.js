@@ -67,7 +67,7 @@ function ritmoDays(cl, from, to, c = dom.cfg()) {
 }
 
 // ================= нормы =================
-/** Норма калорий (та же формула, что подбор рациона) и белок 1,8–2 г на кг целевого веса. Объяснение — одной-двумя строками. */
+/** Норма калорий (та же формула, что подбор рациона) и белок 1,8–2 г на кг желаемого веса. Объяснение — одной-двумя строками. */
 function normOf(cl) {
   const n = dom.bodyNorm(cl);
   if (!n) return null;
@@ -77,7 +77,7 @@ function normOf(cl) {
   if (n.goal === 'lose') why.push(n.target > Math.round(n.tdee * 0.8 / 10) * 10 ? `Для похудения — минус 20%, но не ниже ${nf(n.floor)} ккал: ${nf(n.target)} ккал.` : `Для похудения — минус 20%: ${nf(n.target)} ккал.`);
   else if (n.goal === 'gain') why.push(`Для набора — плюс 12%: ${nf(n.target)} ккал.`);
   else why.push('Чтобы держать вес — столько же.');
-  why.push(`Белок ${prot[0]}–${prot[1]} г: 1,8–2 г на кг ${+cl.target_kg > 0 ? 'целевого' : 'текущего'} веса (${kgs(tw)} кг).`);
+  why.push(`Белок ${prot[0]}–${prot[1]} г: 1,8–2 г на кг ${+cl.target_kg > 0 ? 'желаемого' : 'текущего'} веса (${kgs(tw)} кг).`);
   return { kcal: n.target, tdee: n.tdee, bmr: n.bmr, k: n.k, goal: n.goal, protein: prot, why, warn: n.warn };
 }
 
@@ -193,7 +193,7 @@ function putWeight(cid, date, kg) {
     ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg, by_client = 1`, uuid(), cid, date, kg, nowIso());
   dom.syncWeight(cid);
 }
-/** Знакомство: пол, возраст, рост, вес натощак, обхваты, цель и целевой вес, шаги, тренировки, что обычно ест, запреты. */
+/** Знакомство: пол, возраст, рост, вес натощак, обхваты, цель и желаемый вес, шаги, тренировки, что обычно ест, запреты. */
 function saveProfile(ctx) {
   const cl = clientOf(ctx, ctx.body.cid), b = ctx.body, T = time.today();
   const sex = V.oneOf(b, 'sex', ['m', 'f'], { label: 'Пол' });
@@ -202,7 +202,7 @@ function saveProfile(ctx) {
   const kg = num(b, 'weight_kg', 'Вес, кг', 30, 300);
   if (kg === null) throw err.validation('Вес: обязательное поле', { weight_kg: 'required' });
   const goal = V.oneOf(b, 'goal', dom.GOALS, { label: 'Цель' });
-  const target = num(b, 'target_kg', 'Целевой вес, кг', 30, 300);
+  const target = num(b, 'target_kg', 'Желаемый вес, кг', 30, 300);
   const steps = V.oneOf(b, 'steps', FIT.STEPS.map(([k]) => k), { label: 'Шаги в день' });
   const train = V.oneOf(b, 'train_week', FIT.TRAIN.map(([k]) => k), { label: 'Тренировки' });
   const usual = V.str(b, 'usual_food', { max: 400, label: 'Что обычно едите', required: false });

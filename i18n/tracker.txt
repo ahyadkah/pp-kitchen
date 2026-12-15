@@ -28,8 +28,8 @@
 Ответьте на несколько вопросов — посчитаем вашу норму калорий и белка. Дальше трекер будет считать за вас. ¦ Bir nechta savolga javob bering — kaloriya va oqsil me’yoringizni hisoblaymiz. Keyin treker o‘zi hisoblaydi. ¦ Answer a few questions and we’ll calculate your calorie and protein targets. After that the tracker does the counting.
 Поменяли вес, цель или режим — пересчитаем норму. ¦ Vazn, maqsad yoki rejim o‘zgardimi — me’yorni qayta hisoblaymiz. ¦ Changed your weight, goal or routine? We’ll recalculate your targets.
 Вес натощак, кг ¦ Nahorgi vazn, kg ¦ Fasted weight, kg
-Целевой вес, кг ¦ Maqsad vazn, kg ¦ Target weight, kg
-От целевого веса считаем белок: {1}–{2} г на килограмм. ¦ Oqsilni maqsad vazndan hisoblaymiz: har kilogrammga {1}–{2} g. ¦ Protein is based on your target weight: {1}–{2} g per kilogram.
+Желаемый вес, кг ¦ Istagan vazningiz, kg ¦ Desired weight, kg
+Сколько хотите весить. От этого веса считаем белок: {1}–{2} г на килограмм. ¦ Qancha vazn bo‘lishini xohlaysiz. Oqsilni shu vazndan hisoblaymiz: har kilogrammga {1}–{2} g. ¦ How much you’d like to weigh. Protein is based on this weight: {1}–{2} g per kilogram.
 Сколько шагов в день ¦ Kuniga necha qadam ¦ Steps per day
 меньше {1} ¦ {1} dan kam ¦ under {1}
 больше {1} ¦ {1} dan ko‘p ¦ over {1}
@@ -63,7 +63,7 @@
 Для похудения — минус {1}%, но не ниже {2} ккал: {3} ккал. ¦ Ozish uchun — minus {1}%, lekin {2} kkal dan kam emas: {3} kkal. ¦ To lose weight: minus {1}% but not below {2} kcal, so {3} kcal.
 Для набора — плюс {1}%: {2} ккал. ¦ Massa uchun — plus {1}%: {2} kkal. ¦ To gain weight: plus {1}%, {2} kcal.
 Чтобы держать вес — столько же. ¦ Vaznni saqlash uchun — shuncha. ¦ To keep your weight — the same.
-Белок {1}–{2} г: {3}–{4} г на кг целевого веса ({5} кг). ¦ Oqsil {1}–{2} g: maqsad vaznning har kg iga {3}–{4} g ({5} kg). ¦ Protein {1}–{2} g: {3}–{4} g per kg of target weight ({5} kg).
+Белок {1}–{2} г: {3}–{4} г на кг желаемого веса ({5} кг). ¦ Oqsil {1}–{2} g: istagan vazningizning har kg iga {3}–{4} g ({5} kg). ¦ Protein {1}–{2} g: {3}–{4} g per kg of your desired weight ({5} kg).
 Белок {1}–{2} г: {3}–{4} г на кг текущего веса ({5} кг). ¦ Oqsil {1}–{2} g: hozirgi vaznning har kg iga {3}–{4} g ({5} kg). ¦ Protein {1}–{2} g: {3}–{4} g per kg of current weight ({5} kg).
 Не хватает данных для нормы. ¦ Me’yor uchun ma’lumot yetarli emas. ¦ Not enough data to calculate your targets.
 Заполнить ¦ To‘ldirish ¦ Fill in

@@ -72,7 +72,7 @@ test('регистрация «только трекер»: без адреса,
   assert.equal(st.sub, false);
 });
 
-test('знакомство: норма по Миффлину — Сан Жеору, белок 1,8–2 г на кг целевого веса, активность по шагам и тренировкам', async () => {
+test('знакомство: норма по Миффлину — Сан Жеору, белок 1,8–2 г на кг желаемого веса, активность по шагам и тренировкам', async () => {
   assert.equal((await fitter('POST', '/api/my/fit/profile', { sex: 'm', age: 30, height_cm: 180 })).status, 400);
   const r = await fitter('POST', '/api/my/fit/profile', { sex: 'm', age: 30, height_cm: 180, weight_kg: '90', goal: 'lose', target_kg: '80', steps: '5to8', train_week: '3-4',
     waist: '96', chest: '104', hip: '60', biceps: '36', usual_food: 'плов, лагман, чай с сахаром', allergy: 'орехи' });
@@ -83,7 +83,7 @@ test('знакомство: норма по Миффлину — Сан Жеор
   assert.equal(r.body.norm.kcal, 2330);
   assert.deepEqual(r.body.norm.protein, [144, 160]);
   assert.match(r.body.norm.why.join(' '), /1 880 ккал × активность 1,55 = 2 910 ккал/);
-  assert.match(r.body.norm.why.join(' '), /Белок 144–160 г: 1,8–2 г на кг целевого веса \(80 кг\)/);
+  assert.match(r.body.norm.why.join(' '), /Белок 144–160 г: 1,8–2 г на кг желаемого веса \(80 кг\)/);
   const c = db.get('SELECT * FROM clients WHERE id = ?', fitId);
   assert.equal(c.activity, 'mid');
   assert.equal(c.weight_kg, 90);

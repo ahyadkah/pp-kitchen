@@ -88,8 +88,8 @@
         <label class="f">Рост, см<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(p.height_cm ?? '')}"></label>
         ${inp('weight_kg', 'Вес натощак, кг', p.weight_kg ? kg1(p.weight_kg) : '')}
         <div class="f wide">Цель${seg('goal', GOAL_O, p.goal)}</div>
-        ${inp('target_kg', 'Целевой вес, кг', p.target_kg ? kg1(p.target_kg) : '', ' placeholder="необязательно"')}
-        <p class="hint wide">От целевого веса считаем белок: 1,8–2 г на килограмм.</p>
+        ${inp('target_kg', 'Желаемый вес, кг', p.target_kg ? kg1(p.target_kg) : '', ' placeholder="необязательно"')}
+        <p class="hint wide">Сколько хотите весить. От этого веса считаем белок: 1,8–2 г на килограмм.</p>
         <div class="f wide">Сколько шагов в день${seg('steps', R.STEPS, p.steps, 'wraps')}</div>
         <div class="f wide">Тренировки в неделю${seg('train_week', R.TRAIN, p.train_week, 'wraps')}</div>
         ${done ? '' : `<div class="f wide"><b class="fsub">Обхваты, см</b><span class="hint">Необязательно, но так виден прогресс, даже когда вес стоит.</span></div>
