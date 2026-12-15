@@ -102,7 +102,8 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 /* язык */
 .lsel{font:inherit;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 11px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);flex:none;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;transition:box-shadow .15s}
 .lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;color:var(--mute);transition:transform .18s}
-.lsel:hover,.lsel:focus-visible,.lsel[aria-expanded=true]{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
+.lsel:focus-visible,.lsel[aria-expanded=true]{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
+@media (hover:hover){.lsel:hover{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}}
 .lsel[aria-expanded=true] .dn{transform:rotate(180deg);color:var(--brand)}
 .lmenu{width:244px;max-width:calc(100vw - 16px)}
 .lmenu .lm-h{padding:8px 12px 6px;font-size:12.5px;line-height:1.35;color:var(--mute)}
@@ -194,7 +195,7 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 .feb .i,.fi .i{flex:none;color:var(--mute)}
 .fl>li:has(.feb),.fl>li:has(.fi){padding:0}
 .fl .feb,.fl .fi{padding:10px 0}
-.fi:hover .t,.feb:hover .t{color:var(--brand)}
+@media (hover:hover){.fi:hover .t,.feb:hover .t{color:var(--brand)}}
 .addother{justify-self:start}
 /* добавить еду */
 .ftabs{gap:6px}
@@ -469,3 +470,10 @@ html.sheet-open,html.sheet-open body{overflow:hidden;overscroll-behavior:none}
 .fxp.r{width:11px;height:11px;border-radius:50%}
 .hero .big span[data-count],.tile.bal .big span[data-count],.ring .rv b{font-variant-numeric:tabular-nums}
 .prow>.sp>.linkbtn{justify-self:start;margin-top:4px;padding:4px 0}
+/* 1.47.1: заголовок окна с крестиком — над прокруткой */
+#sh-head{flex:none;padding:24px 24px 12px;border-bottom:1px solid transparent;transition:border-color .2s}
+#sh-head.sc{border-bottom-color:var(--line)}
+#sh-head .sh,#sh-head .phead{margin:0}
+.sheet.has-head #sh-body{padding-top:8px}
+.sheet:focus{outline:none}
+@media (max-width:640px){#sh-head{padding:18px 16px 10px}.sheet.has-head #sh-body{padding-top:6px}}

@@ -312,7 +312,7 @@ function render() {
     </header>
     <main class="mcontent" id="view">${view()}</main>
     <nav class="mnav" aria-label="Разделы">${TABS.map(([k, n, i]) => `<button type="button" data-tab="${k}"${navOf(S.tab) === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'inbox' && d.unread ? '<b class="dot"></b>' : ''}</button>`).join('')}</nav>
-    <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
+    <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title" tabindex="-1"><div id="sh-head" hidden></div><div id="sh-body"></div></div></div>
   </div>`;
   after();
 }
@@ -712,17 +712,33 @@ async function markRead() {
 /** Окно снизу. Новое окно открывается с начала; перерисовка открытого (выбор в списке) оставляет прокрутку на месте.
     Пока окно открыто, страница под ним не прокручивается (на iPhone жест иначе уходит странице). */
 function sheet(html) {
-  const w = $('#sheet'), b = $('#sh-body'), fresh = w.hidden;
-  b.innerHTML = html; w.hidden = false;
+  const w = $('#sheet'), b = $('#sh-body'), hd = $('#sh-head'), fresh = w.hidden;
+  b.innerHTML = html;
+  // заголовок с крестиком — над прокруткой: всегда на месте, и нажатие на крестик не уходит на остановку прокрутки
+  const top = b.firstElementChild, head = !!(hd && top && top.matches('.sh, .phead') && top.querySelector('[data-act=close]'));
+  if (hd) { if (head) hd.replaceChildren(top); else hd.replaceChildren(); hd.hidden = !head; $('.sheet', w).classList.toggle('has-head', head); }
+  w.hidden = false;
   document.documentElement.classList.add('sheet-open');
-  if (fresh) { b.scrollTop = 0; const f = $('#sh-body button, #sh-body a'); if (f) f.focus({ preventScroll: true }); }
+  // фокус — на само окно (для клавиатуры и экранного диктора), без рамки на кнопке: на телефоне она выглядела как «наведение»
+  if (fresh) { b.scrollTop = 0; if (hd) hd.classList.remove('sc'); $('.sheet', w).focus({ preventScroll: true }); }
 }
-function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; document.documentElement.classList.remove('sheet-open'); }
+function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; const hd = $('#sh-head'); if (hd) { hd.replaceChildren(); hd.hidden = true; } document.documentElement.classList.remove('sheet-open'); }
+/* Крестик закрывает окно сразу, как палец отпустил его (не дожидаясь «клика»): на iPhone клик иногда не приходит —
+   первое касание засчитывается как «наведение» или окно ещё доезжает. Клик, который придёт следом, гасим, чтобы он не нажал то, что было под окном. */
+let closeDown = null, closeXY = null, eatClick = 0;
+document.addEventListener('pointerdown', (e) => { eatClick = 0; closeDown = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null; closeXY = [e.clientX, e.clientY]; }, true);
+document.addEventListener('pointerup', (e) => {
+  const c = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null;
+  if (c && c === closeDown && Math.hypot(e.clientX - closeXY[0], e.clientY - closeXY[1]) < 14 && !$('#sheet').hidden) { closeSheet(); eatClick = Date.now() + 600; }
+  closeDown = null;
+}, true);
+document.addEventListener('click', (e) => { if (eatClick && Date.now() < eatClick) { eatClick = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 /* анимация человечка в окне упражнения на время прокрутки замирает — iPhone не дёргает прокрутку перерисовкой */
 let figT = null;
 const figs = (on) => { for (const s of $$('#sh-body svg.xfig')) { try { if (on) s.unpauseAnimations(); else s.pauseAnimations(); } catch (_) { /* нет SMIL */ } } };
 document.addEventListener('touchstart', (e) => { if (e.target.closest && e.target.closest('#sh-body')) { clearTimeout(figT); figs(false); } }, { passive: true });
-document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'sh-body') { clearTimeout(figT); figs(false); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 500); } }, { passive: true, capture: true });
+document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'sh-body') { const hd = $('#sh-head'); if (hd) hd.classList.toggle('sc', e.target.scrollTop > 4); }
+  if (e.target && e.target.id === 'sh-body') { clearTimeout(figT); figs(false); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 500); } }, { passive: true, capture: true });
 document.addEventListener('touchend', () => { clearTimeout(figT); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 700); }, { passive: true });
 function profileSheet() {
   const c = S.d.client, addr = [c.district, c.addr].filter(Boolean).join(', '), snd = window.RtSound ? RtSound.on : null;
@@ -743,7 +759,7 @@ function profileSheet() {
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти из кабинета</button>`);
 }
 /** Радость: звук и салют (оплата, оформление, смена рациона). */
-const yay = (sound) => { if (window.RtSound) RtSound.play(sound); if (window.RtFx) setTimeout(() => RtFx.celebrate($('#sh-body h2') || null, 48), 120); };
+const yay = (sound) => { if (window.RtSound) RtSound.play(sound); if (window.RtFx) setTimeout(() => RtFx.celebrate($('#sheet h2') || null, 48), 120); };
 const contactBtns = () => (S.d.contact ? `<a class="btn sm" href="${esc(telHref(S.d.contact))}">${ic('phone', 's')} Позвонить</a>` : '');
 /** Возврат из Payme или Click: ждём подтверждения оплаты от платёжной системы. */
 async function paidFlow(no) {
