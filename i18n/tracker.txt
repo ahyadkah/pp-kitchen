@@ -568,3 +568,18 @@
 Включить звуки ¦ Ovozlarni yoqish ¦ Turn sounds on
 Подход записан, отдых закончился, тренировка завершена, белок добран ¦ Yondashuv yozildi, dam olish tugadi, mashg‘ulot yakunlandi, oqsil to‘plandi ¦ Set logged, rest over, workout done, protein reached
 Белок на сегодня добран! ¦ Bugungi oqsil to‘plandi! ¦ Protein goal reached for today!
+
+# 1.44.1 — профиль и уведомления
+Уведомления ¦ Bildirishnomalar ¦ Notifications
+На этот телефон ¦ Shu telefonga ¦ To this phone
+Доставка, оплата, окончание подписки и ваши напоминания ¦ Yetkazib berish, to‘lov, obuna tugashi va eslatmalaringiz ¦ Delivery, payment, subscription end and your reminders
+Уведомления на этот телефон ¦ Shu telefonga bildirishnomalar ¦ Notifications to this phone
+Автонапоминания трекера ¦ Treker avtomatik eslatmalari ¦ Tracker auto reminders
+Отправить проверочное уведомление ¦ Sinov bildirishnomasini yuborish ¦ Send a test notification
+Чтобы напоминания приходили на телефон, включите уведомления в разделе Новости. ¦ Eslatmalar telefonga kelishi uchun Yangiliklar bo‘limida bildirishnomalarni yoqing. ¦ To get reminders on your phone, turn on notifications in News.
+Рост, вес, цель, калории и белок ¦ Bo‘y, vazn, maqsad, kaloriya va oqsil ¦ Height, weight, goal, calories and protein
+Звуки ¦ Ovozlar ¦ Sounds
+Подход, отдых, конец тренировки, белок добран ¦ Yondashuv, dam olish, mashg‘ulot oxiri, oqsil to‘plandi ¦ Set, rest, workout end, protein reached
+Настраиваются в разделе Новости ¦ Yangiliklar bo‘limida sozlanadi ¦ Set up in News
+Позвонить нам ¦ Bizga qo‘ng‘iroq qilish ¦ Call us
+Выйти из кабинета ¦ Kabinetdan chiqish ¦ Sign out

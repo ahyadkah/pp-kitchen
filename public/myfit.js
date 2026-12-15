@@ -131,7 +131,7 @@
     function vHome() {
       const f = S.f, Td = T();
       return `<div class="mhead hhead"><p class="mute">${WDF[wd(Td)]}, ${esc(fdl(Td))}</p><h1>${greet()}, <span data-raw>${esc(f.profile.name || '')}</span>!</h1></div>
-        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${remDayCard()}${weightCard()}${subCard()}${weekCard()}${remCard()}`;
+        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${remDayCard()}${weightCard()}${subCard()}${weekCard()}`;
     }
     /** Какой сегодня день: тренировка (по выбранным дням), выходной, тренировка уже сделана или идёт. */
     function dayCard() {
@@ -203,12 +203,6 @@
           <div><span>Тренировок</span><b>${wk.workouts}</b>${wk.volume ? `<small>объём ${nf(wk.volume)} кг</small>` : ''}</div>
         </div></section>`;
     }
-    function remCard() {
-      const f = S.f, pushOn = S.d.push && S.d.push.n > 0;
-      if (!f.profile.done) return '';
-      return `<section class="card"><div class="row"><b class="sp">${f.profile.remind ? 'Автонапоминания включены' : 'Автонапоминания выключены'}</b><button class="btn sm" type="button" data-act="f-remind">${f.profile.remind ? 'Выключить' : 'Включить'}</button></div>
-          <p class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.${f.profile.remind && !pushOn ? ' Чтобы они приходили на телефон, включите уведомления в разделе Новости.' : ''}</p></section>`;
-    }
     /* ---------- свои напоминания: витамины, БАДы, лекарства ---------- */
     const FREQ = [['day', 'Каждый день'], ['alt', 'Через день'], ['wd', 'По будням'], ['week', 'По дням недели']];
     const QUICK = ['Витамин D', 'Омега-3', 'Магний', 'Протеин', 'Креатин', 'Железо', 'Лекарство'];
@@ -228,12 +222,11 @@
     function vRem() {
       const rs = S.f.rems || [];
       return `<div class="mhead brow"><button class="iconbtn sm" type="button" data-tab="home" aria-label="На главную">${ic('left')}</button><h1>Напоминания</h1></div>
-        <section class="card" data-push="rem">${h.pushCard ? h.pushCard('rem') : ''}</section>
+        <div data-pushhint></div>
         <section class="card"><div class="row"><h2 class="sp">Мои напоминания</h2><button class="btn pri sm" type="button" data-act="f-remadd">${ic('plus', 's')} Добавить</button></div>
           ${rs.length ? `<ul class="list remlist">${rs.map((r) => `<li><button type="button" class="feb" data-act="f-remedit" data-id="${esc(r.id)}"><span class="sp"><b data-raw>${esc(r.name)}</b>${r.dose ? ` <span class="small mute" data-raw>· ${esc(r.dose)}</span>` : ''}<br>
             <span class="small mute">${esc(remTxt(r))}</span></span>${ic('edit', 's')}</button></li>`).join('')}</ul>`
-          : '<p class="small mute">Витамины, БАДы, лекарства, протеин — название, доза и время. В нужное время придёт уведомление, а на главной появится «Приём на сегодня».</p>'}</section>
-        ${remCard()}`;
+          : '<p class="small mute">Витамины, БАДы, лекарства, протеин — название, доза и время. В нужное время придёт уведомление, а на главной появится «Приём на сегодня».</p>'}</section>`;
     }
     function remSheet(id) {
       const r = id ? (S.f.rems || []).find((x) => x.id === id) : null, n = r ? r.times.length : 1, ts = r ? r.times : DEF_T[1];
@@ -721,7 +714,6 @@
         if (a === 'f-part') { const r = await api('POST', '/api/my/fit/ritmo', withCid({ date: d.date, meal: d.meal, part: +d.p })); await refresh(); if (d.date === T()) saidDay(+d.p === 1 ? 'Отметил: съели всё' : +d.p === 0 ? 'Отметил: не ели' : 'Отметил: половину', r.day); return; }
         if (a === 'f-fdel') { const r = await api('POST', '/api/my/fit/food/delete', withCid({ id: d.id })); closeSheet(); await refresh(); saidDay('Удалил запись', r.day); return; }
         if (a === 'f-bdel') { await api('POST', '/api/my/fit/body/delete', withCid({ date: d.date })); await refresh(); toast('Запись удалена'); return; }
-        if (a === 'f-remind') { await api('POST', '/api/my/fit/remind', withCid({ on: !S.f.profile.remind })); await refresh(); toast(S.f.profile.remind ? 'Напоминания включены' : 'Напоминания выключены'); return; }
         if (a === 'f-wstart') { S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await api('POST', '/api/my/fit/workout', withCid(d.plan ? { plan_day: d.plan } : {})); await load(); h.go('train'); window.scrollTo(0, 0); return; }
         if (a === 'f-sdel') { await api('POST', '/api/my/fit/set/delete', withCid({ id: d.id })); await refresh(); return; }
         if (a === 'f-wfinish') {

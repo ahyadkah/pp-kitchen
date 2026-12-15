@@ -170,7 +170,7 @@ const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' :
 const app = $('#app');
 /* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
 function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
-const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin, pushCard: (k) => pushCard(k) }) : null;
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin }) : null;
 let toastT = null;
 function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -508,7 +508,7 @@ function payBtns() {
 function vInbox() {
   const ns = S.d.notices;
   return `<div class="mhead"><h1>Новости</h1><p class="mute">Доставка, оплата, окончание подписки.</p></div>
-  <section class="card" id="push" data-push="news">${pushCard()}</section>
+  <section class="card ncard" id="push" data-push>${notifCard()}</section>
   ${ns.length ? `<section class="card"><ul class="list nl">${ns.map((n) => `<li class="${n.read ? '' : 'new'}"><div class="nh"><span class="t">${esc(n.title)}</span><span class="small mute">${esc(when(n.created_at))}</span></div>${n.body ? `<p class="small">${esc(n.body)}</p>` : ''}</li>`).join('')}</ul></section>`
     : '<div class="empty">Пока новостей нет. Здесь появятся сообщения о доставке и оплате.</div>'}`;
 }
@@ -520,24 +520,31 @@ const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notif
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let pushSub = null;
-/** Карточка уведомлений; rem — в «Напоминаниях» (свои тексты). */
-function pushCard(kind) {
-  const rem = kind === 'rem';
-  if (!pushOK) {
-    if (isIOS && !standalone()) return `<h2>Уведомления на телефон</h2><p class="small">На iPhone уведомления работают, когда кабинет добавлен на экран «Домой»:</p>
-      <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmo с экрана «Домой» и включите уведомления здесь.</li></ol>`;
-    return '<h2>Уведомления на телефон</h2><p class="small mute">Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS.</p>';
+/** Переключатель «вкл/выкл». */
+const sw = (on, act, label) => `<button class="switch" type="button" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"><i></i></button>`;
+/** Уведомления — управление только здесь, в «Новостях»: этот телефон и автонапоминания трекера. */
+function notifCard() {
+  const c = S.d.client;
+  let phone;
+  if (!pushOK && isIOS && !standalone()) {
+    phone = `<div class="prow top"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b>
+      <span class="small mute">На iPhone уведомления работают, когда кабинет добавлен на экран «Домой»:</span>
+      <ol class="small steps"><li>Нажмите «Поделиться» внизу Safari.</li><li>Выберите «На экран „Домой“».</li><li>Откройте Ritmo с экрана «Домой» и включите уведомления здесь.</li></ol></span></div>`;
+  } else if (!pushOK) {
+    phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">Этот браузер не поддерживает уведомления. Новости всё равно будут здесь и в SMS.</span></span></div>`;
+  } else if (Notification.permission === 'denied') {
+    phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</span></span></div>`;
+  } else {
+    phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">Доставка, оплата, окончание подписки и ваши напоминания</span></span>${sw(pushSub, pushSub ? 'push-off' : 'push-on', 'Уведомления на этот телефон')}</div>`;
   }
-  if (Notification.permission === 'denied') return '<h2>Уведомления на телефон</h2><p class="small">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</p>';
-  return pushSub ? `<div class="row"><span class="sp"><b>Уведомления включены</b><br><span class="small mute">${rem ? 'Напоминания придут на этот телефон в нужное время.' : 'Сообщим о доставке и окончании подписки.'}</span></span>
-      <button class="btn sm" type="button" data-act="push-test">Проверить</button><button class="btn ghost sm" type="button" data-act="push-off">Выключить</button></div>`
-    : `<div class="row"><span class="sp"><b>Уведомления на телефон</b><br><span class="small mute">${rem ? 'Включите, чтобы напоминания приходили на телефон в нужное время.' : 'Сообщим, когда везём питание и когда подписка заканчивается.'}</span></span>
-      <button class="btn pri sm" type="button" data-act="push-on">${ic('bell', 's')} Включить</button></div>`;
+  const auto = FIT && c.fit_at ? `<div class="prow"><span class="pic">${ic('fit')}</span><span class="sp"><b>Автонапоминания трекера</b><span class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.</span></span>${sw(c.fit_remind, 'fremind', 'Автонапоминания трекера')}</div>` : '';
+  return `<h2>Уведомления</h2><div class="plist">${phone}${auto}</div>${pushOK && pushSub ? `<button class="btn ghost sm ntest" type="button" data-act="push-test">${ic('send', 's')} Отправить проверочное уведомление</button>` : ''}`;
 }
 async function pushPaint() {
-  if (!pushOK) return;
+  if (!pushOK) { for (const el of $$('[data-push]')) el.innerHTML = notifCard(); return; }
   try { const reg = await navigator.serviceWorker.ready; pushSub = await reg.pushManager.getSubscription(); } catch (_) { pushSub = null; }
-  for (const el of $$('[data-push]')) el.innerHTML = pushCard(el.dataset.push);
+  for (const el of $$('[data-push]')) el.innerHTML = notifCard();
+  for (const el of $$('[data-pushhint]')) el.innerHTML = pushSub ? '' : `<section class="card row"><span class="sp small">Чтобы напоминания приходили на телефон, включите уведомления в разделе Новости.</span><button class="btn sm" type="button" data-tab="inbox">Открыть</button></section>`;
 }
 const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 async function pushOn() {
@@ -568,15 +575,22 @@ async function markRead() {
 function sheet(html) { const w = $('#sheet'); $('#sh-body').innerHTML = html; w.hidden = false; const f = $('#sh-body button, #sh-body a'); if (f) f.focus(); }
 function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; }
 function profileSheet() {
-  const c = S.d.client;
-  sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-    <dl class="info-grid mt"><dt>Адрес</dt><dd data-raw>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd data-raw>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd data-raw>${esc(c.excl)}</dd>` : ''}</dl>
-    <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
-    ${FIT ? '<div class="row mt"><button class="btn" type="button" data-act="f-edit-profile">Мои данные и норма</button></div>' : ''}
-    ${window.RtSound ? `<div class="row mt"><span class="sp"><b>${RtSound.on ? 'Звуки включены' : 'Звуки выключены'}</b><br><span class="small mute">Подход записан, отдых закончился, тренировка завершена, белок добран</span></span>
-      <button class="btn sm" type="button" data-act="snd" aria-pressed="${RtSound.on}">${ic(RtSound.on ? 'vol' : 'mute', 's')} ${RtSound.on ? 'Выключить' : 'Включить'}</button></div>` : ''}
-    ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
-    <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
+  const c = S.d.client, addr = [c.district, c.addr].filter(Boolean).join(', '), snd = window.RtSound ? RtSound.on : null;
+  const go1 = (tag, attrs, icon, title, sub, raw) => `<${tag} class="prow" ${attrs}><span class="pic">${ic(icon)}</span><span class="sp"><b>${title}</b>${sub ? `<span class="small mute"${raw ? ' data-raw' : ''}>${sub}</span>` : ''}</span>${ic('right', 's')}</${tag}>`;
+  sheet(`<div class="phead"><span class="pava" data-raw>${esc(initials(c.name))}</span><div class="sp"><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div>
+      <button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    ${addr || c.mark || c.excl ? `<div class="plist">
+      ${addr || c.mark ? `<div class="prow top"><span class="pic">${ic('pin')}</span><span class="sp"><span class="small mute">Адрес доставки</span><b data-raw>${esc(addr || '—')}</b>${c.mark ? `<span class="small mute">Ориентир: <span data-raw>${esc(c.mark)}</span></span>` : ''}</span></div>` : ''}
+      ${c.excl ? `<div class="prow top"><span class="pic">${ic('food')}</span><span class="sp"><span class="small mute">Не едите</span><b data-raw>${esc(c.excl)}</b></span></div>` : ''}
+      <p class="pnote">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p></div>` : ''}
+    <div class="plist">
+      ${FIT ? go1('button', 'type="button" data-act="f-edit-profile"', 'fit', 'Мои данные и норма', 'Рост, вес, цель, калории и белок') : ''}
+      ${snd !== null ? `<div class="prow"><span class="pic">${ic(snd ? 'vol' : 'mute')}</span><span class="sp"><b>Звуки</b><span class="small mute">Подход, отдых, конец тренировки, белок добран</span></span>${sw(snd, 'snd', 'Звуки')}</div>` : ''}
+      ${go1('button', 'type="button" data-tab="inbox"', 'bell', 'Уведомления', 'Настраиваются в разделе Новости')}
+    </div>
+    ${S.d.contact ? `<div class="plist">${go1('a', `href="${esc(telHref(S.d.contact))}"`, 'phone', 'Позвонить нам', esc(phoneMask(S.d.contact).n === 9 ? phoneMask(S.d.contact).v : S.d.contact), true)}${go1('a', `href="${esc(tgHref(S.d.contact))}" target="_blank" rel="noopener"`, 'send', 'Написать в Telegram', '')}</div>` : ''}
+    ${!standalone() ? `<p class="ptip">${ic('info', 's')}<span>${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</span></p>` : ''}
+    <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти из кабинета</button>`);
 }
 const contactBtns = () => (S.d.contact ? `<a class="btn sm" href="${esc(telHref(S.d.contact))}">${ic('phone', 's')} Позвонить</a>` : '');
 /** Возврат из Payme или Click: ждём подтверждения оплаты от платёжной системы. */
@@ -626,6 +640,12 @@ document.addEventListener('click', async (e) => {
   try {
     if (a === 'push-on') { t.disabled = true; await pushOn(); }
     if (a === 'push-off') { t.disabled = true; await pushOff(); }
+    if (a === 'fremind') {
+      const on = !S.d.client.fit_remind; t.disabled = true;
+      await api('POST', '/api/my/fit/remind', { cid: S.cid, on });
+      S.d.client.fit_remind = on; if (S.f && S.f.profile) S.f.profile.remind = on;
+      toast(on ? 'Автонапоминания включены' : 'Автонапоминания выключены'); pushPaint();
+    }
     if (a === 'push-test') { const r = await api('POST', '/api/my/push/test'); toast(r.sent ? 'Отправили — уведомление сейчас придёт' : 'Не получилось — выключите и включите уведомления'); }
   } catch (err) { toast(err.message); t.disabled = false; }
 });

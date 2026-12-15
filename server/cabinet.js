@@ -476,7 +476,7 @@ function me(ctx) {
   return {
     ...base, cid,
     client: { id: cl.id, name: cl.name, first_name: cl.first_name || cl.name, last_name: cl.last_name || '', phone: cl.phone, district: cl.district, addr: cl.addr, mark: cl.mark, excl: cl.excl,
-      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '' },
+      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '', fit_at: cl.fit_at || null, fit_remind: !!cl.fit_remind },
     subs,
     weights: db.all('SELECT id, date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id).map((w) => ({ ...w, by_client: !!w.by_client })),
     notices: ns.map((n) => ({ ...n, read: !!n.read_at })), unread: db.get('SELECT count(*) AS n FROM notices WHERE client_id = ? AND read_at IS NULL', cl.id).n,
