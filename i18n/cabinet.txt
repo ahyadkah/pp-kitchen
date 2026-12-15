@@ -530,3 +530,15 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Не запустился фоновый обработчик уведомлений. Закройте кабинет полностью и откройте снова. ¦ Bildirishnomalar fon xizmati ishga tushmadi. Kabinetni to‘liq yoping va qayta oching. ¦ The notification background service didn’t start. Close the cabinet completely and open it again.
 Отправили ¦ Yubordik ¦ Sent
 Новый рацион {1} — с {2}. Первая доставка — {3} с {4}:{5} до {6}:{7}. С баланса: {8} сум. ¦ Yangi ratsion {1} — {2} dan. Birinchi yetkazish — {3}, {4}:{5} dan {6}:{7} gacha. Balansdan: {8} so‘m. ¦ New plan {1} from {2}. First delivery: {3}, {4}:{5}–{6}:{7}. From balance: {8} UZS.
+
+# 1.48.0 — оплата подписки с баланса
+Оплатить с баланса ¦ Balansdan to‘lash ¦ Pay from balance
+Оплатить {1} сум ¦ {1} so‘m to‘lash ¦ Pay {1} UZS
+Спишем с баланса: ¦ Balansdan yechamiz: ¦ We’ll deduct from balance:
+Оплачено с баланса ¦ Balansdan to‘landi ¦ Paid from balance
+Осталось оплатить: ¦ To‘lash qoldi: ¦ Left to pay:
+Останется оплатить: ¦ To‘lash qoladi: ¦ Will remain to pay:
+Подписка {1}: −{2} сум. На балансе — {3} сум. ¦ {1} obunasi: −{2} so‘m. Balansda — {3} so‘m. ¦ Subscription {1}: −{2} UZS. On balance — {3} UZS.
+Подписка {1}: −{2} сум. На балансе — {3} сум. Осталось оплатить: {4} сум. ¦ {1} obunasi: −{2} so‘m. Balansda — {3} so‘m. To‘lash qoldi: {4} so‘m. ¦ Subscription {1}: −{2} UZS. On balance — {3} UZS. Left to pay: {4} UZS.
+На балансе нет денег — пополните баланс ¦ Balansda pul yo‘q — balansni to‘ldiring ¦ There’s no money on your balance — top it up
+Подписка уже оплачена ¦ Obuna allaqachon to‘langan ¦ The subscription is already paid

@@ -263,3 +263,52 @@ test('баланс: поправка владельца, минус — снач
   assert.equal(db.get('SELECT credit FROM clients WHERE id = ?', id).credit, 1970000 - list);
   assert.equal(require('../server/change').payOf(ns), 'paid');
 });
+
+test('оплата подписки с баланса: владелец (полностью и частично), при оформлении и сам клиент в кабинете', async () => {
+  const a5 = agent();
+  const id = (await owner('POST', '/api/clients', { first_name: 'Сардор', phone: '+998 99 444 55 66', addr: 'ул. Мустакиллик, 3' })).body.id;
+  const credit = () => db.get('SELECT credit FROM clients WHERE id = ?', id).credit;
+  // долг 300 000, на балансе нет денег — нельзя
+  const s1 = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 3, start: '2027-02-10', price: 300000, pay: 'later' })).body.id;
+  assert.equal((await owner('POST', `/api/subs/${s1}/pay-balance`)).status, 400);
+  // на балансе 500 000 — оплачиваем полностью: цена → «оплачено заранее», в «Деньги» не пишется
+  await owner('POST', `/api/clients/${id}/balance`, { amount: 500000, note: 'Перевод' });
+  const r1 = await owner('POST', `/api/subs/${s1}/pay-balance`);
+  assert.equal(r1.status, 200, JSON.stringify(r1.body)); assert.deepEqual([r1.body.take, r1.body.left, r1.body.credit], [300000, 0, 200000]);
+  let s = subOf(s1);
+  assert.deepEqual([s.price, s.carry, s.collect, s.pay_method], [0, 300000, 0, 'баланс']);
+  assert.equal(change.payOf(s), 'paid');
+  assert.equal(db.all('SELECT * FROM payments WHERE ref_id = ? AND cancelled_at IS NULL', s1).length, 0);
+  assert.equal((await owner('POST', `/api/subs/${s1}/pay-balance`)).status, 400); // уже оплачена
+  assert.ok(db.get("SELECT 1 FROM notices WHERE client_id = ? AND title = 'Оплачено с баланса'", id));
+  // курьеру 350 000, на балансе 200 000 — частично: курьеру остаётся 150 000
+  const s2 = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 4, start: '2027-02-15', price: 350000, pay: 'courier' })).body.id;
+  const r2 = await owner('POST', `/api/subs/${s2}/pay-balance`);
+  assert.deepEqual([r2.body.take, r2.body.left, r2.body.credit], [200000, 150000, 0]);
+  s = subOf(s2);
+  assert.deepEqual([s.price, s.carry, s.collect, s.paid], [150000, 200000, 150000, 0]);
+  // остаток — обычной оплатой: в «Деньги» только остаток
+  assert.equal((await owner('POST', `/api/subs/${s2}/pay`, { paid: true, method: 'Click' })).status, 200);
+  assert.deepEqual(db.all('SELECT amount FROM payments WHERE ref_id = ? AND cancelled_at IS NULL', s2).map((x) => x.amount), [150000]);
+  // при оформлении: «С баланса», не хватает — остаток в долг
+  await owner('POST', `/api/clients/${id}/balance`, { amount: 100000 });
+  const c3 = await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 2, start: '2027-03-01', price: 180000, pay: 'balance' });
+  assert.equal(c3.status, 200, JSON.stringify(c3.body)); assert.deepEqual([c3.body.take, c3.body.left], [100000, 80000]);
+  s = subOf(c3.body.id);
+  assert.deepEqual([s.price, s.carry, s.paid], [80000, 100000, 0]);
+  assert.equal(credit(), 0);
+  // сам клиент в кабинете: деньги на балансе — оплачивает свой долг; чужую подписку — нельзя
+  await owner('POST', `/api/clients/${id}/balance`, { amount: 90000 });
+  await signIn(a5, '+998 99 444 55 66');
+  const me = (await a5('GET', '/api/my')).body;
+  assert.equal(me.subs.find((x) => x.id === c3.body.id).pay, 'debt');
+  assert.equal((await a5('POST', '/api/my/sub/pay-balance', { sub_id: s1 })).status, 400); // уже оплачена
+  const other = db.get('SELECT id FROM subs WHERE client_id <> ? LIMIT 1', id).id;
+  assert.equal((await a5('POST', '/api/my/sub/pay-balance', { sub_id: other })).status, 404);
+  const r4 = await a5('POST', '/api/my/sub/pay-balance', { sub_id: c3.body.id });
+  assert.equal(r4.status, 200, JSON.stringify(r4.body)); assert.deepEqual([r4.body.take, r4.body.left, r4.body.credit], [80000, 0, 10000]);
+  s = subOf(c3.body.id);
+  assert.deepEqual([s.price, s.carry, s.pay_method], [0, 180000, 'баланс']);
+  assert.equal((await a5('GET', '/api/my')).body.subs.find((x) => x.id === c3.body.id).pay, 'paid');
+  assert.deepEqual(db.all("SELECT amount FROM balance_ops WHERE client_id = ? AND kind = 'buy' ORDER BY created_at, rowid", id).map((x) => x.amount), [-300000, -200000, -100000, -80000]);
+});

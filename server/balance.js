@@ -89,4 +89,47 @@ function ownerAdjust(me, id, body) {
   });
 }
 
-module.exports = { add, opsOf, state, checkoutFor, topup, fulfillTopup, refundTopup, ownerAdjust, MIN_TOPUP };
+/**
+ * Оплатить подписку с баланса клиента (владелец в программе или сам клиент в кабинете). Внутри транзакции вызывающего.
+ * Сколько осталось оплатить: неоплаченная — цена (в том числе «курьеру»), оплаченная с доплатой курьеру — доплата.
+ * С баланса берём, сколько есть, но не больше долга: эта часть переходит из цены в «оплачено заранее» (carry), курьеру — меньше.
+ * В «Деньги» не пишется: деньги поступили раньше (пополнение) или владелец записал их сам.
+ * by: { staffId } — владелец, { client: true } — клиент. Возвращает { take, left, credit }.
+ */
+function paySub(sid, by = {}) {
+  const dom = require('./domain');
+  const s = db.get('SELECT * FROM subs WHERE id = ? AND deleted_at IS NULL', String(sid || ''));
+  if (!s) throw err.notFound('Подписка не найдена');
+  const cl = db.get('SELECT * FROM clients WHERE id = ?', s.client_id);
+  const due = s.paid ? (s.collect || 0) : (s.price || 0);
+  if (!(due > 0)) throw err.validation('Подписка уже оплачена');
+  const cr = cl.credit || 0;
+  if (cr <= 0) throw err.validation(by.client ? 'На балансе нет денег — пополните баланс' : 'На балансе клиента нет денег');
+  const take = Math.min(cr, due), left = due - take, t = nowIso(), name = dom.PLAN_N[s.plan] || s.plan;
+  const price = s.price - take, carry = (s.carry || 0) + take, collect = Math.max(0, (s.collect || 0) - take);
+  const method = !s.paid && !left ? 'баланс' : s.pay_method;
+  const line = `${by.client ? 'Клиент оплатил в кабинете' : 'Оплачено'} с баланса: ${fmt(take)} сум${left ? `, осталось оплатить ${fmt(left)} сум` : ''}`;
+  db.run("UPDATE subs SET price = ?, carry = ?, collect = ?, pay_method = ?, note = trim(note || CASE WHEN note = '' THEN '' ELSE char(10) END || ?), updated_at = ? WHERE id = ?",
+    price, carry, collect, method, line + '.', t, s.id);
+  const credit = add(cl.id, -take, 'buy', `Оплата подписки «${name}»`, s.id, by.staffId || null);
+  db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), cl.id, time.today(), `«${name}»: ${line.charAt(0).toLowerCase() + line.slice(1)}. На балансе — ${fmt(credit)} сум`, by.staffId || null, t);
+  const n = notices.add(cl.id, { kind: 'balance', ref: `pay:${s.id}:${t}`, title: 'Оплачено с баланса',
+    body: `Подписка «${name}»: −${fmt(take)} сум. На балансе — ${fmt(credit)} сум.` + (left ? ` Осталось оплатить: ${fmt(left)} сум.` : '') });
+  if (n && !by.client) setImmediate(() => notices.deliver(n).catch(() => {}));
+  dom.bump(); auth.audit(by.staffId || null, 'sub_pay_balance', 'sub', s.id, 'ok', { take, left, by: by.client ? 'client' : 'owner' });
+  return { ok: true, take, left, credit };
+}
+/** Программа: владелец списывает оплату подписки с баланса клиента. */
+function ownerPaySub(me, sid) {
+  if (me.role !== 'owner') throw err.forbidden();
+  return db.tx(() => paySub(sid, { staffId: me.id }));
+}
+/** Кабинет: клиент оплачивает свою неоплаченную подписку с баланса. */
+function myPaySub(ctx) {
+  const cl = cab().profile(ctx.my, ctx.body.cid);
+  const s = db.get('SELECT id FROM subs WHERE id = ? AND client_id = ? AND deleted_at IS NULL', String(ctx.body.sub_id || ''), cl.id);
+  if (!s) throw err.notFound('Подписка не найдена');
+  return db.tx(() => paySub(s.id, { client: true }));
+}
+
+module.exports = { add, opsOf, state, checkoutFor, topup, fulfillTopup, refundTopup, ownerAdjust, paySub, ownerPaySub, myPaySub, MIN_TOPUP };

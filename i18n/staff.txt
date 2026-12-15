@@ -839,3 +839,15 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 рацион сменили ¦ ratsion almashtirildi ¦ plan changed
 доплата курьеру {1} сум ¦ kuryerga qo‘shimcha to‘lov {1} so‘m ¦ extra to courier {1} UZS
 Сумма: не ноль ¦ Summa: noldan farqli bo‘lsin ¦ Amount: must not be zero
+
+# 1.48.0 — оплата подписки с баланса клиента
+с баланса · {1} сум ¦ balansdan · {1} so‘m ¦ from balance · {1} UZS
+С баланса ¦ Balansdan ¦ From balance
+Спишем с баланса клиента: ¦ Mijoz balansidan yechamiz: ¦ We’ll deduct from the client’s balance:
+Остаток отметьте потом другим способом. ¦ Qoldiqni keyin boshqa usul bilan belgilang. ¦ Mark the rest later with another method.
+В раздел Деньги не запишется: эти деньги уже пришли раньше. ¦ Pul bo‘limiga yozilmaydi: bu pul avvalroq kelgan. ¦ It won’t be recorded in Money: this money arrived earlier.
+На балансе клиента {1} сум. Спишем стоимость подписки с баланса; если не хватит, остаток запишется в долг. В раздел Деньги не запишется: эти деньги уже пришли раньше. ¦ Mijoz balansida {1} so‘m. Obuna narxini balansdan yechamiz; yetmasa, qoldiq qarzga yoziladi. Pul bo‘limiga yozilmaydi: bu pul avvalroq kelgan. ¦ The client has {1} UZS on balance. We’ll deduct the subscription price from it; if it’s not enough, the rest becomes a debt. It won’t be recorded in Money: this money arrived earlier.
+Зачтётся сам при покупке в кабинете. Оформляете или отмечаете оплату здесь — выберите способ оплаты с баланса. ¦ Kabinetda sotib olishda o‘zi hisobga olinadi. Bu yerda rasmiylashtirsangiz yoki to‘lovni belgilasangiz — balansdan to‘lash usulini tanlang. ¦ Applied automatically on a cabinet purchase. If you create or mark a payment here, choose payment from balance.
+Оплачено с баланса: {1} сум ¦ Balansdan to‘landi: {1} so‘m ¦ Paid from balance: {1} UZS
+С баланса — {1} сум. Осталось оплатить {2} сум ¦ Balansdan — {1} so‘m. To‘lash qoldi: {2} so‘m ¦ From balance — {1} UZS. Left to pay: {2} UZS
+На балансе клиента нет денег ¦ Mijoz balansida pul yo‘q ¦ The client has no money on balance

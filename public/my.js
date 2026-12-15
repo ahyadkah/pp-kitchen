@@ -376,6 +376,9 @@ function vSub() {
     : cur.pay === 'courier' ? `<div class="warnbox">Оплата курьеру при доставке: <b>${sum(cur.collect)}</b></div>`
       : cur.pay === 'debt' ? `<div class="warnbox">Ожидает оплаты: <b>${sum(cur.price)}</b>. Если вы уже оплатили, напишите нам — отметим.</div>` : '';
   const nx = chain.map((x) => x.next).find(Boolean); // ближайшая доставка — и после смены рациона
+  // неоплаченная подписка и деньги на балансе — можно оплатить с баланса прямо здесь
+  const credit = (d.balance && d.balance.credit) || 0, unpaid = [...chain, ...later].find((x) => x.pay === 'courier' || x.pay === 'debt');
+  const payBal = credit > 0 && unpaid ? `<button class="btn pri block mt" type="button" data-act="paybal" data-id="${esc(unpaid.id)}">Оплатить с баланса</button><p class="hint"><span>На балансе:</span> ${sum(credit)}</p>` : '';
   return `${head}
   <section class="tile green hero">
     <div class="lbl">${esc(cur.name)}</div>
@@ -384,7 +387,7 @@ function vSub() {
     <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
     <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
     <div class="sub">Доставлено ${cur.ok} из ${dn(total)}${cur.fail ? ` · не застали дома — ${dn(cur.fail)}` : ''}</div>
-    ${cur.pay === 'paid' ? `<div class="paid">${ic('check', 's')} Оплачено${cur.method ? ' · ' + esc(cur.method) : ''}</div>` : ''}
+    ${cur.pay === 'paid' ? `<div class="paid">${ic('check', 's')} ${cur.method === 'баланс' ? 'Оплачено с баланса' : `Оплачено${cur.method ? ' · ' + esc(cur.method) : ''}`}</div>` : ''}
     ${chain.slice(1).map((x) => `<div class="chgline">${ic('right', 's')}<span>Новый рацион — с ${esc(fdl(x.first))}:</span> <b data-raw>${esc(x.name)}</b></div>`).join('')}
     ${canChange ? `<div class="row mt"><button class="btn sm light" type="button" data-act="chg" data-id="${esc(cur0.id)}">${ic('edit', 's')} Сменить рацион</button></div>` : ''}
   </section>
@@ -393,7 +396,7 @@ function vSub() {
     <div class="big m">${esc(relDay(nx.eve))}</div>
     <div>с 19:00 до 22:00 · питание на ${esc(daysTxt(nx.days))}</div>
   </section>` : ''}
-  ${pay ? `<section class="card">${pay}</section>` : ''}
+  ${pay || payBal ? `<section class="card">${pay}${payBal}</section>` : ''}
   <section class="card">
     <header><h2>Дни питания</h2><span class="mute small">${fds(cur.first)} — ${fds(cur.last)}</span></header>
     <ol class="cal">${cur.cal.map((x) => `<li class="${x.st}${x.d === T ? ' today' : ''}" title="${esc(ST[x.st])}"><b>${dd(x.d)}</b><span>${WD[wd(x.d)]}</span>${x.st === 'ok' ? ic('check', 's') : ''}</li>`).join('')}</ol>
@@ -531,6 +534,15 @@ function payBtns(B) {
 }
 
 /* ---------- баланс ---------- */
+/** Подтверждение: оплатить неоплаченную подписку с баланса. */
+function payBalSheet(id) {
+  const x = S.d.subs.find((y) => y.id === id); if (!x) return;
+  const due = x.pay === 'courier' ? x.collect : x.price, cr = (S.d.balance && S.d.balance.credit) || 0, take = Math.min(cr, due);
+  sheet(`<div class="sh"><div><h2 id="sh-title">Оплатить с баланса</h2><div class="sub" data-raw>${esc(x.name)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    <p class="mt"><span>К оплате:</span> <b>${sum(due)}</b><br><span>На балансе:</span> ${sum(cr)}</p>
+    <p><span>Спишем с баланса:</span> <b>${sum(take)}</b>${due > take ? `<br><span>Останется оплатить:</span> ${sum(due - take)}` : ''}</p>
+    <button class="btn pri block mt" type="button" data-act="paybal-ok" data-id="${esc(id)}">Оплатить ${esc(sum(take))}</button>`);
+}
 const OPK = { topup: 'Пополнение', change: 'Смена рациона', buy: 'Оплата подписки', owner: 'Изменение от Ritmo' };
 const amtOf = (v) => +String(v || '').replace(/\D/g, '') || 0;
 function vBal() {
@@ -796,6 +808,19 @@ document.addEventListener('click', async (e) => {
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
   if (a === 'chg') return changeSheet(t.dataset.id);
+  if (a === 'paybal') return payBalSheet(t.dataset.id);
+  if (a === 'paybal-ok') {
+    t.disabled = true;
+    try {
+      const r = await api('POST', '/api/my/sub/pay-balance', { cid: S.d.cid, sub_id: t.dataset.id });
+      await load(); go('sub');
+      sheet(`<div class="sh"><div><h2 id="sh-title">Оплачено с баланса</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="mt"><span>С баланса:</span> <b>${sum(r.take)}</b><br><span>На балансе:</span> ${sum(r.credit)}</p>${r.left ? `<p><span>Осталось оплатить:</span> <b>${sum(r.left)}</b></p>` : ''}
+        <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      yay('pay');
+    } catch (err) { toast(err.message); t.disabled = false; }
+    return;
+  }
   if (a === 'sndtest' && window.RtSound) { if (!RtSound.play('done')) toast('Звук не включился — коснитесь экрана ещё раз'); else if (window.RtFx) RtFx.celebrate(t, 24); return; }
   if (a === 'topamt') { const i = $('[data-form=topup] input[name=amount]'); if (i) { i.value = nf(+t.dataset.v); showErr(''); } return; }
   if (a === 'langmenu') return langOpen(t);

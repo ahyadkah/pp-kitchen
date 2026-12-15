@@ -441,7 +441,7 @@ function createSub(me, body) {
   owner(me);
   const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
   const f = subFields(body);
-  const pay = V.oneOf(body, 'pay', ['now', 'courier', 'later'], { label: 'Оплата', def: 'later' });
+  const pay = V.oneOf(body, 'pay', ['now', 'courier', 'later', 'balance'], { label: 'Оплата', def: 'later' });
   const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' });
   return db.tx(() => {
     const id = uuid(); const t = now();
@@ -450,8 +450,10 @@ function createSub(me, body) {
     db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], fe, t, t);
     if (paid) syncPayment(me, 'sub', id, true, f.price, method, c.name);
+    // с баланса клиента: сколько есть на балансе; не хватит — остаток будет долгом
+    const bal = pay === 'balance' && f.price > 0 ? require('./balance').paySub(id, { staffId: me.id }) : null;
     bump(); auth.audit(me.id, 'sub_create', 'sub', id, 'ok', { plan: f.plan, days: f.days, price: f.price, pay, first_eve: fe });
-    return { id, first_eve: fe };
+    return { id, first_eve: fe, ...(bal ? { take: bal.take, left: bal.left } : {}) };
   });
 }
 function updateSub(me, id, body) {
