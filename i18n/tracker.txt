@@ -492,3 +492,14 @@
 К плану ¦ Rejaga ¦ Back to plan
 Ничего не нашлось — впишите своё ниже. ¦ Hech narsa topilmadi — o‘zingiznikini pastga yozing. ¦ Nothing found — type your own below.
 Назад ¦ Orqaga ¦ Back
+
+# 1.42.0 — справочник упражнений
+Как делать ¦ Qanday bajariladi ¦ How to do it
+Какие мышцы работают ¦ Qaysi mushaklar ishlaydi ¦ Muscles worked
+Основные ¦ Asosiy ¦ Main
+Помогают ¦ Yordam beradi ¦ Assisting
+Техника ¦ Texnika ¦ Technique
+Частые ошибки ¦ Ko‘p uchraydigan xatolar ¦ Common mistakes
+Справочник упражнений ¦ Mashqlar ma’lumotnomasi ¦ Exercise guide
+Техника по шагам, частые ошибки и какие мышцы работают. ¦ Qadamma-qadam texnika, ko‘p uchraydigan xatolar va qaysi mushaklar ishlashi. ¦ Step-by-step technique, common mistakes and the muscles worked.
+Ничего не нашлось. ¦ Hech narsa topilmadi. ¦ Nothing found.

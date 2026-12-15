@@ -18,6 +18,8 @@ const time = require('../server/time');
 const dom = require('../server/domain');
 const fit = require('../server/fit');
 const FIT = require('../public/fitdata.js');
+const FIG = require('../public/exfig.js');
+const GUIDE = require('../public/exguide.js').G;
 let server; let base;
 
 function agent() {
@@ -175,6 +177,28 @@ test('программа: опросник сохраняется, дни и ч�
   // сбросить программу
   assert.equal((await fitter('POST', '/api/my/fit/program', { reset: true })).status, 200);
   assert.equal((await fitter('GET', '/api/my/fit')).body.profile.program, null);
+});
+
+test('справочник: у каждого упражнения есть рисунок, мышцы и техника на трёх языках', () => {
+  for (const x of FIT.EXERCISES) {
+    const g = GUIDE[x.id];
+    assert.ok(g, `нет описания: ${x.ru}`);
+    assert.ok(g.m.length >= 1 && [...g.m, ...g.s].every((k) => FIG.MUS[k]), `мышцы: ${x.ru}`);
+    for (const l of ['ru', 'uz', 'en']) {
+      const [what, steps, errs] = g[l];
+      assert.ok(what.length > 20 && steps.length >= 3 && errs.length >= 2, `${x.ru}: ${l}`);
+      assert.equal(steps.length, g.ru[1].length, `${x.ru}: шагов на ${l}`);
+      assert.equal(errs.length, g.ru[2].length, `${x.ru}: ошибок на ${l}`);
+    }
+    assert.ok(!/[А-Яа-яЁё]/.test(JSON.stringify([g.uz, g.en])), `${x.ru}: кириллица в переводе`);
+    const svg = FIG.figure(x.id);
+    assert.match(svg, /^<svg class="xfig"/, x.ru);
+    assert.match(svg, /<animate /, `${x.ru}: без движения`);
+  }
+  assert.equal(FIG.figure('nope'), null);
+  const map = FIG.bodymap(['chest'], ['triceps']);
+  assert.equal((map.match(/class="bm-p"/g) || []).length, 1);
+  assert.equal((map.match(/class="bm-2"/g) || []).length, 1);
 });
 
 test('активность по шагам и тренировкам', () => {

@@ -409,20 +409,21 @@
       const keys = plan.days.map((d) => d.key), last = S.f.workouts.find((w) => keys.includes(w.plan_day));
       return last ? plan.days[(keys.indexOf(last.plan_day) + 1) % keys.length] : plan.days[0];
     }
-    const planList = (d) => `<ol class="plan">${d.ex.map((x) => `<li><span class="sp">${rawS(exName(x.ex))}</span><b>${doseTxt(x)}</b></li>`).join('')}</ol>`;
+    const planList = (d) => `<ol class="plan">${d.ex.map((x) => `<li><button type="button" class="sp pl-n" data-act="f-guide" data-ex="${esc(x.ex)}">${rawS(exName(x.ex))}</button><b>${doseTxt(x)}</b></li>`).join('')}</ol>`;
     const OPT = (list, k) => (list.find(([v]) => v === k) || [])[1] || '';
     function vTrain() {
       const f = S.f;
       if (S.fprog) return vProg();
       if (f.live) return `<div class="mhead"><h1>Тренировка</h1></div>${vLive()}`;
-      const tv = ['today', 'hist', 'prog'].includes(S.tv) ? S.tv : 'today';
-      const nav = `<div class="seg tnav" role="tablist">${[['today', 'Сегодня'], ['hist', 'История'], ['prog', 'Прогресс']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${tv === k ? ' on' : ''}" aria-selected="${tv === k}" data-act="f-tv" data-v="${k}">${n}</button>`).join('')}</div>`;
+      const tv = ['today', 'hist', 'prog', 'lib'].includes(S.tv) ? S.tv : 'today';
+      const nav = `<div class="seg tnav" role="tablist">${[['today', 'Сегодня'], ['hist', 'История'], ['prog', 'Прогресс'], ['lib', 'Упражнения']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${tv === k ? ' on' : ''}" aria-selected="${tv === k}" data-act="f-tv" data-v="${k}">${n}</button>`).join('')}</div>`;
       const head = `<div class="mhead"><h1>Тренировки</h1></div>${nav}`;
       if (tv === 'hist') return head + (f.workouts.length ? `<section class="card"><ul class="list wkl">${f.workouts.map((w) => `<li><button type="button" class="feb" data-act="f-wshow" data-id="${esc(w.id)}">
           <span class="dt">${fds(w.date)}</span><span class="sp"><b>${nf(w.volume || 0)} кг</b> <span class="small mute">· ${w.minutes || 0} мин · ${w.sets.length} подх.</span><br>
           <span class="small mute">${[...new Set(w.sets.map((s) => s.ex))].map((e) => rawS(exName(e))).join(', ')}</span></span>${ic('right', 's')}</button></li>`).join('')}</ul></section>`
         : '<div class="empty">Здесь будут ваши тренировки: время, объём и прогресс по каждому упражнению.</div>');
       if (tv === 'prog') return head + vEx();
+      if (tv === 'lib') return head + exLib();
       const cnt = muscleWeek(), days = f.profile.train_days || [], today = isoWd(T()), plan = planOf();
       const mus = `<section class="card"><h2>Мышцы на этой неделе</h2><p class="small mute">Цель — каждую мышцу дважды в неделю.</p>
         <div class="mchips">${Object.entries(R.MUSCLES).map(([k, n]) => `<span class="mchip${(cnt[k] || 0) >= 2 ? ' ok' : cnt[k] ? ' half' : ''}">${n} <b>${cnt[k] || 0}</b>/2</span>`).join('')}</div></section>`;
@@ -489,7 +490,7 @@
         const full = item && mine.length >= item.sets;
         panel = `<section class="card wcur">${item ? `<p class="small mute">Упражнение ${idx + 1} из ${pday.ex.length}</p>` : ''}
           <div class="row"><h2 class="sp">${rawS(exName(cur))}</h2><button class="btn ghost sm" type="button" data-act="f-xpick"${item ? ` data-repl="${esc(cur)}"` : ''}>${item ? 'Заменить' : 'Другое упражнение'}</button></div>
-          ${item ? `<p class="small">План: <b>${doseTxt(item)}</b> · отдых ${mmss(item.rest)}</p>` : ''}
+          ${item ? `<p class="small">План: <b>${doseTxt(item)}</b> · отдых ${mmss(item.rest)}</p>` : ''}${howBtn(cur, 'btn sm how')}
           ${last ? `<p class="small">Прошлый раз, ${esc(fds(last.date))}: <b>${esc(setsTxt(last.sets))}</b></p>` : `<p class="small mute">${kind === 'bw' ? 'Первый раз — сделайте, сколько получится с хорошей техникой.' : `Первый раз — подберите вес, с которым сделаете ${item ? item.hi : 10} повторов с запасом 2–3.`}</p>`}
           ${tg ? `<p class="goal">Цель сегодня: <b>${tg.kg ? `${kg1(tg.kg)} × ${tg.reps}` : `${tg.reps} повт.`}</b>${tg.up ? ' — вес вверх!' : ''} <span class="small mute">· запас 2–3 повтора</span></p>` : ''}
           ${full ? `<p class="okline">${ic('check', 's')} Все подходы сделаны</p>` : `<form class="form setf" data-form="f-set" novalidate>
@@ -507,6 +508,35 @@
       const extra = [...new Set(w.sets.map((s) => s.ex))].filter((e) => !pday || !pday.ex.some((x) => x.ex === e));
       const doneL = extra.length ? `<section class="card"><h2>${pday ? 'Сверх плана' : 'Сделано'}</h2><ul class="list fl">${extra.map((e) => { const ss = w.sets.filter((s) => s.ex === e); return `<li><button type="button" class="feb" data-act="f-xset" data-ex="${esc(e)}"><span class="sp"><span class="t">${rawS(exName(e))}</span><br><span class="small mute">${esc(setsTxt(ss))}</span></span>${ic('right', 's')}</button></li>`; }).join('')}</ul></section>` : '';
       return `${head}${panel}${planL}${doneL}<div class="row wend"><button class="btn pri" type="button" data-act="f-wfinish">${ic('check', 's')} Завершить тренировку</button><span class="sp"></span><button class="btn ghost danger sm" type="button" data-act="f-wcancel">Удалить</button></div>`;
+    }
+    /* ---------- справочник упражнений ---------- */
+    const FIG = root.RtExFig, GD = root.RtExGuide;
+    const guideOf = (ex) => { const x = R.EX.get(ex); return x && FIG && GD && GD.G[x.id] ? { x, g: GD.G[x.id] } : null; };
+    const howBtn = (ex, cls = 'btn ghost sm') => (guideOf(ex) ? `<button class="${cls}" type="button" data-act="f-guide" data-ex="${esc(ex)}">${ic('info', 's')} Как делать</button>` : '');
+    function guideSheet(ex) {
+      const gx = guideOf(ex); if (!gx) return;
+      const { x, g } = gx, l = I18.lang, L = l === 'en' ? 'en' : l === 'uz' || l === 'uzc' ? 'uz' : 'ru';
+      const cyr = (s) => (l === 'uzc' && I18.toCyr ? I18.toCyr(s) : s), t = g[L];
+      const mus = (k) => cyr(FIG.MUS[k][L === 'en' ? 2 : L === 'uz' ? 1 : 0]);
+      const chips = (ks, cls) => `<div class="mchips">${ks.map((k) => `<span class="mchip ${cls}" data-raw>${esc(mus(k))}</span>`).join('')}</div>`;
+      sheet(`<div class="sh"><div><h2 id="sh-title">${rawS(exName(ex))}</h2><div class="sub">${esc(R.MUSCLES[x.muscle] || '')}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <div class="xfigw">${FIG.figure(x.id)}</div>
+        <p data-raw>${esc(cyr(t[0]))}</p>
+        <h3 class="gh">Какие мышцы работают</h3>
+        <div class="musw">${FIG.bodymap(g.m, g.s)}<div><p class="small mute">Основные</p>${chips(g.m, 'ok')}${g.s.length ? `<p class="small mute mt">Помогают</p>${chips(g.s, '')}` : ''}</div></div>
+        <h3 class="gh">Техника</h3><ol class="gsteps" data-raw>${t[1].map((s) => `<li>${esc(cyr(s))}</li>`).join('')}</ol>
+        <h3 class="gh">Частые ошибки</h3><ul class="gerrs" data-raw>${t[2].map((s) => `<li>${esc(cyr(s))}</li>`).join('')}</ul>
+        <button class="btn pri block mt" type="button" data-act="close">Понятно</button>`);
+      const svg = $('#sheet svg.xfig');
+      if (svg && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches && svg.pauseAnimations) { svg.pauseAnimations(); svg.setCurrentTime(((FIG.POSES[FIG.POSE_OF[x.id]] || {}).dur || 3) / 2); } // без движения — показываем рабочее положение
+    }
+    /** Справочник: поиск и группы по мышцам, по нажатию — техника. */
+    function exLib() {
+      const btn = (x) => `<button type="button" class="btn sm" data-act="f-guide" data-ex="${esc(x.ru)}" data-h="${esc(fold([x.ru, x.uz, x.en].join(' ')))}">${rawS(exName(x.ru))}</button>`;
+      return `<section class="card fpk"><h2>Справочник упражнений</h2><p class="small mute">Техника по шагам, частые ошибки и какие мышцы работают.</p>
+        <input name="xq" class="mt" placeholder="Найти упражнение" autocomplete="off" aria-label="Найти упражнение">
+        ${Object.entries(R.MUSCLES).map(([k, n]) => { const xs = R.EXERCISES.filter((x) => x.muscle === k && guideOf(x.ru)); return `<details class="xgrp"><summary><b>${n}</b> <span class="mute">${xs.length}</span></summary><div class="xgrid">${xs.map(btn).join('')}</div></details>`; }).join('')}
+        <p class="small mute xnone" hidden>Ничего не нашлось.</p></section>`;
     }
     /** Выбор упражнения: поиск и группы по мышцам (свёрнуты). */
     function exPicker() {
@@ -623,6 +653,7 @@
       if (a === 'f-prog') { S.fprog = true; if (S.tab !== 'train') return h.go('train', true); h.redraw(); window.scrollTo(0, 0); return; }
       if (a === 'f-noprog') { S.fprog = false; h.redraw(); window.scrollTo(0, 0); return; }
       if (a === 'f-progall') return progSheet();
+      if (a === 'f-guide') return guideSheet(d.ex);
       if (a === 'f-xset') { if (S.fpick && S.frepl && d.ex !== S.frepl) S.fskip = [...(S.fskip || []), S.frepl]; S.frepl = null; S.fx = d.ex; S.fpick = false; h.redraw(); const i = $('form[data-form=f-set] input[name=reps]'); if (i) i.scrollIntoView({ block: 'center' }); return; }
       if (a === 'f-rest') { if (!S.rest) return; if (+d.s === 0) { S.rest = null; const r = $('#rest'); if (r) r.hidden = true; return; } S.rest.until += +d.s * 1000; S.rest.total = Math.max(10, S.rest.total + +d.s); S.rest.done = false; const r = $('#rest'); if (r) { r.innerHTML = restHtml(); paint(r); } return; }
       t.disabled = true;

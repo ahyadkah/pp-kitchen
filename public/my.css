@@ -247,7 +247,8 @@ form.fitonly .addrf{display:none}
 
 /* ---------- главная (1.40.0) ---------- */
 .mnav button{min-width:0}
-.mnav button span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mnav button{padding-left:0;padding-right:0}
+.mnav button span{overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:11px;letter-spacing:-.1px}
 .hhead p{margin:0 0 2px;font-weight:600}
 .hhead h1{font-size:clamp(26px,7.4vw,36px)}
 .brow{display:flex;align-items:center;gap:10px}.brow h1{margin:0}
@@ -313,3 +314,37 @@ form.fitonly .addrf{display:none}
 .xgrp[open] summary::after{transform:rotate(-135deg)}
 .xgrp .xgrid{padding-bottom:12px}
 .xgrp-r h3{margin:14px 0 8px}
+
+/* ---------- справочник упражнений (1.42.0) ---------- */
+.xfigw{margin:12px 0 8px;border-radius:20px;background:var(--soft);padding:6px 8px}
+.xfig{display:block;width:100%;height:auto;max-height:240px}
+.xfig line{stroke-linecap:round}
+.xfig .xg{stroke:var(--line);stroke-width:2}
+.xfig .xp{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.xfig .xb{stroke:var(--mute);stroke-width:4}
+.xfig .xt{stroke:var(--ink);stroke-width:14}
+.xfig .xl{stroke:var(--ink);stroke-width:11}
+.xfig .xa{stroke:var(--brand);stroke-width:8}
+.xfig .xf{stroke:var(--ink);stroke-width:6}
+.xfig .xh{fill:var(--ink)}
+.xfig .far{opacity:.35}
+.xfig .xw,.xfig .xd{fill:var(--mute)}
+.xfig .xw2{fill:var(--soft)}
+.xfig .xc{stroke:var(--mute);stroke-width:2}
+.musw{display:grid;grid-template-columns:minmax(120px,42%) 1fr;gap:14px;align-items:start}
+.bmap{width:100%;height:auto;display:block}
+.bmap .bm-s{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.bmap .bm-z{fill:var(--line)}
+.bmap .bm-p{fill:var(--brand)}
+.bmap .bm-2{fill:var(--lime)}
+.gh{margin:18px 0 6px;font-size:17px}
+.gsteps{margin:0;padding-left:22px;display:grid;gap:8px}
+.gsteps li::marker{font-weight:800;color:var(--brand)}
+.gerrs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.gerrs li{position:relative;padding-left:24px}
+.gerrs li::before{content:'×';position:absolute;left:4px;top:-1px;font-weight:800;color:var(--red)}
+.btn.how{margin-top:4px}
+.plan .pl-n{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-style:dotted}
+.tnav{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.tnav .btn{white-space:nowrap;min-width:0;padding-left:4px;padding-right:4px;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+.musw .mchip{background:var(--surface);border:1px solid var(--line)}.musw .mchip.ok{background:var(--brand-soft);border-color:transparent;color:var(--brand)}
