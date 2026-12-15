@@ -23,6 +23,25 @@ const dn = (n) => `${n}${NB}${plural(n, 'день', 'дня', 'дней')}`;
 const kgf = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 const daysTxt = (ds) => (ds.length === 1 ? fds(ds[0]) : ds.slice(0, -1).map(dd).join(', ') + ' и ' + fds(ds[ds.length - 1]));
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+/** Маска номера при входе: +998 90 123 45 67. Код страны подставляется сам, пробелы — по ходу ввода. Вставленный номер
+    в любом виде (998…, +998…, 90…) приводится к этому виду. Возвращает значение поля и сколько цифр номера (без 998) в нём. */
+function phoneMask(raw) {
+  const s = String(raw || ''), all = s.replace(/\D/g, '');
+  const cc = all.startsWith('998') && (all.length > 9 || /^\s*\+\s*9/.test(s)); // «+998 9…» при наборе или «998…» целиком
+  const d = (cc ? all.slice(3) : all).slice(0, 9);
+  return { v: '+998 ' + [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' '), cc, n: d.length };
+}
+/** Поле телефона: переформатировать и вернуть курсор после той же цифры, на которой он был. */
+function phoneInput(t) {
+  const at = t.selectionStart ?? t.value.length, m = phoneMask(t.value);
+  const wasEnd = at >= t.value.length;
+  let k = Math.max(0, t.value.slice(0, at).replace(/\D/g, '').length - (m.cc ? 3 : 0)); // цифр номера до курсора
+  t.value = m.v;
+  let pos = 5;
+  if (wasEnd) pos = m.v.length;
+  else for (; pos < m.v.length && k > 0; pos++) if (/\d/.test(m.v[pos])) k--;
+  try { t.setSelectionRange(pos, pos); } catch (_) {}
+}
 const fmtPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : String(p || ''); };
 const telHref = (p) => 'tel:' + String(p || '').replace(/[^+\d]/g, '');
 const tgHref = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return 'https://t.me/+' + d; };
@@ -177,7 +196,7 @@ function renderLogin() {
     <div class="atop">${brand}${langSel()}</div>
     <div><h1 class="ah">Личный кабинет</h1><p class="mute">Подписка, доставка, фитнес-трекер и оплата — в одном месте.</p></div>
     ${L.step === 'phone' ? `<form class="stack" data-form="phone" novalidate>
-      <label class="f">Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" value="${esc(L.phone)}" required></label>
+      <label class="f">Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" value="${esc(L.phone ? phoneMask(L.phone).v : '')}" required></label>
       <p class="err" id="err" hidden></p>
       <button class="btn pri block" type="submit">Получить код в SMS</button>
       <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя — адрес нужен, только если заказываете питание.</p>
@@ -191,7 +210,7 @@ function renderLogin() {
       ${L.test ? '<p class="warnbox small">SMS-шлюз ещё в тестовом режиме: сообщения не уходят, код виден владельцу в программе — «Настройки» → «SMS клиентам» → журнал.</p>' : ''}
     </form>`}
   </div></div>`;
-  const inp = $('input', app); if (inp) inp.focus();
+  const inp = $('input', app); if (inp) { inp.focus(); if (inp.name === 'phone') phoneFocus(inp); }
   if (L.step === 'code') tickResend();
 }
 let resendT = null;
@@ -597,9 +616,14 @@ document.addEventListener('change', async (e) => {
   if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
   $('#buy-sum').innerHTML = buySum(B);
 });
+/** Пустое поле телефона при фокусе — сразу «+998 », курсор в конце; без цифр номера при уходе — снова пустое (видна подсказка). */
+function phoneFocus(t) { if (!phoneMask(t.value).n) { t.value = '+998 '; try { t.setSelectionRange(5, 5); } catch (_) {} } }
+document.addEventListener('focusin', (e) => { const t = e.target; if (t.name === 'phone' && t.form && t.form.dataset.form === 'phone') phoneFocus(t); });
+document.addEventListener('focusout', (e) => { const t = e.target; if (t.name === 'phone' && t.form && t.form.dataset.form === 'phone' && !phoneMask(t.value).n) t.value = ''; });
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (FIT && FIT.input(t)) return;
+  if (t.name === 'phone' && t.form && t.form.dataset.form === 'phone') return phoneInput(t);
   if (t.name === 'code' && t.form && t.form.dataset.form === 'code') { t.value = t.value.replace(/\D/g, '').slice(0, 6); if (t.value.length === 6) { if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } }
 });
 document.addEventListener('submit', async (e) => {
