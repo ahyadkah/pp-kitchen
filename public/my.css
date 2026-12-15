@@ -365,21 +365,21 @@ form.fitonly .addrf{display:none}
 .qchips .btn{min-height:34px;font-size:13.5px}
 
 /* ---------- анимации (1.44.0) ---------- */
-@keyframes rt-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rt-in{from{opacity:0;transform:translateY(22px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes rt-fade{from{opacity:0}to{opacity:1}}
-@keyframes rt-up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-@keyframes rt-pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
-#view.vin>*{animation:rt-in .34s cubic-bezier(.2,.8,.2,1) both}
-#view.vin>*:nth-child(2){animation-delay:.03s}#view.vin>*:nth-child(3){animation-delay:.06s}#view.vin>*:nth-child(4){animation-delay:.09s}
-#view.vin>*:nth-child(5){animation-delay:.12s}#view.vin>*:nth-child(n+6){animation-delay:.15s}
+@keyframes rt-up{from{transform:translateY(65%);opacity:.3}to{transform:none;opacity:1}}
+@keyframes rt-pop{0%{transform:scale(.5)}55%{transform:scale(1.3)}100%{transform:scale(1)}}
+#view.vin>*{animation:rt-in .5s cubic-bezier(.2,.8,.2,1) both}
+#view.vin>*:nth-child(2){animation-delay:.06s}#view.vin>*:nth-child(3){animation-delay:.12s}#view.vin>*:nth-child(4){animation-delay:.18s}
+#view.vin>*:nth-child(5){animation-delay:.24s}#view.vin>*:nth-child(n+6){animation-delay:.3s}
 .sheet-wrap:not([hidden]){animation:rt-fade .2s ease-out}
-.sheet-wrap:not([hidden]) .sheet{animation:rt-up .3s cubic-bezier(.2,.8,.2,1)}
+.sheet-wrap:not([hidden]) .sheet{animation:rt-up .42s cubic-bezier(.2,.9,.25,1)}
 [data-w].grow{transition:width .7s cubic-bezier(.2,.8,.2,1)}
 .btn,.iconbtn,.mnav button svg{transition:transform .12s ease,background-color .2s ease,color .2s ease}
 .btn:active,.iconbtn:active{filter:brightness(.86)}
-.mnav button[aria-current=page] svg{animation:rt-pop .3s ease-out}
+.mnav button[aria-current=page] svg{animation:rt-pop .42s ease-out}
 .remday li.ok .btn svg,.plan.live li.ok .no svg,.okline svg{animation:rt-pop .35s ease-out}
-.toast{transform:translate(-50%,10px);transition:opacity .2s ease,transform .25s cubic-bezier(.2,.8,.2,1)}
+.toast{transform:translate(-50%,24px) scale(.96);transition:opacity .2s ease,transform .35s cubic-bezier(.2,.9,.25,1.2)}
 .toast.show{transform:translate(-50%,0)}
 .wlive .iconbtn.light{background:rgba(255,255,255,.12);color:#fff;border-color:transparent}
 @media (prefers-reduced-motion:reduce){
@@ -463,3 +463,9 @@ html.sheet-open,html.sheet-open body{overflow:hidden;overscroll-behavior:none}
 .switch.busy i{animation:rt-pulse 1s ease-in-out infinite}
 @keyframes rt-pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.switch.busy i{animation:none}}
+/* 1.47.0: заметные эффекты — салют и счётчики */
+.fxl{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
+.fxp{position:absolute;width:10px;height:15px;border-radius:2px;will-change:transform,opacity}
+.fxp.r{width:11px;height:11px;border-radius:50%}
+.hero .big span[data-count],.tile.bal .big span[data-count],.ring .rv b{font-variant-numeric:tabular-nums}
+.prow>.sp>.linkbtn{justify-self:start;margin-top:4px;padding:4px 0}

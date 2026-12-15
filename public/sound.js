@@ -1,5 +1,7 @@
 /* Ritmo: короткие звуки кабинета — синтез через Web Audio, без файлов.
-   set — подход записан, rest — отдых закончился, done — тренировка завершена, protein — белок на сегодня добран, take — «принял».
+   set — подход записан, rest — отдых закончился, done — тренировка завершена, protein — белок на сегодня добран, take — «принял»,
+   add — еда или вес записаны, pay — оплата прошла (подписка, баланс, смена рациона).
+   На iPhone звуки страницы подчиняются боковому переключателю: в беззвучном режиме их не слышно.
    Включены по умолчанию; выключаются в профиле или на экране тренировки (localStorage rt_snd = '0').
    На iPhone звук разрешён только после касания экрана — первое касание «будит» звук. */
 (function (root) {
@@ -24,11 +26,23 @@
     done: [[523, 0, 0.16, 'triangle', 0.2], [659, 0.13, 0.16, 'triangle', 0.2], [784, 0.26, 0.16, 'triangle', 0.2], [1047, 0.39, 0.5, 'triangle', 0.22]],
     protein: [[784, 0, 0.2, 'sine', 0.2], [988, 0.12, 0.2, 'sine', 0.18], [1319, 0.24, 0.55, 'sine', 0.2]],
     take: [[700, 0, 0.08, 'triangle', 0.14], [1050, 0.07, 0.12, 'triangle', 0.14]],
+    add: [[880, 0, 0.07, 'sine', 0.16], [1320, 0.05, 0.1, 'sine', 0.12]],
+    pay: [[988, 0, 0.09, 'square', 0.07], [1319, 0.08, 0.35, 'square', 0.07], [1976, 0.08, 0.35, 'sine', 0.05]],
   };
   function play(name) {
     if (!get() || !S[name]) return false;
     const c = unlock();
-    if (!c || c.state !== 'running') return false;
+    if (!c) return false;
+    if (c.state !== 'running') {
+      // звук «проснулся» только что (iPhone): играем, как только включится, но не позже чем через 0,4 с — иначе он прозвучал бы невпопад
+      const at = Date.now();
+      try { c.resume().then(() => { if (c.state === 'running' && Date.now() - at < 400) tones(c, name); }).catch(() => {}); } catch (_) { return false; }
+      return true;
+    }
+    tones(c, name);
+    return true;
+  }
+  function tones(c, name) {
     const t0 = c.currentTime + 0.01;
     for (const [f, at, dur, type, vol] of S[name]) {
       const o = c.createOscillator(), g = c.createGain();
@@ -39,7 +53,6 @@
       o.connect(g); g.connect(c.destination);
       o.start(t0 + at); o.stop(t0 + at + dur + 0.05);
     }
-    return true;
   }
   if (root.document) {
     // iPhone разрешает звук только по завершённому касанию (touchend, click) — слушаем и их; слушатели пассивные и нажатиям не мешают

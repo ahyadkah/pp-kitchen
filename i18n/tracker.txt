@@ -583,3 +583,9 @@
 Настраиваются в разделе Новости ¦ Yangiliklar bo‘limida sozlanadi ¦ Set up in News
 Позвонить нам ¦ Bizga qo‘ng‘iroq qilish ¦ Call us
 Выйти из кабинета ¦ Kabinetdan chiqish ¦ Sign out
+
+# 1.47.0 — заметные звуки и анимации
+Подход, отдых, конец тренировки, белок добран, еда записана, оплата ¦ Yondashuv, dam olish, mashg‘ulot tugashi, oqsil to‘ldi, ovqat yozildi, to‘lov ¦ Set, rest, workout finished, protein goal reached, food logged, payment
+На iPhone звук слышно, если боковой переключатель не в беззвучном режиме. ¦ iPhone’da yon tugma ovozsiz rejimda bo‘lmasa, ovoz eshitiladi. ¦ On iPhone you’ll hear sounds when the side switch isn’t set to silent.
+Послушать ¦ Eshitib ko‘rish ¦ Listen
+Звук не включился — коснитесь экрана ещё раз ¦ Ovoz yoqilmadi — ekranga yana bir bor teging ¦ Sound didn’t start — tap the screen once more

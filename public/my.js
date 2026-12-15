@@ -337,6 +337,8 @@ function after() {
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox' || S.tab === 'rem') pushPaint();
   if (FIT && FIT.TABS_F.has(S.tab)) FIT.after();
+  // числа набегают: при входе в раздел — крупные цифры, в кольцах — когда значение изменилось
+  if (window.RtFx) for (const el of $$('#view [data-count]')) if (fresh || el.dataset.from !== undefined) RtFx.count(el, nf);
   // пришли с сайта с выбранным рационом — показываем его карточку
   if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
 }
@@ -378,7 +380,7 @@ function vSub() {
   <section class="tile green hero">
     <div class="lbl">${esc(cur.name)}</div>
     <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>
-    <div class="big">${cur.left}<small> ${plural(cur.left, 'день', 'дня', 'дней')}</small></div>
+    <div class="big"><span data-count="${cur.left}">${cur.left}</span><small> ${plural(cur.left, 'день', 'дня', 'дней')}</small></div>
     <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
     <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
     <div class="sub">Доставлено ${cur.ok} из ${dn(total)}${cur.fail ? ` · не застали дома — ${dn(cur.fail)}` : ''}</div>
@@ -537,7 +539,7 @@ function vBal() {
   return `<div class="mhead"><h1>Баланс</h1><p class="mute">Деньги с баланса зачитываются при покупке подписки и смене рациона.</p></div>
   <section class="tile ${cr < 0 ? 'red' : 'green'} hero bal">
     <div class="lbl">На балансе</div>
-    <div class="big">${nf(cr)}<small> сум</small></div>
+    <div class="big"><span data-count="${cr}">${nf(cr)}</span><small> сум</small></div>
     <div class="sub">${cr < 0 ? 'Баланс в минусе — пополните его, потом можно купить подписку.' : cr > 0 ? 'Зачтём сами при следующей подписке или смене рациона.' : 'Пополнить можно в любое время.'}</div>
   </section>
   <section class="card"><h2>Пополнить</h2>${pr.length ? `<form class="stack" data-form="topup" novalidate>
@@ -671,7 +673,7 @@ async function pushOn() {
     await api('POST', '/api/my/push', { sub: sub.toJSON(), ua: navigator.userAgent.slice(0, 160) });
     pushSub = sub; pushSynced = true;
     pushMsg = 'Готово! Проверьте кнопкой выше — уведомление придёт через несколько секунд.';
-    toast('Уведомления включены');
+    toast('Уведомления включены'); if (window.RtSound) RtSound.play('take');
   } catch (e) {
     pushMsg = esc(e && e.name === 'NotAllowedError' ? 'Уведомления запрещены. Разрешите их: Настройки телефона → Уведомления → Ritmo.' : (e && e.message) || 'Не получилось включить уведомления');
     toast('Не получилось включить уведомления');
@@ -733,13 +735,15 @@ function profileSheet() {
       <p class="pnote">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p></div>` : ''}
     <div class="plist">
       ${FIT ? go1('button', 'type="button" data-act="f-edit-profile"', 'fit', 'Мои данные и норма', 'Рост, вес, цель, калории и белок') : ''}
-      ${snd !== null ? `<div class="prow"><span class="pic">${ic(snd ? 'vol' : 'mute')}</span><span class="sp"><b>Звуки</b><span class="small mute">Подход, отдых, конец тренировки, белок добран</span></span>${sw(snd, 'snd', 'Звуки')}</div>` : ''}
+      ${snd !== null ? `<div class="prow top"><span class="pic">${ic(snd ? 'vol' : 'mute')}</span><span class="sp"><b>Звуки</b><span class="small mute">Подход, отдых, конец тренировки, белок добран, еда записана, оплата</span>${isIOS ? '<span class="small mute">На iPhone звук слышно, если боковой переключатель не в беззвучном режиме.</span>' : ''}${snd ? '<button class="linkbtn small" type="button" data-act="sndtest">Послушать</button>' : ''}</span>${sw(snd, 'snd', 'Звуки')}</div>` : ''}
       ${go1('button', 'type="button" data-tab="inbox"', 'bell', 'Уведомления', 'Настраиваются в разделе Новости')}
     </div>
     ${S.d.contact ? `<div class="plist">${go1('a', `href="${esc(telHref(S.d.contact))}"`, 'phone', 'Позвонить нам', esc(phoneMask(S.d.contact).n === 9 ? phoneMask(S.d.contact).v : S.d.contact), true)}${go1('a', `href="${esc(tgHref(S.d.contact))}" target="_blank" rel="noopener"`, 'send', 'Написать в Telegram', '')}</div>` : ''}
     ${!standalone() ? `<p class="ptip">${ic('info', 's')}<span>${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</span></p>` : ''}
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти из кабинета</button>`);
 }
+/** Радость: звук и салют (оплата, оформление, смена рациона). */
+const yay = (sound) => { if (window.RtSound) RtSound.play(sound); if (window.RtFx) setTimeout(() => RtFx.celebrate($('#sh-body h2') || null, 48), 120); };
 const contactBtns = () => (S.d.contact ? `<a class="btn sm" href="${esc(telHref(S.d.contact))}">${ic('phone', 's')} Позвонить</a>` : '');
 /** Возврат из Payme или Click: ждём подтверждения оплаты от платёжной системы. */
 async function paidFlow(no) {
@@ -752,6 +756,7 @@ async function paidFlow(no) {
       if (r.cid) { S.cid = r.cid; lsSet('rt_cid', r.cid); }
       S.tab = r.kind === 'topup' || r.late ? 'bal' : 'sub'; S.buy = null; await load();
       const x = `<button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button>`, ok = '<button class="btn pri block mt" type="button" data-act="close">Отлично</button>';
+      yay('pay');
       if (r.kind === 'topup') return sheet(`<div class="sh"><div><h2 id="sh-title">Баланс пополнен</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div><p class="mt"><span>Пополнение:</span> <b>${sum(r.amount)}</b><br><span>На балансе:</span> <b>${sum(r.balance || 0)}</b></p>${ok}`);
       if (r.late) return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div><p class="mt">Но рацион уже не успели поменять: ближайшая доставка готовится.</p><p><span>На балансе:</span> <b>${sum(r.balance || 0)}</b><br><span>Смените рацион ещё раз — зачтём эти деньги, или напишите нам.</span></p>${ok}`);
       return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div>
@@ -784,6 +789,7 @@ document.addEventListener('click', async (e) => {
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
   if (a === 'chg') return changeSheet(t.dataset.id);
+  if (a === 'sndtest' && window.RtSound) { if (!RtSound.play('done')) toast('Звук не включился — коснитесь экрана ещё раз'); else if (window.RtFx) RtFx.celebrate(t, 24); return; }
   if (a === 'topamt') { const i = $('[data-form=topup] input[name=amount]'); if (i) { i.value = nf(+t.dataset.v); showErr(''); } return; }
   if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
@@ -859,6 +865,7 @@ document.addEventListener('submit', async (e) => {
       sheet(`<div class="sh"><div><h2 id="sh-title">Рацион изменён</h2><div class="sub">${esc(r.name)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
         <p class="mt"><b>Новый рацион — с ${esc(fdl(r.from))}</b><br><span>Первая доставка — <span>${r.eve === S.d.today ? 'сегодня' : r.eve === addD(S.d.today, 1) ? 'завтра' : esc(fdl(r.eve))}</span> с 19:00 до 22:00.</span></p>${money ? `<p>${money}</p>` : ''}
         <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      yay(r.extra ? 'pay' : 'take');
       return;
     }
     if (kind === 'topup') {
@@ -892,6 +899,7 @@ document.addEventListener('submit', async (e) => {
       const payTxt = r.due > 0 ? `${r.credit ? `С баланса: ${sum(r.credit)}. ` : ''}<span>Курьеру при доставке:</span> ${sum(r.due)}.` : 'Оплачено с баланса.';
       sheet(`<div class="sh"><div><h2 id="sh-title">Подписка оформлена</h2>${r.no ? `<div class="sub">Заказ №${esc(r.no)}</div>` : ''}</div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
         <p class="mt">Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p><p>${payTxt}</p><button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      yay('pay');
       return;
     }
   } catch (err) {

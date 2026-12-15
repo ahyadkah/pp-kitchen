@@ -243,13 +243,16 @@ test('свои напоминания: расписание, «принял», p
   assert.equal(db.get('SELECT count(*) AS n FROM fit_rem_marks').n, 0);
 });
 
-test('звуки: пять коротких сигналов, включены по умолчанию', () => {
+test('звуки: семь коротких сигналов, включены по умолчанию; эффекты без браузера ничего не делают', () => {
   require('../public/sound.js');
   const S = globalThis.RtSound;
-  assert.deepEqual(S.NAMES.sort(), ['done', 'protein', 'rest', 'set', 'take']);
+  assert.deepEqual(S.NAMES.sort(), ['add', 'done', 'pay', 'protein', 'rest', 'set', 'take']);
   assert.equal(S.on, true);
   assert.equal(S.play('set'), false); // в Node нет Web Audio — тихо ничего не делаем
   assert.equal(S.play('nope'), false);
+  require('../public/fx.js');
+  assert.equal(typeof globalThis.RtFx.celebrate, 'function');
+  assert.doesNotThrow(() => globalThis.RtFx.burst(10, 10)); // в Node нет страницы — тихо ничего не делаем
 });
 
 test('активность по шагам и тренировкам', () => {

@@ -18,6 +18,7 @@
     const qs = () => (S.cid ? '?cid=' + encodeURIComponent(S.cid) : '');
     const withCid = (b) => ({ cid: S.cid, ...b });
     const snd = (n) => root.RtSound && root.RtSound.play(n);
+    const fx = (el, n) => root.RtFx && root.RtFx.celebrate(el, n); // салют над элементом (или из центра экрана)
     const calm = () => root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     /* ---------- названия на языке кабинета ---------- */
@@ -158,9 +159,11 @@
     /** Кольцо прогресса: доля от цели; больше цели — янтарное (для калорий). */
     function ring(v, goal, cls, big, small) {
       const C = 2 * Math.PI * 42, part = goal > 0 ? Math.min(1, v / goal) : 0, rk = S.rk || (S.rk = {}), prev = rk[cls] ?? 0; rk[cls] = part;
+      const rv = S.rkv || (S.rkv = {}), pv = rv[cls] ?? 0, iv = Math.round(+v || 0); rv[cls] = iv;
+      const cnt = pv !== iv && !calm() ? ` data-count="${iv}" data-from="${pv}"` : ''; // число в центре набегает вместе с кольцом
       const grow = prev !== part && !calm() ? `<animate attributeName="stroke-dasharray" from="${(C * prev).toFixed(1)} ${C.toFixed(1)}" to="${(C * part).toFixed(1)} ${C.toFixed(1)}" dur="0.9s" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.2 1"/>` : '';
       return `<div class="ring ${cls}${cls === 'kc' && v > goal * 1.1 ? ' over' : ''}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="42"/>
-        ${part > 0 ? `<circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${(C * part).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)">${grow}</circle>` : ''}</svg><div class="rv"><b>${big}</b><span>${small}</span></div></div>`;
+        ${part > 0 ? `<circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${(C * part).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)">${grow}</circle>` : ''}</svg><div class="rv"><b${cnt}>${big}</b><span>${small}</span></div></div>`;
     }
     /** Сводка дня: лимит калорий и цель белка, сколько осталось. */
     function ringsCard() {
@@ -397,9 +400,9 @@
       preview();
     }
     /** После записи — как ответ коуча: что записали, итог дня и сколько осталось. */
-    function saidDay(what, day) {
+    function saidDay(what, day, quiet) {
       const n = S.f.norm, hit = S.justHit && n && day.d === T() && day.p >= n.protein[0]; S.justHit = false;
-      if (hit) snd('protein');
+      if (hit) { snd('protein'); fx($('.ring.pr') || null, 40); } else if (!quiet) snd('add');
       toast(`${what}. За день ${nf(day.kcal)}${n ? ` из ${nf(n.kcal)}` : ''} ккал, белок ${g0(day.p)}${n ? ` из ${n.protein[0]}` : ''} г.${hit ? ' Белок на сегодня добран!' : n && day.d === T() ? ` ${leftTxt(day, n)}.` : ''}`, 6500);
     }
 
@@ -713,7 +716,7 @@
           closeSheet(); await refresh(); saidDay(`Записал: «${x.name}» — ${nf(r.entry.kcal)} ккал`, r.day); return;
         }
         if (a === 'f-part') { const r = await api('POST', '/api/my/fit/ritmo', withCid({ date: d.date, meal: d.meal, part: +d.p })); await refresh(); if (d.date === T()) saidDay(+d.p === 1 ? 'Отметил: съели всё' : +d.p === 0 ? 'Отметил: не ели' : 'Отметил: половину', r.day); return; }
-        if (a === 'f-fdel') { const r = await api('POST', '/api/my/fit/food/delete', withCid({ id: d.id })); closeSheet(); await refresh(); saidDay('Удалил запись', r.day); return; }
+        if (a === 'f-fdel') { const r = await api('POST', '/api/my/fit/food/delete', withCid({ id: d.id })); closeSheet(); await refresh(); saidDay('Удалил запись', r.day, true); return; }
         if (a === 'f-bdel') { await api('POST', '/api/my/fit/body/delete', withCid({ date: d.date })); await refresh(); toast('Запись удалена'); return; }
         if (a === 'f-wstart') { S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await api('POST', '/api/my/fit/workout', withCid(d.plan ? { plan_day: d.plan } : {})); await load(); h.go('train'); window.scrollTo(0, 0); return; }
         if (a === 'f-sdel') { await api('POST', '/api/my/fit/set/delete', withCid({ id: d.id })); await refresh(); return; }
@@ -722,11 +725,12 @@
           S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await refresh();
           if (r.empty) return toast('Пустая тренировка не сохранена');
           snd('done');
-          return summarySheet(r.summary);
+          summarySheet(r.summary); fx(null, 70); return;
         }
         if (a === 'f-remtake') {
           const r = await api('POST', '/api/my/fit/rem/take', withCid({ id: d.id, time: d.time, undo: !!d.taken }));
-          S.f.remDay = r.day; h.redraw(); if (!d.taken) { snd('take'); toast('Отметил: принято'); } return;
+          const r0 = t.getBoundingClientRect();
+          S.f.remDay = r.day; h.redraw(); if (!d.taken) { snd('take'); if (root.RtFx) root.RtFx.burst(r0.left + r0.width / 2, r0.top + r0.height / 2, 22); toast('Отметил: принято'); } return;
         }
         if (a === 'f-remdel') {
           if (!t.dataset.sure) { t.dataset.sure = '1'; t.disabled = false; t.textContent = 'Точно удалить?'; return; }
@@ -778,7 +782,7 @@
           const r = await api('POST', '/api/my/fit/food/edit', withCid(body));
           closeSheet(); await refresh(); saidDay('Исправил', r.day); return;
         }
-        if (kind === 'f-body') { await api('POST', '/api/my/fit/body', withCid(data)); f.reset(); await refresh(); toast('Записал'); return; }
+        if (kind === 'f-body') { await api('POST', '/api/my/fit/body', withCid(data)); f.reset(); await refresh(); snd('add'); toast('Записал'); return; }
         if (kind === 'f-prog') {
           for (const [k, m] of [['level', 'Выберите уровень подготовки'], ['goal', 'Выберите цель тренировок'], ['place', 'Где тренируетесь — выберите']]) if (!data[k]) throw new Error(m);
           const fd = new FormData(f), days = fd.getAll('train_days').join(',');
@@ -796,7 +800,7 @@
         }
         if (kind === 'f-wquick') {
           if (num(data.kg) === null) throw new Error('Впишите вес, например 72,5');
-          await api('POST', '/api/my/fit/body', withCid({ date: T(), kg: data.kg })); await refresh(); toast(`Записал: ${kg1(num(data.kg))} кг`); return;
+          await api('POST', '/api/my/fit/body', withCid({ date: T(), kg: data.kg })); await refresh(); snd('add'); toast(`Записал: ${kg1(num(data.kg))} кг`); return;
         }
         if (kind === 'f-days') {
           const days = new FormData(f).getAll('train_days').join(',');
@@ -812,6 +816,7 @@
           const rest = it ? it.rest : R.restOf(ex); S.rest = { until: Date.now() + rest * 1000, total: rest, done: false };
           h.redraw();
           const last = lastSetsOf(ex), tg = last ? R.nextTarget(ex, last.sets, it ? [it.lo, it.hi] : undefined) : null;
+          if (tg && +r.set.kg >= tg.kg && r.set.reps >= tg.reps) fx($('#rest') || null, 26); // цель подхода выполнена — маленький салют
           toast(`Записал: ${+r.set.kg ? `${kg1(r.set.kg)} кг × ${r.set.reps}` : `${r.set.reps} повт`}.${tg && +r.set.kg >= tg.kg && r.set.reps >= tg.reps ? ' Цель выполнена!' : ''} Отдых — ${Math.round(rest / 60 * 10) / 10 === Math.round(rest / 60) ? Math.round(rest / 60) : String(rest / 60).replace('.', ',')} мин.`);
           return;
         }
