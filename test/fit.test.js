@@ -243,6 +243,15 @@ test('свои напоминания: расписание, «принял», p
   assert.equal(db.get('SELECT count(*) AS n FROM fit_rem_marks').n, 0);
 });
 
+test('звуки: пять коротких сигналов, включены по умолчанию', () => {
+  require('../public/sound.js');
+  const S = globalThis.RtSound;
+  assert.deepEqual(S.NAMES.sort(), ['done', 'protein', 'rest', 'set', 'take']);
+  assert.equal(S.on, true);
+  assert.equal(S.play('set'), false); // в Node нет Web Audio — тихо ничего не делаем
+  assert.equal(S.play('nope'), false);
+});
+
 test('активность по шагам и тренировкам', () => {
   assert.equal(FIT.actOf('lt5', '0'), 'min');
   assert.equal(FIT.actOf('8to12', '1-2'), 'mid');

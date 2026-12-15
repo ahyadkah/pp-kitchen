@@ -71,6 +71,8 @@ const P = {
   right: '<path d="M9 6l6 6-6 6"/>',
   home: '<path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  vol: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   food: '<path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -318,19 +320,27 @@ function view() {
   return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), rem: () => FIT.rem(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), inbox: vInbox })[S.tab]();
 }
 function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
+let lastTab = null;
+const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function after() {
-  for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
+  // полоски: при входе в раздел растут от нуля, при обновлении того же раздела — сразу на месте
+  const fresh = lastTab !== S.tab && !calm(); lastTab = S.tab;
+  const bars = $$('[data-w]'), w = (el) => Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
+  if (fresh) { for (const el of bars) el.classList.add('grow'); requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bars) el.style.width = w(el); })); }
+  else for (const el of bars) el.style.width = w(el);
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox' || S.tab === 'rem') pushPaint();
   if (FIT && FIT.TABS_F.has(S.tab)) FIT.after();
   // пришли с сайта с выбранным рационом — показываем его карточку
   if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
 }
+let vinT = null;
 function go(tab, keepEdit) {
   S.tab = tab; lsSet('rt_tab', tab);
   if (!keepEdit) { S.fedit = false; S.fprog = false; } // анкета или опросник открыты поверх экрана — ушли в другой раздел, закрываем
   for (const b of $$('.mnav button')) { if (b.dataset.tab === navOf(tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   redraw(); window.scrollTo(0, 0);
+  const v = $('#view'); if (v) { v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => v.classList.remove('vin'), 700); } // плавное появление раздела
 }
 
 /* ---------- подписка ---------- */
@@ -563,6 +573,8 @@ function profileSheet() {
     <dl class="info-grid mt"><dt>Адрес</dt><dd data-raw>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd data-raw>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd data-raw>${esc(c.excl)}</dd>` : ''}</dl>
     <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
     ${FIT ? '<div class="row mt"><button class="btn" type="button" data-act="f-edit-profile">Мои данные и норма</button></div>' : ''}
+    ${window.RtSound ? `<div class="row mt"><span class="sp"><b>${RtSound.on ? 'Звуки включены' : 'Звуки выключены'}</b><br><span class="small mute">Подход записан, отдых закончился, тренировка завершена, белок добран</span></span>
+      <button class="btn sm" type="button" data-act="snd" aria-pressed="${RtSound.on}">${ic(RtSound.on ? 'vol' : 'mute', 's')} ${RtSound.on ? 'Выключить' : 'Включить'}</button></div>` : ''}
     ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
     <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
 }
@@ -594,6 +606,10 @@ document.addEventListener('click', async (e) => {
   if (t.dataset.tab) { e.preventDefault(); closeSheet(); return go(t.dataset.tab); }
   const a = t.dataset.act;
   if (a.startsWith('f-') && FIT) return FIT.click(t, a);
+  if (a === 'snd' && window.RtSound) {
+    const on = RtSound.toggle(); toast(on ? 'Звуки включены' : 'Звуки выключены'); if (on) RtSound.play('take');
+    if (t.closest('#sheet')) profileSheet(); else redraw(); return;
+  }
   if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
   if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }

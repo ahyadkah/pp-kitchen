@@ -560,3 +560,11 @@
 Напоминание · {1}:{2} ¦ Eslatma · {1}:{2} ¦ Reminder · {1}:{2}
 Пора принять: {1}, {2}. Отметьте в кабинете, когда примете. ¦ Qabul qilish vaqti: {1}, {2}. Qabul qilgach, kabinetda belgilang. ¦ Time to take {1}, {2}. Mark it in your account once taken.
 Пора принять: {1}. Отметьте в кабинете, когда примете. ¦ Qabul qilish vaqti: {1}. Qabul qilgach, kabinetda belgilang. ¦ Time to take {1}. Mark it in your account once taken.
+
+# 1.44.0 — звуки
+Звуки включены ¦ Ovozlar yoqilgan ¦ Sounds on
+Звуки выключены ¦ Ovozlar o‘chirilgan ¦ Sounds off
+Выключить звуки ¦ Ovozlarni o‘chirish ¦ Turn sounds off
+Включить звуки ¦ Ovozlarni yoqish ¦ Turn sounds on
+Подход записан, отдых закончился, тренировка завершена, белок добран ¦ Yondashuv yozildi, dam olish tugadi, mashg‘ulot yakunlandi, oqsil to‘plandi ¦ Set logged, rest over, workout done, protein reached
+Белок на сегодня добран! ¦ Bugungi oqsil to‘plandi! ¦ Protein goal reached for today!
