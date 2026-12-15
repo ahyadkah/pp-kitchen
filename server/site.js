@@ -377,6 +377,7 @@ function render(lang, o) {
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
   <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="(min-width: 960px) 46vw, 100vw">
   <link rel="stylesheet" href="${asset('/site/site.css')}">
+  <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
@@ -424,7 +425,7 @@ function hostOf(req) {
   if (h === 'www.' + site) return 'www';
   return null;
 }
-const STATIC = /^\/(site\/.+|fonts\/.+|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
+const STATIC = /^\/(site\/.+|fonts\/.+|tap\.js|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
 /** Обработать запрос к сайту. Возвращает false, если запрос нужно отдать программе (проверка здоровья). */
 function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson }) {
   const site = String(process.env.PP_SITE_HOST).toLowerCase();

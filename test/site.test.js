@@ -165,6 +165,7 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   assert.match(r.body, /url\(\/fonts\/onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}\)/, 'шрифты с хешем');
   assert.equal((await get('/site/nope')).status, 404, 'нет файла — 404, а не страница программы');
   assert.equal((await get('/app.js')).status, 404, 'программа сотрудников на сайте не открывается');
+  assert.equal((await get('/tap.js')).status, 200, 'общий файл «нажатие с первого касания» сайту доступен');
   r = await get('/nope');
   assert.equal(r.status, 404); assert.match(r.body, /Страница не найдена/);
   assert.equal((await get('/', 'ritmo-food.uz', 'POST')).status, 405);
