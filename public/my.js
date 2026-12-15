@@ -723,16 +723,7 @@ function sheet(html) {
   if (fresh) { b.scrollTop = 0; if (hd) hd.classList.remove('sc'); $('.sheet', w).focus({ preventScroll: true }); }
 }
 function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; const hd = $('#sh-head'); if (hd) { hd.replaceChildren(); hd.hidden = true; } document.documentElement.classList.remove('sheet-open'); }
-/* Крестик закрывает окно сразу, как палец отпустил его (не дожидаясь «клика»): на iPhone клик иногда не приходит —
-   первое касание засчитывается как «наведение» или окно ещё доезжает. Клик, который придёт следом, гасим, чтобы он не нажал то, что было под окном. */
-let closeDown = null, closeXY = null, eatClick = 0;
-document.addEventListener('pointerdown', (e) => { eatClick = 0; closeDown = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null; closeXY = [e.clientX, e.clientY]; }, true);
-document.addEventListener('pointerup', (e) => {
-  const c = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null;
-  if (c && c === closeDown && Math.hypot(e.clientX - closeXY[0], e.clientY - closeXY[1]) < 14 && !$('#sheet').hidden) { closeSheet(); eatClick = Date.now() + 600; }
-  closeDown = null;
-}, true);
-document.addEventListener('click', (e) => { if (eatClick && Date.now() < eatClick) { eatClick = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+if (window.RtTap) RtTap.slow.add('push-on'); // разрешение на уведомления iPhone даёт только по «настоящему» нажатию
 /* анимация человечка в окне упражнения на время прокрутки замирает — iPhone не дёргает прокрутку перерисовкой */
 let figT = null;
 const figs = (on) => { for (const s of $$('#sh-body svg.xfig')) { try { if (on) s.unpauseAnimations(); else s.pauseAnimations(); } catch (_) { /* нет SMIL */ } } };

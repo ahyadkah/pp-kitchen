@@ -1696,16 +1696,8 @@ function sheet(html, ctx = {}) {
   const f = b.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea'); if (f && !ctx.client) f.focus(); else $('.sheet', w).focus?.();
 }
 function closeSheet() { ddClose(); sheetCtx = {}; const w = $('#sheet'), b = $('#sh-body'); if (w) w.hidden = true; if (b) b.innerHTML = ''; }
-/* Крестик закрывает окно сразу, как палец отпустил его (не дожидаясь «клика»): на iPhone клик иногда не приходит.
-   Клик, который придёт следом, гасим, чтобы он не нажал то, что было под окном. */
-let closeDown = null, closeXY = [0, 0], eatClick = 0;
-document.addEventListener('pointerdown', (e) => { eatClick = 0; closeDown = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null; closeXY = [e.clientX, e.clientY]; }, true);
-document.addEventListener('pointerup', (e) => {
-  const c = e.target.closest ? e.target.closest('#sheet [data-act=close]') : null;
-  if (c && c === closeDown && Math.hypot(e.clientX - closeXY[0], e.clientY - closeXY[1]) < 14 && !$('#sheet').hidden) { if (sheetCtx.ask) sheetCtx.ask(false); closeSheet(); eatClick = Date.now() + 600; }
-  closeDown = null;
-}, true);
-document.addEventListener('click', (e) => { if (eatClick && Date.now() < eatClick) { eatClick = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+// «Поделиться» и копирование телефон разрешает только по «настоящему» нажатию — эти кнопки идут обычным путём (public/tap.js)
+if (window.RtTap) for (const k of ['paynote', 'msg', 'remind', 'askweek', 'copykitchen', 'copyroute', 'copybuy']) RtTap.slow.add(k);
 function ask(title, text, { input, okText = 'Да', danger } = {}) {
   return new Promise((resolve) => {
     sheet(`<div class="sh"><h2 id="sh-title">${esc(title)}</h2></div>${text ? `<p>${esc(text)}</p>` : ''}<form class="stack" data-form="ask">${input ? `<input name="v" required placeholder="${esc(input)}">` : ''}<div class="row"><span class="sp"></span><button class="btn" type="button" data-act="askno">Отмена</button><button class="btn ${danger ? 'danger' : 'pri'}" type="submit">${esc(okText)}</button></div></form>`, { ask: resolve });
