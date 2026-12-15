@@ -428,3 +428,45 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Геолокация недоступна: откройте Ritmo по адресу с https ¦ Geolokatsiya mavjud emas: Ritmo’ni https manzili orqali oching ¦ Location is unavailable: open Ritmo over https
 Не удалось определить место — выйдите на открытое место или включите GPS и попробуйте ещё раз ¦ Joyni aniqlab bo‘lmadi — ochiq joyga chiqing yoki GPS’ni yoqib, qayta urinib ko‘ring ¦ Couldn’t determine your location — go outside or turn on GPS and try again
 Не удалось определить место — включите геолокацию (GPS) на телефоне ¦ Joyni aniqlab bo‘lmadi — telefonda geolokatsiyani (GPS) yoqing ¦ Couldn’t determine your location — turn on location (GPS) on your phone
+
+# 1.45.0 — смена рациона
+Сменить рацион ¦ Ratsionni almashtirish ¦ Change meal plan
+Сейчас: ¦ Hozir: ¦ Now:
+Новый рацион — с {1} ¦ Yangi ratsion — {1} dan ¦ New plan from {1}
+Новый рацион — с {1}: ¦ Yangi ratsion — {1} dan: ¦ New plan from {1}:
+Первая доставка — ¦ Birinchi yetkazish — ¦ First delivery:
+Дни, которые уже готовятся, останутся прежними. ¦ Tayyorlanayotgan kunlar o‘zgarmaydi. ¦ Days already being prepared stay the same.
+Выберите рацион — покажем, сколько это стоит. ¦ Ratsionni tanlang — narxini ko‘rsatamiz. ¦ Pick a plan and we will show the price.
+доплата {1} сум ¦ +{1} so‘m ¦ +{1} UZS
+{1} сум на баланс ¦ {1} so‘m balansga ¦ {1} UZS to balance
+без доплаты ¦ qo‘shimcha to‘lovsiz ¦ no extra charge
+Без доплаты. ¦ Qo‘shimcha to‘lovsiz. ¦ No extra charge.
+Доплата: ¦ Qo‘shimcha to‘lov: ¦ Extra charge:
+На баланс: ¦ Balansga: ¦ To your balance:
+Зачтём при следующей подписке. ¦ Keyingi obunada hisobga olamiz. ¦ We will apply it to your next subscription.
+К оплате курьеру за оставшиеся дни: ¦ Qolgan kunlar uchun kuryerga to‘lov: ¦ To pay the courier for the remaining days:
+К оплате за оставшиеся дни: ¦ Qolgan kunlar uchun to‘lov: ¦ To pay for the remaining days:
+Было {1} сум ¦ Avval {1} so‘m edi ¦ Was {1} UZS
+Доплатить через {1} ¦ {1} orqali qo‘shimcha to‘lash ¦ Pay the extra via {1}
+Сменить, доплачу курьеру ¦ Almashtirish, kuryerga to‘layman ¦ Change, I’ll pay the courier
+Сменить на {1} ¦ {1} ga almashtirish ¦ Switch to {1}
+Рацион изменён ¦ Ratsion o‘zgartirildi ¦ Meal plan changed
+Доплата курьеру при доставке: ¦ Qo‘shimcha to‘lov kuryerga yetkazishda: ¦ Extra to pay the courier on delivery:
+Доплата получена: ¦ Qo‘shimcha to‘lov qabul qilindi: ¦ Extra payment received:
+Считаем… ¦ Hisoblayapmiz… ¦ Calculating…
+Пробные дни поменять нельзя — после них выберите рацион в разделе Купить. ¦ Sinov kunlarini o‘zgartirib bo‘lmaydi — ulardan keyin Sotib olish bo‘limida ratsion tanlang. ¦ Trial days can’t be changed — choose a plan in Buy after them.
+Сначала дождёмся доплаты за прошлую смену рациона — потом можно сменить ещё раз. ¦ Avval oldingi almashtirish uchun qo‘shimcha to‘lovni kutamiz — keyin yana almashtirish mumkin. ¦ We’re waiting for the extra payment for the previous change — then you can change again.
+Ближайшие дни уже готовятся, а других впереди нет. Напишите нам — поможем. ¦ Yaqin kunlar allaqachon tayyorlanmoqda, boshqa kunlar yo‘q. Bizga yozing — yordam beramiz. ¦ The next days are already being prepared and there are no more ahead. Message us and we’ll help.
+Сначала дождёмся доплаты за прошлую смену рациона — потом можно сменить ещё раз. Или напишите нам. ¦ Avval oldingi almashtirish uchun qo‘shimcha to‘lovni kutamiz — keyin yana almashtirish mumkin. Yoki bizga yozing. ¦ We’re waiting for the extra payment for the previous change — then you can change again. Or message us.
+Рацион уже не успеваем поменять — ближайшие дни готовятся. Напишите нам. ¦ Ratsionni almashtirishga ulgurmaymiz — yaqin kunlar tayyorlanmoqda. Bizga yozing. ¦ It’s too late to change the plan — the next days are being prepared. Message us.
+Рацион уже не успеваем поменять — ближайшие дни готовятся ¦ Ratsionni almashtirishga ulgurmaymiz — yaqin kunlar tayyorlanmoqda ¦ It’s too late to change the plan — the next days are being prepared
+Пробные дни поменять нельзя ¦ Sinov kunlarini o‘zgartirib bo‘lmaydi ¦ Trial days can’t be changed
+Это ваш рацион сейчас — выберите другой ¦ Bu hozirgi ratsioningiz — boshqasini tanlang ¦ That’s your current plan — choose another
+Новый рацион {1} — с {2}. Первая доставка — {3} с {4}:{5} до {6}:{7}. ¦ Yangi ratsion {1} — {2} dan. Birinchi yetkazish — {3}, {4}:{5} dan {6}:{7} gacha. ¦ New plan {1} from {2}. First delivery: {3}, {4}:{5}–{6}:{7}.
+Доплата получена: {1} сум. ¦ Qo‘shimcha to‘lov qabul qilindi: {1} so‘m. ¦ Extra payment received: {1} UZS.
+Доплата курьеру при доставке: {1} сум. ¦ Qo‘shimcha to‘lov kuryerga yetkazishda: {1} so‘m. ¦ Extra to pay the courier on delivery: {1} UZS.
+На баланс: {1} сум. ¦ Balansga: {1} so‘m. ¦ To your balance: {1} UZS.
+Рацион не успели поменять ¦ Ratsionni almashtirishga ulgurmadik ¦ We couldn’t change the plan in time
+Оплата {1} сум пришла, когда ближайшая доставка уже готовилась. Деньги на вашем балансе — смените рацион ещё раз, и мы их зачтём, или напишите нам. ¦ {1} so‘m to‘lov yaqin yetkazish tayyorlanayotganda keldi. Pul balansingizda — ratsionni yana almashtiring, biz uni hisobga olamiz, yoki bizga yozing. ¦ The payment of {1} UZS arrived when the next delivery was already being prepared. The money is on your balance — change the plan again and we’ll apply it, or message us.
+Доплата получена, рацион изменён: с {1} — {2} ¦ Qo‘shimcha to‘lov qabul qilindi, ratsion o‘zgartirildi: {1} dan — {2} ¦ Extra payment received, plan changed: from {1} — {2}
+завтра ¦ ertaga ¦ tomorrow

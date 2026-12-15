@@ -167,8 +167,8 @@ function state(me) {
   }
   const subs = subRows.map((s) => {
     const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [] };
-    if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
-    else if (me.role === 'courier' && !s.paid && s.collect > 0) o.collect = s.collect;
+    if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, prev_id: s.prev_id || null, next_id: s.next_id || null, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
+    else if (me.role === 'courier' && s.collect > 0) o.collect = s.collect; // в том числе доплата за смену рациона в оплаченной подписке
     return o;
   });
   const needed = new Set(subs.map((s) => s.client_id));
@@ -180,7 +180,7 @@ function state(me) {
   }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
     const pn = isO ? sms.normPhone(c.phone) : null;
-    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '' };
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, credit: c.credit || 0, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '' };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -274,6 +274,16 @@ function addNote(me, id, body) {
   });
 }
 
+/** Баланс клиента (разница после смены рациона на дешёвый): владелец зачёл его сам — обнуляет. */
+function clearCredit(me, id) {
+  owner(me); const c = client(id);
+  if (!(c.credit > 0)) return { ok: true };
+  return db.tx(() => {
+    db.run('UPDATE clients SET credit = 0, updated_at = ? WHERE id = ?', now(), id);
+    db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), `Баланс ${c.credit} сум зачтён владельцем`, me.id, now());
+    bump(); auth.audit(me.id, 'credit_clear', 'client', id, 'ok', { credit: c.credit }); return { ok: true };
+  });
+}
 /** Еженедельный опрос: вес и (или) самочувствие одной записью в заметках клиента. */
 function checkin(me, id, body) {
   owner(me);
@@ -711,8 +721,10 @@ function acceptCash(me, body) {
     const d = db.get("SELECT * FROM deliveries WHERE date = ? AND kind = 'ev' AND ref_id = ?", date, ref);
     if (!d || d.cash <= 0) throw err.conflict('no_cash', 'Курьер не отмечал получение денег');
     if (d.cash_accepted) return { ok: true, replayed: true };
-    syncPayment(me, 'sub', ref, true, d.cash, 'наличные', client(s.client_id).name, date, 'приём наличных');
-    db.run("UPDATE subs SET paid = 1, pay_method = 'наличные', collect = 0, updated_at = ? WHERE id = ?", now(), ref);
+    // уже оплаченная подписка, курьер вёз доплату (смена рациона) — добавляем оплату, прежнюю не трогаем
+    if (s.paid) db.run('INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, created_at) VALUES (?,?,?,?,?,?,?,?,?)', uuid(), date, d.cash, 'наличные', 'sub', ref, client(s.client_id).name, me.id, now());
+    else syncPayment(me, 'sub', ref, true, d.cash, 'наличные', client(s.client_id).name, date, 'приём наличных');
+    db.run(`UPDATE subs SET paid = 1, pay_method = CASE WHEN paid = 1 THEN pay_method ELSE 'наличные' END, collect = 0, updated_at = ? WHERE id = ?`, now(), ref);
     db.run("UPDATE deliveries SET cash_accepted = 1, updated_at = ? WHERE date = ? AND kind = 'ev' AND ref_id = ?", now(), date, ref);
     bump(); auth.audit(me.id, 'cash_accept', 'sub', ref, 'ok', { amount: d.cash, date });
     return { ok: true };
@@ -1128,7 +1140,7 @@ function exportJson(me) {
   return { exported_at: now(), app: 'pp-kitchen', data: Object.fromEntries(tables.map((t) => [t, db.all(`SELECT * FROM ${t}`)])) };
 }
 
-module.exports = {
+module.exports = { clearCredit,
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,

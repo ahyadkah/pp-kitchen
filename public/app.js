@@ -495,6 +495,7 @@ function renewList(T) {
       continue;
     }
     // продлил: новая подписка оформлена недавно, а прошлая в тот момент заканчивалась или недавно закончилась
+    if (s.prev_id) continue; // смена рациона — это не продление
     const p = ss[1], made = bizDay(s.created_at);
     if (!p || !made || dayDiff(made, T) >= KEEP_DONE) continue;
     const lp = subState(p, T).last;
@@ -678,17 +679,19 @@ function vSubs() {
     <p class="note"><b>${out.length} ${plural(out.length, 'подписка', 'подписки', 'подписок')} на ${money(tot)}</b> · оплачено ${money(paidT)} · не оплачено ${money(tot - paidT)}</p></div>`;
   return h;
 }
+/** Смена рациона клиентом: эта подписка продолжает прежнюю или продолжена новой. */
+const chgPill = (s) => (s.prev_id ? '<span class="pill info">смена рациона</span>' : s.next_id ? '<span class="pill">рацион сменили</span>' : '');
 function subRow(r, T) {
   const { s, st, cl } = r;
   const stc = st.k === 'on' ? (st.left <= 3 ? 'warn' : 'ok') : st.k === 'soon' ? 'info' : '';
   const pz = st.k === 'on' && (s.pauses || []).includes(T) ? '<span class="pill">пауза сегодня</span>' : '';
-  const pay = s.price <= 0 ? '<span class="pill">бесплатно</span>' : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
+  const pay = s.price <= 0 ? (s.prev_id ? '<span class="pill ok">оплачено в прежней подписке</span>' : '<span class="pill">бесплатно</span>') : s.paid && s.collect ? `<span class="pill ok">оплачено</span><span class="pill warn">доплата курьеру ${esc(nf(s.collect))}</span>` : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
   const span = st.first ? `${fds(st.first)} – ${fds(st.last)}` : fds(s.start);
   const renew = r.latest && (st.k === 'end' || (st.k === 'on' && st.left <= 3));
   // доставки по подписке: сколько дней питания уже отвезли и сколько ещё везти
   const dv = dlvOf(s), dx = dlvExtra(dv);
   const dlv = dv.total ? `<span class="pill">доставлено ${nf(dv.ok)} из ${nf(dv.total)} · ещё ${nf(dv.left)}</span>${dx ? `<span class="pill warn">${esc(dx)}</span>` : ''}` : '';
-  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</span>
+  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}${chgPill(s)}${s.src === 'cabinet' && !s.prev_id ? '<span class="pill info">из кабинета</span>' : ''}</span>
     <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
 }
 /** Кнопки «Способ оплаты» — одинаковые в оформлении подписки и при оплате долга. */
@@ -740,7 +743,7 @@ function vClients() {
   return h + `<div class="card">${rows.map((r) => {
     const s = r.cur;
     const stp = r.st ? `<span class="pill ${r.st.k === 'on' ? (r.st.left <= 3 ? 'warn' : 'ok') : r.st.k === 'soon' ? 'info' : ''}">${esc(r.st.t)}</span>` : '<span class="pill">нет подписки</span>';
-    const pay = s ? (s.paid ? '' : s.collect ? '<span class="pill warn">курьеру наличными</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : '') : '';
+    const pay = s ? (s.paid ? (s.collect ? '<span class="pill warn">доплата курьеру</span>' : '') : s.collect ? '<span class="pill warn">курьеру наличными</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : '') : '';
     return `<a class="item" href="#clients" data-act="openclient" data-id="${r.c.id}"><span class="ava">${esc(initials(r.c.name))}</span><span class="body"><b>${esc(r.c.name)}</b><span class="meta"><span class="small mute nw">${esc(r.c.phone || 'без телефона')}</span>${s ? `<span class="pill">${esc(subName(s))}${s.trial ? ' · проба' : ''}</span>` : ''}${stp}${pay}${rn.has(r.c.id) ? `<span class="pill warn">продлить${rn.get(r.c.id).rem ? ' · написали ' + esc(fds(rn.get(r.c.id).rem)) : ''}</span>` : ''}${wk.has(r.c.id) ? `<span class="pill info">опрос${wk.get(r.c.id).last ? ': ' + esc(agoTxt(wk.get(r.c.id).ago)) : ''}</span>` : ''}${r.c.excl ? `<span class="pill warn">без: ${esc(r.c.excl)}</span>` : ''}</span></span></a>`;
   }).join('')}</div>`;
 }
@@ -860,7 +863,7 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.fit_at ? `<dt>Трекер</dt><dd>с ${esc(fds(c.fit_at.slice(0, 10)))}${c.allergy ? ` · <span class="pill warn">аллергии и запреты: ${esc(c.allergy)}</span>` : ''}${c.usual_food ? `<br><span class="small mute">обычно ест: ${esc(c.usual_food)}</span>` : ''}${c.allergy && !c.excl ? '<br><span class="small">Если закажет питание — перенесите запреты в «Исключить из блюд», чтобы их увидел повар.</span>' : ''}</dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.credit > 0 ? `<dt>Баланс</dt><dd><b class="num">${money(c.credit)}</b> <span class="small mute">после смены рациона на дешёвый — зачтётся сам при покупке в кабинете. Оформляете здесь — уменьшите цену и нажмите</span> <button class="btn sm" data-act="credclear" data-id="${c.id}">Зачтено</button></dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.fit_at ? `<dt>Трекер</dt><dd>с ${esc(fds(c.fit_at.slice(0, 10)))}${c.allergy ? ` · <span class="pill warn">аллергии и запреты: ${esc(c.allergy)}</span>` : ''}${c.usual_food ? `<br><span class="small mute">обычно ест: ${esc(c.usual_food)}</span>` : ''}${c.allergy && !c.excl ? '<br><span class="small">Если закажет питание — перенесите запреты в «Исключить из блюд», чтобы их увидел повар.</span>' : ''}</dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
   ${kcSection(c)}
   ${weightSection(c)}
   ${swapSection(c)}
@@ -868,7 +871,7 @@ function openClient(id, quiet) {
   ${ss.length > 1 ? dlvBox(ss.map(dlvOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Дни питания по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span>${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</div>
-    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}</div>
+    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>${s.collect ? `<span class="pill warn">доплата курьеру ${money(s.collect)}</span>` : ''}` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}${chgPill(s)}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
@@ -1879,6 +1882,7 @@ document.addEventListener('click', async (e) => {
     case 'cf': S.ui.cf = k; render(true); break;
     case 'sf': S.ui.sf = k; render(true); break;
     case 'subpay': subPayForm(id); break;
+    case 'credclear': { const c = S.clients.get(id); if (!c || !(await ask('Баланс зачтён?', `Обнулить баланс клиента: ${nf(c.credit)} сум. Сделайте это, когда уже уменьшили цену новой подписки на эту сумму.`, { okText: 'Обнулить' }))) break; await act('POST', `/api/clients/${id}/credit/clear`, {}, 'Баланс обнулён'); break; }
     case 'paynote': { const s = S.subs.get(id); if (!s) break; await share(payNoteText(id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'pay', ref_id: id }); break; }
     case 'subcsv': subsCsv(); break;
     case 'omode': S.ui.omode = k; render(true); break;

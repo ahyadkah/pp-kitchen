@@ -191,7 +191,8 @@ function subsOf(cl, c) {
       days: s.days, start: s.start, first, last, trial: !!s.trial, status, stop_at: s.stop_at,
       ok: cal.filter((x) => x.st === 'ok').length, fail: cal.filter((x) => x.st === 'fail').length, left: wait.length,
       next: nE ? { eve: nE, days: wait.filter((x) => x.E === nE).map((x) => x.d) } : null,
-      price: s.price, pay: s.paid ? 'paid' : s.collect > 0 ? 'courier' : s.price > 0 ? 'debt' : 'free', collect: s.collect, method: s.pay_method, src: s.src,
+      price: s.price, pay: s.collect > 0 ? 'courier' : s.paid ? 'paid' : s.price > 0 ? 'debt' : 'free', collect: s.collect, method: s.pay_method, src: s.src,
+      prev_id: s.prev_id || null, next_id: s.next_id || null, canChange: status !== 'done' && status !== 'stopped' && !s.next_id && require('./change').can(s, c),
       cal: cal.map(({ d, st }) => ({ d, st })),
     };
   });
@@ -298,7 +299,7 @@ function shopOf(cl, c, subs) {
     plans: dom.PLANS.map((k) => ({ k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, day: +c.prices[k] || 0,
       price: Object.fromEntries([...(hadTrial ? [] : [['t', priceOf(c, k, 2, true)]]), ...TERMS.map((d) => [d, priceOf(c, k, d, false)])]) })).filter((p) => p.day > 0),
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],
-    starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
+    starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), credit: cl.credit || 0, currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
   };
 }
 /** GET /api/my/geo/reverse?lat=&lng= — улица и дом по точке на карте (при регистрации). Не чаще 20 раз за 10 минут на номер:
@@ -331,8 +332,11 @@ function buy(ctx) {
   const provider = V.oneOf(b, 'provider', Object.keys(pay.PROVIDERS), { label: 'Способ оплаты' });
   const P = pay.PROVIDERS[provider];
   if (!P.ready(c)) throw err.validation('Этот способ оплаты пока недоступен');
-  const amount = priceOf(c, plan, days, trial);
-  if (!(amount > 0)) throw err.validation('Цена не задана — позвоните нам');
+  const list = priceOf(c, plan, days, trial);
+  if (!(list > 0)) throw err.validation('Цена не задана — позвоните нам');
+  // баланс (разница после смены рациона на более дешёвый) зачитываем в оплату
+  const credit = Math.min(cl.credit || 0, list), amount = list - credit;
+  if (amount <= 0) return fromCredit(cl, c, { plan, days, trial, start, credit }, b);
   const where = String(cl.addr || '').trim() ? null : addrOf(b); // пришёл из трекера без адреса — адрес из формы покупки
   const co = db.tx(() => {
     if (where) { db.run('UPDATE clients SET district = ?, addr = ?, mark = ?, lat = ?, lng = ?, updated_at = ? WHERE id = ?', where.district, where.addr, where.mark, where.lat, where.lng, nowIso(), cl.id); dom.bump(); }
@@ -340,13 +344,30 @@ function buy(ctx) {
     db.run(`UPDATE checkouts SET status = 'cancelled' WHERE client_id = ? AND status = 'new'
       AND NOT EXISTS (SELECT 1 FROM pay_tx t WHERE t.checkout_id = checkouts.id AND t.state = 1)`, cl.id);
     const id = uuid(), no = 1000 + db.nextCounter('checkout');
-    db.run('INSERT INTO checkouts(id, no, client_id, phone, plan, days, trial, start, amount, provider, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-      id, no, cl.id, ctx.my.phone, plan, days, trial ? 1 : 0, start, amount, provider, nowIso());
+    db.run('INSERT INTO checkouts(id, no, client_id, phone, plan, days, trial, start, amount, provider, credit, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, no, cl.id, ctx.my.phone, plan, days, trial ? 1 : 0, start, amount, provider, credit, nowIso());
     return db.get('SELECT * FROM checkouts WHERE id = ?', id);
   });
-  if (!P.online) { const r = fulfill(co, provider); return { done: true, no: co.no, ...r }; }
+  if (!P.online) { const r = fulfill(co, provider); return { done: true, no: co.no, credit, due: amount, ...r }; }
   // возврат — без «?» и «=»: Payme разбирает параметры ссылки по «;» и «=»
   return { no: co.no, url: P.url(co, `${originOf(ctx)}/my/paid/${co.no}`) };
+}
+/** Баланс покрывает всю подписку — оформляем сразу, без оплаты. */
+function fromCredit(cl, c, o, b) {
+  const where = String(cl.addr || '').trim() ? null : addrOf(b);
+  return db.tx(() => {
+    if (where) db.run('UPDATE clients SET district = ?, addr = ?, mark = ?, lat = ?, lng = ?, updated_at = ? WHERE id = ?', where.district, where.addr, where.mark, where.lat, where.lng, nowIso(), cl.id);
+    const sid = uuid(), t = nowIso(), fe = dom.firstEveOf({ start: o.start, days: o.days, stop_at: null }, c);
+    db.run(`INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, src, created_at, updated_at)
+      VALUES (?,?,?,?,?,?,0,0,'баланс',0,?,?,?,'cabinet',?,?)`, sid, cl.id, o.plan, o.days, o.start, o.trial ? 1 : 0,
+    `Оформлено в кабинете, оплачено с баланса: ${fmtSum(o.credit)} сум`, dom.GOAL_PLAN[o.plan] || '', fe, t, t);
+    db.run('UPDATE clients SET credit = credit - ?, updated_at = ? WHERE id = ?', o.credit, t, cl.id);
+    const ds = dom.eatDaysOf({ id: sid, start: o.start, days: o.days, stop_at: null }, c), E = fe || dom.schedEveOf(ds[0] || o.start, c) || time.today();
+    const n = notices.add(cl.id, { kind: 'paid', ref: sid, title: 'Подписка оформлена', body: `«${dom.PLAN_N[o.plan]}», ${o.days} дн. с ${dom.dmy(ds[0] || o.start)}. Первая доставка — ${dom.dmy(E)} с 19:00 до 22:00. Оплачено с баланса.` });
+    if (n) setImmediate(() => notices.deliver(n).catch(() => {}));
+    dom.bump(); auth.audit(null, 'sub_create_cabinet', 'sub', sid, 'ok', { credit: o.credit, start: o.start });
+    return { done: true, sub_id: sid, start: ds[0] || o.start, eve: E, credit: o.credit, due: 0 };
+  });
 }
 function checkout(ctx) {
   const no = Number(ctx.params.no);
@@ -354,7 +375,7 @@ function checkout(ctx) {
   if (!co || co.phone !== ctx.my.phone) throw err.notFound('Заказ не найден');
   const s = co.sub_id ? db.get('SELECT * FROM subs WHERE id = ?', co.sub_id) : null;
   const c = dom.cfg();
-  return { no: co.no, status: co.status, provider: co.provider, amount: co.amount, plan: co.plan, name: dom.PLAN_N[co.plan], days: co.days, cid: co.client_id,
+  return { no: co.no, kind: co.kind, status: co.status, provider: co.provider, amount: co.amount, plan: co.plan, name: dom.PLAN_N[co.plan], days: co.days, cid: co.client_id,
     start: s ? s.start : co.start, eve: s ? (s.first_eve || dom.schedEveOf(dom.eatDaysOf(s, c)[0] || s.start, c)) : null };
 }
 /** Оплата прошла: подписка сразу встаёт в график (кухня и курьер видят её), оплата — в деньгах владельца. */
@@ -362,12 +383,14 @@ function fulfill(co, providerId) {
   return db.tx(() => {
     const cur = db.get('SELECT * FROM checkouts WHERE id = ?', co.id);
     if (cur.status === 'paid' || cur.status === 'cash') return { sub_id: cur.sub_id, already: true };
+    if (cur.kind === 'change') return require('./change').fulfillChange(cur, pay.PROVIDERS[providerId]); // доплата за смену рациона
     const c = dom.cfg(), P = pay.PROVIDERS[providerId], cl = db.get('SELECT * FROM clients WHERE id = ?', cur.client_id);
     // оплатили позже, чем выбранный первый день успевает, — сдвигаем на ближайший возможный
     const ms = minStart(c), start = cur.start >= ms ? cur.start : ms;
     const sid = uuid(), t = nowIso();
     const fe = dom.firstEveOf({ start, days: cur.days, stop_at: null }, c);
-    const note = P.online ? `Оплачено в кабинете через ${P.name}, заказ №${cur.no}` : `Оформлено в кабинете, заказ №${cur.no}: оплата курьеру`;
+    const note = (P.online ? `Оплачено в кабинете через ${P.name}, заказ №${cur.no}` : `Оформлено в кабинете, заказ №${cur.no}: оплата курьеру`) + (cur.credit ? `. Зачтено с баланса ${fmtSum(cur.credit)} сум` : '');
+    if (cur.credit) db.run('UPDATE clients SET credit = max(0, credit - ?), updated_at = ? WHERE id = ?', cur.credit, nowIso(), cl.id);
     db.run(`INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, src, created_at, updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'cabinet',?,?)`,
     sid, cl.id, cur.plan, cur.days, start, cur.trial, cur.amount, P.online ? 1 : 0, P.method, P.online ? 0 : cur.amount, note, dom.GOAL_PLAN[cur.plan] || '', fe, t, t);
@@ -386,6 +409,16 @@ function fulfill(co, providerId) {
 function refund(co, reason) {
   if (!co || !co.sub_id) return;
   const t = nowIso();
+  if (co.kind === 'change') {
+    // вернули доплату за смену рациона: снимаем только её, подписку не трогаем — решает владелец
+    const p = db.get("SELECT id FROM payments WHERE kind = 'sub' AND ref_id = ? AND amount = ? AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 1", co.sub_id, co.amount);
+    if (p) db.run('UPDATE payments SET cancelled_at = ?, cancel_reason = ? WHERE id = ?', t, reason, p.id);
+    db.run("UPDATE checkouts SET status = 'cancelled' WHERE id = ?", co.id);
+    db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,NULL,?)', uuid(), co.client_id, time.today(),
+      `${reason}: доплата за смену рациона, заказ №${co.no}, ${fmtSum(co.amount)} сум. Рацион уже сменён — проверьте подписку и оплату.`, t);
+    dom.bump(); auth.audit(null, 'sub_refund', 'sub', co.sub_id, 'ok', { no: co.no, reason, kind: 'change' });
+    return;
+  }
   db.run("UPDATE payments SET cancelled_at = ?, cancel_reason = ? WHERE kind = 'sub' AND ref_id = ? AND cancelled_at IS NULL", t, reason, co.sub_id);
   db.run('UPDATE subs SET paid = 0, updated_at = ? WHERE id = ?', t, co.sub_id);
   db.run("UPDATE checkouts SET status = 'cancelled' WHERE id = ?", co.id);
@@ -476,7 +509,7 @@ function me(ctx) {
   return {
     ...base, cid,
     client: { id: cl.id, name: cl.name, first_name: cl.first_name || cl.name, last_name: cl.last_name || '', phone: cl.phone, district: cl.district, addr: cl.addr, mark: cl.mark, excl: cl.excl,
-      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '', fit_at: cl.fit_at || null, fit_remind: !!cl.fit_remind },
+      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '', fit_at: cl.fit_at || null, fit_remind: !!cl.fit_remind, credit: cl.credit || 0 },
     subs,
     weights: db.all('SELECT id, date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id).map((w) => ({ ...w, by_client: !!w.by_client })),
     notices: ns.map((n) => ({ ...n, read: !!n.read_at })), unread: db.get('SELECT count(*) AS n FROM notices WHERE client_id = ? AND read_at IS NULL', cl.id).n,

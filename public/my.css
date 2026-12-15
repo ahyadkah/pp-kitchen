@@ -420,3 +420,18 @@ button.prow,a.prow{cursor:pointer}
 .ncard h2{margin-bottom:2px}
 .ntest{margin-top:6px}
 @media (prefers-reduced-motion:reduce){.switch,.switch i{transition:none}}
+
+/* ---------- смена рациона (1.45.0) ---------- */
+.hero .chgline{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14.5px}
+.hero .btn.light{background:rgba(255,255,255,.16);color:#fff;border-color:transparent}
+.chgwhen{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--brand);font-size:14px;line-height:1.45}
+.chgwhen svg{flex:none;margin-top:2px}
+.chgl{display:grid;gap:8px}
+.chgp{display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:12px 14px;min-height:64px;white-space:normal;border-radius:18px}
+.chgp .sp{display:grid;gap:2px}
+.chgp.on{border-color:var(--brand);background:var(--brand-soft)}
+.chgm{flex:none;font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.chgm.up{background:var(--amber-soft);color:var(--amber)}
+.chgm.down{background:var(--brand-soft);color:var(--brand)}
+.chgp.on .chgm.down{background:var(--surface)}
+.chgsum{padding:12px 14px;border-radius:16px;background:var(--surface);font-size:15px;line-height:1.45}

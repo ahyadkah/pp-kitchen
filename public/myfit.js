@@ -186,9 +186,10 @@
       if (!cur) return `<section class="tile lime fpromo"><div class="lbl">${ic('check')} Питание Ritmo</div><div class="big s">Трекер посчитает всё сам</div>
           <p class="small">Готовый рацион на день под вашу норму: калории, белки, жиры и углеводы каждого блюда сразу в дневнике — записывать ничего не нужно.</p>
           <button class="btn pri" type="button" data-tab="buy">Выбрать рацион</button></section>`;
+      let left = cur.left; for (let x = cur, i = 0; x && x.next_id && i < 8; i++) { x = S.d.subs.find((y) => y.id === x.next_id); if (x) left += x.left; } // со сменой рациона
       const nx = cur.next, ev = nx && (nx.eve === T() ? 'сегодня вечером' : nx.eve === addD(T(), 1) ? 'завтра вечером' : `${WD[wd(nx.eve)]}, ${fdl(nx.eve)}`);
       return `<section class="card subc"><div class="row"><span class="sp"><span class="small mute">Подписка</span><br><b>${esc(cur.name)}</b></span><button class="iconbtn sm" type="button" data-tab="sub" aria-label="Подписка">${ic('right')}</button></div>
-        <div class="subkv"><div><b>${cur.left}</b><span>${h.plural(cur.left, 'день питания впереди', 'дня питания впереди', 'дней питания впереди')}</span></div>${ev ? `<div><b>${esc(ev)}</b><span>Привозим с 19:00 до 22:00</span></div>` : ''}</div></section>`;
+        <div class="subkv"><div><b>${left}</b><span>${h.plural(left, 'день питания впереди', 'дня питания впереди', 'дней питания впереди')}</span></div>${ev ? `<div><b>${esc(ev)}</b><span>Привозим с 19:00 до 22:00</span></div>` : ''}</div></section>`;
     }
     function weekCard() {
       const f = S.f, n = f.norm, wk = f.week, lw = f.lastWeek;

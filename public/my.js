@@ -349,8 +349,15 @@ const ST = { ok: 'доставлено', fail: 'не застали дома', w
 function vSub() {
   const d = S.d, T = d.today, subs = d.subs;
   const live = subs.filter((s) => s.status === 'on' || s.status === 'soon').sort((a, b) => a.first.localeCompare(b.first));
-  const cur = live[0];
-  const later = live.slice(1), past = subs.filter((s) => !live.includes(s));
+  const cur0 = live[0];
+  // смена рациона делит подписку: прежняя и продолжение показываем как одну
+  const chain = []; for (let x = cur0, i = 0; x && i < 8; i++) { chain.push(x); x = x.next_id ? subs.find((y) => y.id === x.next_id) : null; }
+  const cur = cur0 && chain.length > 1 ? { ...cur0, left: chain.reduce((a, x) => a + x.left, 0), last: chain[chain.length - 1].last, cal: chain.flatMap((x) => x.cal),
+    ok: chain.reduce((a, x) => a + x.ok, 0), fail: chain.reduce((a, x) => a + x.fail, 0), days: chain.reduce((a, x) => a + x.days, 0),
+    collect: chain.reduce((a, x) => a + (x.pay === 'courier' ? x.collect : 0), 0), price: chain.reduce((a, x) => a + (x.pay === 'debt' ? x.price : 0), 0),
+    pay: chain.some((x) => x.pay === 'courier') ? 'courier' : chain.some((x) => x.pay === 'debt') ? 'debt' : cur0.pay } : cur0;
+  const later = live.filter((s) => !chain.includes(s)), past = subs.filter((s) => !live.includes(s) && !chain.includes(s));
+  const canChange = chain.some((x) => x.canChange);
   const head = `<div class="mhead"><h1>${FIT ? 'Подписка' : `Здравствуйте, <span data-raw>${esc(d.client.first_name)}</span>!`}</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
   if (!cur) {
     return `${head}<section class="tile lime"><div class="lbl">Выберите рацион</div><p>Рацион, срок и первый день — оплатить можно здесь же, через Payme или Click. Привозим вечером накануне, с 19:00 до 22:00.</p>
@@ -360,7 +367,7 @@ function vSub() {
   const pay = cur.pay === 'paid' ? ''
     : cur.pay === 'courier' ? `<div class="warnbox">Оплата курьеру при доставке: <b>${sum(cur.collect)}</b></div>`
       : cur.pay === 'debt' ? `<div class="warnbox">Ожидает оплаты: <b>${sum(cur.price)}</b>. Если вы уже оплатили, напишите нам — отметим.</div>` : '';
-  const nx = cur.next;
+  const nx = chain.map((x) => x.next).find(Boolean); // ближайшая доставка — и после смены рациона
   return `${head}
   <section class="tile green hero">
     <div class="lbl">${esc(cur.name)}</div>
@@ -370,6 +377,8 @@ function vSub() {
     <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
     <div class="sub">Доставлено ${cur.ok} из ${dn(total)}${cur.fail ? ` · не застали дома — ${dn(cur.fail)}` : ''}</div>
     ${cur.pay === 'paid' ? `<div class="paid">${ic('check', 's')} Оплачено${cur.method ? ' · ' + esc(cur.method) : ''}</div>` : ''}
+    ${chain.slice(1).map((x) => `<div class="chgline">${ic('right', 's')}<span>Новый рацион — с ${esc(fdl(x.first))}:</span> <b data-raw>${esc(x.name)}</b></div>`).join('')}
+    ${canChange ? `<div class="row mt"><button class="btn sm light" type="button" data-act="chg" data-id="${esc(cur0.id)}">${ic('edit', 's')} Сменить рацион</button></div>` : ''}
   </section>
   ${nx ? `<section class="tile lime next">
     <div class="lbl">${ic('truck')} Ближайшая доставка</div>
@@ -504,6 +513,43 @@ function payBtns() {
     <p class="hint">${pr.some((p) => p.online) ? 'Откроется страница платёжной системы. После оплаты вернётесь сюда — подписка появится сразу.' : ''}</p>`;
 }
 
+/* ---------- смена рациона по ходу подписки ---------- */
+async function changeSheet(id) {
+  sheet(`<div class="sh"><div><h2 id="sh-title">Сменить рацион</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div><p class="mt mute">Считаем…</p>`);
+  let o;
+  try { o = await api('GET', `/api/my/change?sub_id=${encodeURIComponent(id)}${S.d.cid ? '&cid=' + encodeURIComponent(S.d.cid) : ''}`); } catch (e) { return toast(e.message); }
+  if (!o.ok) {
+    return sheet(`<div class="sh"><div><h2 id="sh-title">Сменить рацион</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+      <p class="mt">${o.reason === 'trial' ? 'Пробные дни поменять нельзя — после них выберите рацион в разделе Купить.' : o.reason === 'partial' ? 'Сначала дождёмся доплаты за прошлую смену рациона — потом можно сменить ещё раз.' : 'Ближайшие дни уже готовятся, а других впереди нет. Напишите нам — поможем.'}</p>${contactCard()}`);
+  }
+  S.chg = { o, plan: null, id };
+  chgPaint();
+}
+/** Сколько стоит смена — словами. */
+function chgMoney(o, x) {
+  if (o.pay === 'paid') return x.diff > 0 ? [`доплата ${sum(x.diff)}`, 'up'] : x.diff < 0 ? [`${sum(-x.diff)} на баланс`, 'down'] : ['без доплаты', ''];
+  if (o.pay === 'free') return ['', ''];
+  return [sum(x.newRem), x.newRem > o.oldRem ? 'up' : x.newRem < o.oldRem ? 'down' : ''];
+}
+function chgPaint() {
+  const { o, plan } = S.chg, x = o.list.find((p) => p.k === plan);
+  const when = o.eve === S.d.today ? 'сегодня' : o.eve === addD(S.d.today, 1) ? 'завтра' : fdl(o.eve);
+  const card = (p) => { const [m, cls] = chgMoney(o, p); return `<label class="btn chgp${p.k === plan ? ' on' : ''}"><input type="radio" class="vh" name="plan" value="${esc(p.k)}"${p.k === plan ? ' checked' : ''}>
+    <span class="sp"><b>${esc(p.name)}</b><span class="small mute">${p.kcal ? `~${nf(p.kcal)} ккал · ` : ''}${esc(mealsOf(p.k))}</span></span>${m ? `<span class="chgm ${cls}">${esc(m)}</span>` : ''}</label>`; };
+  let foot = '';
+  if (x) {
+    const line = o.pay === 'paid' ? (x.diff > 0 ? `<span>Доплата:</span> <b>${sum(x.diff)}</b>` : x.diff < 0 ? `<span>На баланс:</span> <b>${sum(-x.diff)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : 'Без доплаты.')
+      : o.pay === 'courier' || o.pay === 'debt' ? `<span>${o.pay === 'courier' ? 'К оплате курьеру за оставшиеся дни:' : 'К оплате за оставшиеся дни:'}</span> <b>${sum(x.newRem)}</b><br><span class="small mute">Было ${sum(o.oldRem)}</span>` : '';
+    const payBtns = o.pay === 'paid' && x.diff > 0
+      ? `<div class="paybtns">${o.providers.map((p) => `<button class="btn ${p.online ? 'pri' : ''} block" type="submit" name="provider" value="${esc(p.id)}">${p.online ? `Доплатить через ${esc(p.name)}` : 'Сменить, доплачу курьеру'}</button>`).join('')}</div>`
+      : `<button class="btn pri block" type="submit">Сменить на ${esc(x.name)}</button>`;
+    foot = `<div class="chgsum">${line}</div><p class="err" hidden></p>${payBtns}`;
+  }
+  sheet(`<div class="sh"><div><h2 id="sh-title">Сменить рацион</h2><div class="sub"><span>Сейчас:</span> <span data-raw>${esc(o.name)}</span></div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    <div class="chgwhen">${ic('truck', 's')}<div><b>Новый рацион — с ${esc(fdl(o.from))}</b><br><span>Первая доставка — <span>${esc(when)}</span> с 19:00 до 22:00.</span><br><span class="small">Дни, которые уже готовятся, останутся прежними.</span></div></div>
+    <form class="stack mt" data-form="chg" novalidate><div class="chgl">${o.list.map(card).join('')}</div>${foot || '<p class="hint">Выберите рацион — покажем, сколько это стоит.</p>'}</form>`);
+}
+
 /* ---------- новости и push ---------- */
 function vInbox() {
   const ns = S.d.notices;
@@ -604,7 +650,7 @@ async function paidFlow(no) {
       if (r.cid) { S.cid = r.cid; lsSet('rt_cid', r.cid); }
       S.tab = 'sub'; S.buy = null; await load();
       return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-        <p class="mt">Подписка «${esc(r.name)}» на ${dn(r.days)} оформлена. Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p>
+        <p class="mt">${r.kind === 'change' ? `Доплата получена, рацион изменён: с ${fdl(r.start)} — ${esc(r.name)}.</p><p>` : ''}${r.kind === 'change' ? '' : `Подписка «${esc(r.name)}» на ${dn(r.days)} оформлена. `}Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p>
         <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
     }
     if (r && r.status === 'cancelled') break;
@@ -624,6 +670,7 @@ document.addEventListener('click', async (e) => {
     const on = RtSound.toggle(); toast(on ? 'Звуки включены' : 'Звуки выключены'); if (on) RtSound.play('take');
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
+  if (a === 'chg') return changeSheet(t.dataset.id);
   if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
   if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }
@@ -654,6 +701,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet
 document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
+  if (t.form && t.form.dataset.form === 'chg' && t.name === 'plan' && S.chg) { S.chg.plan = t.value; chgPaint(); const f = $('#sh-body .chgsum'); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   const f = t.form;
   if (f && f.dataset.form === 'register' && t.name === 'mode') { f.classList.toggle('fitonly', t.value === 'fit'); f.elements.addr.required = t.value !== 'fit'; return; }
   if (f && f.dataset.form === 'prefs' && t.type === 'radio') { for (const i of $$(`input[name="${t.name}"]`, f)) i.closest('label').classList.toggle('on', i.checked); return; }
@@ -686,6 +734,17 @@ document.addEventListener('submit', async (e) => {
   if (btn) btn.disabled = true;
   try {
     if (kind === 'phone') { await sendCode(data.phone); return; }
+    if (kind === 'chg' && S.chg) {
+      const { o, plan } = S.chg; if (!plan) throw new Error('Выберите рацион');
+      const r = await api('POST', '/api/my/change', { cid: S.d.cid, sub_id: S.chg.id, plan, provider: btn && btn.value ? btn.value : undefined });
+      if (r.url) { location.href = r.url; return; }
+      S.chg = null; await load(); go('sub');
+      const money = r.extra ? (r.courier ? `<span>Доплата курьеру при доставке:</span> <b>${sum(r.extra)}</b>` : `<span>Доплата получена:</span> <b>${sum(r.extra)}</b>`) : r.credit ? `<span>На баланс:</span> <b>${sum(r.credit)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : '';
+      sheet(`<div class="sh"><div><h2 id="sh-title">Рацион изменён</h2><div class="sub">${esc(r.name)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="mt"><b>Новый рацион — с ${esc(fdl(r.from))}</b><br><span>Первая доставка — <span>${r.eve === S.d.today ? 'сегодня' : r.eve === addD(S.d.today, 1) ? 'завтра' : esc(fdl(r.eve))}</span> с 19:00 до 22:00.</span></p>${money ? `<p>${money}</p>` : ''}
+        <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      return;
+    }
     if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code, lang: I18.lang }); S.login.step = 'phone'; await load(); return; }
     if (kind === 'register') {
       await api('POST', '/api/my/register', { ...data, lang: I18.lang }); await load();
