@@ -33,16 +33,18 @@
       if (loading) return; loading = true;
       try { S.f = await api('GET', '/api/my/fit' + qs()); S.fdays = {}; } catch (e) { if (e.status === 401) { loading = false; return h.relogin(); } S.f = { error: e.message }; }
       loading = false;
-      if (S.tab === 'fit') h.redraw();
+      if (TABS_F.has(S.tab)) h.redraw();
     }
     const reset = () => { S.f = null; S.fdays = {}; };
+    /** Экраны трекера: им нужны данные /api/my/fit. */
+    const TABS_F = new Set(['home', 'food', 'train', 'body']);
     const T = () => S.f.today;
     /** Еда за день: свои записи и рацион Ritmo (последние 28 дней пришли сразу, старше — по запросу). */
     function dayData(d) {
       const f = S.f, from = addD(T(), -27);
       if (d >= from) return { food: f.food.filter((x) => x.date === d), ritmo: f.ritmo[d] || [] };
       if (S.fdays[d]) return S.fdays[d];
-      api('GET', `/api/my/fit/day${qs() ? qs() + '&' : '?'}date=${d}`).then((r) => { S.fdays[d] = { food: r.food, ritmo: r.ritmo }; if (S.tab === 'fit' && S.fv === 'food' && S.fd === d) h.redraw(); }).catch((e) => toast(e.message));
+      api('GET', `/api/my/fit/day${qs() ? qs() + '&' : '?'}date=${d}`).then((r) => { S.fdays[d] = { food: r.food, ritmo: r.ritmo }; if (S.tab === 'food' && S.fd === d) h.redraw(); }).catch((e) => toast(e.message));
       return null;
     }
     function totalOf(dd) {
@@ -62,22 +64,32 @@
     }
     const paint = (el = document) => { for (const x of $$('[data-w]', el)) x.style.width = Math.max(0, Math.min(100, +x.dataset.w || 0)) + '%'; };
 
-    /* ================= экран ================= */
-    const TABS = [['over', 'Обзор'], ['food', 'Питание'], ['body', 'Тело'], ['train', 'Тренировки'], ['ex', 'Упражнения']];
-    function view() {
-      if (!S.f) { load(); return '<div class="mhead"><h1>Трекер</h1></div><div class="empty">Загружаю…</div>'; }
-      if (S.f.error) return `<div class="mhead"><h1>Трекер</h1></div><div class="empty"><p>${esc(S.f.error)}</p><button class="btn pri" type="button" data-act="f-reload">Повторить</button></div>`;
-      if (!S.f.profile.done || S.fedit) return vIntro();
-      if (!TABS.some(([k]) => k === S.fv)) S.fv = 'over';
-      const live = S.f.live && S.fv !== 'train' ? `<button class="livebar" type="button" data-act="f-tab" data-v="train">${ic('fit', 's')}<span class="sp">Идёт тренировка</span><b id="wtimer2">${mmss(Math.max(0, (Date.now() - Date.parse(S.f.live.started_at)) / 1000))}</b></button>` : '';
-      return `<div class="mhead fhead"><h1>Трекер</h1></div>
-        <nav class="fnav" aria-label="Трекер">${TABS.map(([k, n]) => `<button type="button" data-act="f-tab" data-v="${k}"${S.fv === k ? ' aria-current="page"' : ''}>${n}</button>`).join('')}</nav>
-        ${live}${({ over: vOver, food: vFood, body: vBody, train: vTrain, ex: vEx })[S.fv]()}`;
+    /* ================= экраны: Главная, Питание, Тренировки, Вес и замеры ================= */
+    const WDF = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+    const DOW = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    const ON_DAY = ['в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу', 'в воскресенье'];
+    const isoWd = (d) => ((wd(d) + 6) % 7) + 1; // 1 — понедельник … 7 — воскресенье
+    /** Общая обёртка: загрузка, ошибка, анкета «Мои данные» (открывается поверх любого экрана), полоска идущей тренировки. */
+    function shell(fn) {
+      if (!S.f) { load(); return '<div class="empty">Загружаю…</div>'; }
+      if (S.f.error) return `<div class="empty"><p>${esc(S.f.error)}</p><button class="btn pri" type="button" data-act="f-reload">Повторить</button></div>`;
+      if (S.fedit) return vIntro();
+      const live = S.f.live && S.tab !== 'train' && S.tab !== 'home' ? `<button class="livebar" type="button" data-tab="train">${ic('fit', 's')}<span class="sp">Идёт тренировка</span><b id="wtimer2">${mmss(Math.max(0, (Date.now() - Date.parse(S.f.live.started_at)) / 1000))}</b></button>` : '';
+      return live + fn();
     }
+    const needIntro = () => (S.f.profile.done ? '' : `<section class="tile lime"><div class="lbl">${ic('check')} Норма калорий и белка</div>
+      <p>Ответьте на несколько вопросов — посчитаем, сколько вам есть, и трекер начнёт считать за вас.</p><button class="btn pri" type="button" data-act="f-edit-profile">Посчитать мою норму</button></section>`);
+    const home = () => shell(vHome);
+    const food = () => shell(() => `<div class="mhead"><h1>Питание</h1></div>${needIntro()}${vFood()}${vStats()}`);
+    const train = () => shell(vTrain);
+    const body = () => shell(() => `<div class="mhead brow"><button class="iconbtn sm" type="button" data-tab="home" aria-label="На главную">${ic('left')}</button><h1>Вес и замеры</h1></div>${vBody()}`);
 
     /* ---------- знакомство ---------- */
     const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
-    const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
+    const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n]) => `<label class="btn"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
+    /** Дни недели галочками: «2,4,6». */
+    const daysPick = (cur) => `<div class="seg days" role="group" aria-label="Дни тренировок">${DOW.map((n, i) => `<label class="btn"><input type="checkbox" class="vh" name="train_days" value="${i + 1}"${cur.includes(i + 1) ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
+    const DAYS_HINT = { '1-2': 'Отметьте 2 дня', '3-4': 'Отметьте 3–4 дня', '5+': 'Отметьте 5 дней' };
     function vIntro() {
       const p = S.f.profile, b = S.f.body[S.f.body.length - 1] || {}, done = p.done;
       const inp = (name, label, val, more = '') => `<label class="f">${label}<input name="${name}" inputmode="decimal" maxlength="5" value="${esc(val ?? '')}"${more}></label>`;
@@ -92,36 +104,90 @@
         <p class="hint wide">Сколько хотите весить. От этого веса считаем белок: 1,8–2 г на килограмм.</p>
         <div class="f wide">Сколько шагов в день${seg('steps', R.STEPS, p.steps, 'wraps')}</div>
         <div class="f wide">Тренировки в неделю${seg('train_week', R.TRAIN, p.train_week, 'wraps')}</div>
+        <div class="f wide tdays">В какие дни удобно тренироваться${daysPick(p.train_days || [])}<span class="hint">${DAYS_HINT[p.train_week] || 'Между тренировками лучше оставлять день отдыха.'}</span></div>
         ${done ? '' : `<div class="f wide"><b class="fsub">Обхваты, см</b><span class="hint">Необязательно, но так виден прогресс, даже когда вес стоит.</span></div>
         ${inp('waist', 'Талия (по пупку)', b.waist ? kg1(b.waist) : '')}${inp('chest', 'Грудь', b.chest ? kg1(b.chest) : '')}${inp('hip', 'Бедро', b.hip ? kg1(b.hip) : '')}${inp('biceps', 'Бицепс', b.biceps ? kg1(b.biceps) : '')}`}
         <label class="f wide">Что обычно едите<input name="usual_food" maxlength="400" placeholder="Например: плов, лагман, самса, чай с сахаром" value="${esc(p.usual_food || '')}"></label>
         <label class="f wide">Аллергии и запреты<input name="allergy" maxlength="200" placeholder="Например: орехи, лактоза" value="${esc(p.allergy || '')}"></label>
         <p class="hint wide">Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.</p>
         <p class="err wide" hidden></p>
-        <div class="wide row"><button class="btn pri" type="submit">${done ? 'Сохранить и пересчитать' : 'Посчитать мою норму'}</button>${done ? '<button class="btn ghost" type="button" data-act="f-noedit">Отмена</button>' : ''}</div>
+        <div class="wide row"><button class="btn pri" type="submit">${done ? 'Сохранить и пересчитать' : 'Посчитать мою норму'}</button>${done || S.d.subs.length ? '<button class="btn ghost" type="button" data-act="f-noedit">Отмена</button>' : ''}</div>
       </form></section>`;
     }
     function normSheet(n) {
       sheet(`<div class="sh"><div><h2 id="sh-title">Ваша норма</h2><div class="sub">Трекер будет сравнивать с ней каждый день</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
         <div class="normbig mt"><div><b>${nf(n.kcal)}</b><span>ккал в день</span></div><div><b>${n.protein[0]}–${n.protein[1]}</b><span>г белка</span></div></div>
         <ul class="small whys">${n.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>${(n.warn || []).map((w) => `<p class="warnbox small mt">${esc(w)}</p>`).join('')}
-        <button class="btn pri block mt" type="button" data-act="close">Понятно</button>`);
+        <div class="row mt"><button class="btn pri" type="button" data-act="close">Понятно</button><button class="btn ghost" type="button" data-act="f-edit-profile">Изменить данные</button></div>`);
     }
 
-    /* ---------- обзор ---------- */
-    function vOver() {
-      const f = S.f, n = f.norm, t = totalOf(dayData(T()) || { food: [], ritmo: [] }), wk = f.week, lw = f.lastWeek;
-      const today = n ? `<section class="tile green ftoday">
-          <div class="lbl">Сегодня</div>
-          <div class="big m">${nf(t.kcal)}<small> из ${nf(n.kcal)} ккал</small></div>
-          <div class="bar light"><i data-w="${pct(t.kcal, n.kcal)}"></i></div>
-          <div class="sub">Белок <b>${g0(t.p)}</b> из ${n.protein[0]} г</div>
-          <div class="bar light"><i data-w="${pct(t.p, n.protein[0])}"></i></div>
-          <div class="sub">${esc(leftTxt(t, n))}</div>
-          <div class="row"><button class="btn" type="button" data-act="f-tab" data-v="food">${ic('plus', 's')} Записать еду</button>${f.live ? '' : `<button class="btn ghost light" type="button" data-act="f-tab" data-v="train">${ic('fit', 's')} Тренировка</button>`}</div>
-        </section>` : `<section class="card"><p>Не хватает данных для нормы.</p><button class="btn pri" type="button" data-act="f-edit-profile">Заполнить</button></section>`;
+    /* ---------- главная ---------- */
+    const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер'; };
+    function vHome() {
+      const f = S.f, Td = T();
+      return `<div class="mhead hhead"><p class="mute">${WDF[wd(Td)]}, ${esc(fdl(Td))}</p><h1>${greet()}, <span data-raw>${esc(f.profile.name || '')}</span>!</h1></div>
+        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${weightCard()}${subCard()}${weekCard()}${remCard()}`;
+    }
+    /** Какой сегодня день: тренировка (по выбранным дням), выходной, тренировка уже сделана или идёт. */
+    function dayCard() {
+      const f = S.f, p = f.profile, Td = T(), days = p.train_days || [];
+      if (f.live) return `<section class="tile deep day"><div class="lbl">${ic('fit')} Идёт тренировка</div><div class="big m">${f.live.sets.length} подх.</div>
+        <button class="btn pri light" type="button" data-tab="train">Продолжить</button></section>`;
+      const done = f.workouts.find((w) => w.date === Td);
+      if (done) return `<section class="tile green day"><div class="lbl">${ic('check')} Тренировка сделана</div><div class="big m">${nf(done.volume || 0)}<small> кг</small></div>
+        <div class="sub">${done.minutes || 0} мин · ${done.sets.length} подх.</div><p>Отличная работа! Теперь отдых и белок — так мышцы восстанавливаются и растут.</p></section>`;
+      if (!p.done || !p.train_week || p.train_week === '0') return '';
+      if (!days.length) return `<section class="card day"><h2>В какие дни удобно тренироваться?</h2><p class="small mute">${DAYS_HINT[p.train_week] || ''}. Каждый день подскажем, тренировка сегодня или отдых.</p>
+        <form class="stack" data-form="f-days" novalidate>${daysPick([])}<p class="err" hidden></p><button class="btn pri" type="submit">Сохранить</button></form></section>`;
+      const today = isoWd(Td), nextIn = [1, 2, 3, 4, 5, 6, 7].find((k) => days.includes(((today - 1 + k) % 7) + 1));
+      const nextTxt = nextIn === 1 ? 'завтра' : ON_DAY[((today - 1 + nextIn) % 7)];
+      if (days.includes(today)) return `<section class="tile deep day"><div class="lbl">${ic('fit')} Сегодня тренировка</div><div class="big m">Тренировочный день</div>
+        <p>Разминка 5–10 минут, потом основные упражнения. Перед каждым покажем прошлый результат и цель на сегодня.</p>
+        <div class="row"><button class="btn pri light" type="button" data-act="f-wstart">Начать тренировку</button><button class="btn ghost light sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button></div></section>`;
+      const tips = ['Мышцы растут, пока вы отдыхаете. Сон 7–9 часов — лучший помощник.', 'Лёгкая прогулка 30–40 минут ускорит восстановление.', 'Пейте воду: около 30 мл на килограмм веса в день.', 'Растяжка 10 минут вечером снимет напряжение после тренировок.'];
+      return `<section class="tile lime day"><div class="lbl">${ic('check')} Сегодня выходной</div><div class="big m">Хорошо отдохни</div>
+        <p>${tips[+Td.slice(8) % tips.length]}</p><p class="small">Следующая тренировка — ${nextTxt}.</p>${f.norm ? `<p class="small">Белок всё равно добираем: ${f.norm.protein[0]} г.</p>` : ''}
+        <button class="btn ghost sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button></section>`;
+    }
+    /** Кольцо прогресса: доля от цели; больше цели — янтарное (для калорий). */
+    function ring(v, goal, cls, big, small) {
+      const C = 2 * Math.PI * 42, part = goal > 0 ? Math.min(1, v / goal) : 0;
+      return `<div class="ring ${cls}${cls === 'kc' && v > goal * 1.1 ? ' over' : ''}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="42"/>
+        ${part > 0 ? `<circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${(C * part).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/>` : ''}</svg><div class="rv"><b>${big}</b><span>${small}</span></div></div>`;
+    }
+    /** Сводка дня: лимит калорий и цель белка, сколько осталось. */
+    function ringsCard() {
+      const f = S.f, n = f.norm, t = totalOf(dayData(T()) || { food: [], ritmo: [] });
+      if (!n) return '';
+      return `<section class="card rings-card"><div class="row"><h2 class="sp">Сегодня</h2><button class="btn ghost sm" type="button" data-act="f-norm">Норма</button></div>
+        <div class="rings">${ring(t.kcal, n.kcal, 'kc', nf(t.kcal), `из ${nf(n.kcal)} ккал`)}${ring(t.p, n.protein[0], 'pr', g0(t.p), `из ${n.protein[0]} г белка`)}</div>
+        <p class="left">${esc(leftTxt(t, n))}</p>
+        <button class="btn pri block" type="button" data-tab="food">${ic('plus', 's')} Записать еду</button></section>`;
+    }
+    /** Вес: последний, изменение к прошлой неделе и запись сегодняшнего прямо здесь. */
+    function weightCard() {
+      const ws = S.f.weights, last = ws[ws.length - 1], Td = T(), today = ws.find((w) => w.date === Td), wk = S.f.week, lw = S.f.lastWeek;
       const dw = wk.weight !== null && lw.weight !== null ? wk.weight - lw.weight : null;
-      const week = `<section class="card"><h2>Эта неделя</h2><p class="small mute">${esc(fds(wk.from))} — ${esc(fds(wk.to))}</p>
+      return `<section class="card wcard"><div class="row"><h2 class="sp">Вес</h2><button class="btn ghost sm" type="button" data-tab="body">Все замеры ${ic('right', 's')}</button></div>
+        <div class="wnow">${last ? `<b>${kg1(last.kg)}</b><span>кг · ${esc(dayLbl(last.date).toLowerCase())}</span>` : '<span>Запишите вес — покажем, как он меняется по неделям.</span>'}${dw !== null ? `<em class="${dw < 0 ? 'down' : dw > 0 ? 'up' : ''}">${dw < 0 ? '−' : '+'}${kg1(Math.abs(dw))} кг за неделю</em>` : ''}</div>
+        <form class="wq" data-form="f-wquick" novalidate><input name="kg" inputmode="decimal" maxlength="5" placeholder="${today ? kg1(today.kg) : 'Вес сегодня, кг'}" aria-label="Вес сегодня, кг"><button class="btn pri" type="submit">${today ? 'Обновить' : 'Записать'}</button></form>
+        <p class="err" hidden></p><p class="hint">Утром натощак, после туалета. Смотрим тренд за неделю, а не скачки за день.</p></section>`;
+    }
+    /** Подписка Ritmo — коротко: сколько дней осталось и когда привезём; без подписки — предложение. */
+    function subCard() {
+      const live = (S.d.subs || []).filter((s) => s.status === 'on' || s.status === 'soon').sort((a, b) => a.first.localeCompare(b.first)), cur = live[0];
+      if (!cur) return `<section class="tile lime fpromo"><div class="lbl">${ic('check')} Питание Ritmo</div><div class="big s">Трекер посчитает всё сам</div>
+          <p class="small">Готовый рацион на день под вашу норму: калории, белки, жиры и углеводы каждого блюда сразу в дневнике — записывать ничего не нужно.</p>
+          <button class="btn pri" type="button" data-tab="buy">Выбрать рацион</button></section>`;
+      const nx = cur.next, ev = nx && (nx.eve === T() ? 'сегодня вечером' : nx.eve === addD(T(), 1) ? 'завтра вечером' : `${WD[wd(nx.eve)]}, ${fdl(nx.eve)}`);
+      return `<section class="card subc"><div class="row"><span class="sp"><span class="small mute">Подписка</span><br><b>${esc(cur.name)}</b></span><button class="iconbtn sm" type="button" data-tab="sub" aria-label="Подписка">${ic('right')}</button></div>
+        <div class="subkv"><div><b>${cur.left}</b><span>${h.plural(cur.left, 'день питания впереди', 'дня питания впереди', 'дней питания впереди')}</span></div>${ev ? `<div><b>${esc(ev)}</b><span>Привозим с 19:00 до 22:00</span></div>` : ''}</div></section>`;
+    }
+    function weekCard() {
+      const f = S.f, n = f.norm, wk = f.week, lw = f.lastWeek;
+      if (!wk.logged && !wk.workouts && wk.weight === null) return '';
+      const dw = wk.weight !== null && lw.weight !== null ? wk.weight - lw.weight : null;
+      return `<section class="card"><h2>Эта неделя</h2><p class="small mute">${esc(fds(wk.from))} — ${esc(fds(wk.to))}</p>
         <div class="kv">
           <div><span>Калории в среднем</span><b>${wk.kcal === null ? '—' : nf(wk.kcal)}</b>${n && wk.kcal !== null ? `<small>норма ${nf(n.kcal)}</small>` : ''}</div>
           <div><span>Белок в среднем</span><b>${wk.p === null ? '—' : `${wk.p} г`}</b>${n && wk.p !== null ? `<small>норма ${n.protein[0]} г</small>` : ''}</div>
@@ -129,23 +195,20 @@
           <div><span>Вес в среднем</span><b>${wk.weight === null ? '—' : `${kg1(wk.weight)} кг`}</b>${dw !== null ? `<small class="${dw < 0 ? 'down' : dw > 0 ? 'up' : ''}">${dw < 0 ? '−' : '+'}${kg1(Math.abs(dw))} к прошлой неделе</small>` : ''}</div>
           <div><span>Тренировок</span><b>${wk.workouts}</b>${wk.volume ? `<small>объём ${nf(wk.volume)} кг</small>` : ''}</div>
         </div></section>`;
-      const days = f.days.slice(-14);
-      const charts = n ? `<section class="card"><h2>Калории за 14 дней</h2>${bars(days.map((d) => ({ d: d.d, v: d.kcal, n: d.n })), n.kcal, 'kcal')}
+    }
+    function remCard() {
+      const f = S.f, pushOn = S.d.push && S.d.push.n > 0;
+      if (!f.profile.done) return '';
+      return `<section class="card"><div class="row"><b class="sp">Напоминания ${f.profile.remind ? 'включены' : 'выключены'}</b><button class="btn sm" type="button" data-act="f-remind">${f.profile.remind ? 'Выключить' : 'Включить'}</button></div>
+          <p class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.${f.profile.remind && !pushOn ? ' Чтобы они приходили на телефон, включите уведомления в разделе Новости.' : ''}</p></section>`;
+    }
+    /** Графики калорий и белка за 14 дней — внизу «Питания». */
+    function vStats() {
+      const f = S.f, n = f.norm, days = f.days.slice(-14);
+      if (!n || !days.some((d) => d.n)) return '';
+      return `<section class="card"><h2>Калории за 14 дней</h2>${bars(days.map((d) => ({ d: d.d, v: d.kcal, n: d.n })), n.kcal, 'kcal')}
           <p class="legend3"><span class="ok">в норме ±10%</span><span class="over">больше</span><span class="low">меньше</span></p></section>
-        <section class="card"><h2>Белок за 14 дней</h2>${bars(days.map((d) => ({ d: d.d, v: d.p, n: d.n })), n.protein[0], 'p')}</section>` : '';
-      const ws = f.weights.filter((w) => w.date >= addD(T(), -89));
-      const wcard = ws.length > 1 ? `<section class="card"><h2>Вес</h2>${wChart(ws)}<p class="legend3"><span class="pt">взвешивания</span><span class="avg">среднее за 7 дней</span></p></section>` : '';
-      const norm = n ? `<section class="card"><div class="row"><h2 class="sp">Ваша норма</h2><button class="btn ghost sm" type="button" data-act="f-edit-profile">Изменить данные</button></div>
-          <p><b>${nf(n.kcal)} ккал</b> · белок <b>${n.protein[0]}–${n.protein[1]} г</b></p><ul class="small whys">${n.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
-          ${(n.warn || []).map((w) => `<p class="warnbox small">${esc(w)}</p>`).join('')}</section>` : '';
-      const pushOn = S.d.push && S.d.push.n > 0;
-      const rem = `<section class="card row"><span class="sp"><b>Напоминания ${f.profile.remind ? 'включены' : 'выключены'}</b><br>
-          <span class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.${f.profile.remind && !pushOn ? ' Чтобы они приходили на телефон, включите уведомления в разделе Новости.' : ''}</span></span>
-          <button class="btn sm" type="button" data-act="f-remind">${f.profile.remind ? 'Выключить' : 'Включить'}</button></section>`;
-      const promo = f.sub ? '' : `<section class="tile lime fpromo"><div class="lbl">${ic('check')} Питание Ritmo</div><div class="big s">Трекер посчитает всё сам</div>
-          <p class="small">Готовый рацион на день под вашу норму: калории, белки, жиры и углеводы каждого блюда сразу в дневнике — записывать ничего не нужно.</p>
-          <button class="btn pri" type="button" data-tab="buy">Выбрать рацион</button></section>`;
-      return `${today}${promo}${week}${charts}${wcard}${norm}${rem}`;
+        <section class="card"><h2>Белок за 14 дней</h2>${bars(days.map((d) => ({ d: d.d, v: d.p, n: d.n })), n.protein[0], 'p')}</section>`;
     }
     /** Столбики за дни с линией нормы: калории (в норме ±10% — зелёный, больше — янтарный, меньше — светлый), белок (добран — зелёный). */
     function bars(days, target, kind) {
@@ -338,8 +401,16 @@
     }
     function vTrain() {
       const f = S.f;
-      if (f.live) return vLive();
-      const cnt = muscleWeek();
+      if (f.live) return `<div class="mhead"><h1>Тренировка</h1></div>${vLive()}`;
+      const tv = ['today', 'hist', 'prog'].includes(S.tv) ? S.tv : 'today';
+      const nav = `<div class="seg tnav" role="tablist">${[['today', 'Сегодня'], ['hist', 'История'], ['prog', 'Прогресс']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${tv === k ? ' on' : ''}" aria-selected="${tv === k}" data-act="f-tv" data-v="${k}">${n}</button>`).join('')}</div>`;
+      const head = `<div class="mhead"><h1>Тренировки</h1></div>${nav}`;
+      if (tv === 'hist') return head + (f.workouts.length ? `<section class="card"><ul class="list wkl">${f.workouts.map((w) => `<li><button type="button" class="feb" data-act="f-wshow" data-id="${esc(w.id)}">
+          <span class="dt">${fds(w.date)}</span><span class="sp"><b>${nf(w.volume || 0)} кг</b> <span class="small mute">· ${w.minutes || 0} мин · ${w.sets.length} подх.</span><br>
+          <span class="small mute">${[...new Set(w.sets.map((s) => s.ex))].map((e) => rawS(exName(e))).join(', ')}</span></span>${ic('right', 's')}</button></li>`).join('')}</ul></section>`
+        : '<div class="empty">Здесь будут ваши тренировки: время, объём и прогресс по каждому упражнению.</div>');
+      if (tv === 'prog') return head + vEx();
+      const cnt = muscleWeek(), days = f.profile.train_days || [], today = isoWd(T());
       const mus = `<section class="card"><h2>Мышцы на этой неделе</h2><p class="small mute">Цель — каждую мышцу дважды в неделю.</p>
         <div class="mchips">${Object.entries(R.MUSCLES).map(([k, n]) => `<span class="mchip${(cnt[k] || 0) >= 2 ? ' ok' : cnt[k] ? ' half' : ''}">${n} <b>${cnt[k] || 0}</b>/2</span>`).join('')}</div></section>`;
       const rules = `<details class="card"><summary><b>Как тренироваться с прогрессом</b></summary><ul class="small whys mt">
@@ -347,12 +418,10 @@
         <li>Большинство подходов — с запасом 2–3 повтора, без регулярного отказа.</li>
         <li>Отдых: 2–4 минуты на базовых упражнениях, 1–2 минуты на изоляции.</li>
         <li>Каждая мышца — 2 раза в неделю.</li><li>Техника важнее веса.</li></ul></details>`;
-      const hist = f.workouts.length ? `<section class="card"><h2>Тренировки</h2><ul class="list wkl">${f.workouts.map((w) => `<li><button type="button" class="feb" data-act="f-wshow" data-id="${esc(w.id)}">
-          <span class="dt">${fds(w.date)}</span><span class="sp"><b>${nf(w.volume || 0)} кг</b> <span class="small mute">· ${w.minutes || 0} мин · ${w.sets.length} подх.</span><br>
-          <span class="small mute">${[...new Set(w.sets.map((s) => s.ex))].map((e) => rawS(exName(e))).join(', ')}</span></span>${ic('right', 's')}</button></li>`).join('')}</ul></section>`
-        : '<div class="empty">Здесь будут ваши тренировки: время, объём и прогресс по каждому упражнению.</div>';
-      return `<section class="tile deep"><div class="lbl">${ic('fit')} Тренировка</div><p class="small">Перед каждым упражнением покажем прошлый результат и цель на сегодня, между подходами — таймер отдыха.</p>
-        <button class="btn pri" type="button" data-act="f-wstart">Начать тренировку</button></section>${mus}${rules}${hist}`;
+      const daysL = days.length ? `<button class="btn ghost light sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button>` : '<button class="btn ghost light sm" type="button" data-act="f-daysedit">Выбрать дни тренировок</button>';
+      return `${head}<section class="tile deep"><div class="lbl">${ic('fit')} ${days.length ? (days.includes(today) ? 'Сегодня тренировка' : 'Сегодня выходной') : 'Тренировка'}</div>
+        <p class="small">Перед каждым упражнением покажем прошлый результат и цель на сегодня, между подходами — таймер отдыха.</p>
+        <div class="row"><button class="btn pri light" type="button" data-act="f-wstart">Начать тренировку</button>${daysL}</div></section>${mus}${rules}`;
     }
     function vLive() {
       const w = S.f.live, cur = S.fx, vol = R.volume(w.sets, S.f.bodyKg);
@@ -460,8 +529,10 @@
     async function click(t, a) {
       const d = t.dataset;
       if (a === 'f-reload') { S.f = null; return h.redraw(); }
-      if (a === 'f-tab') { S.fv = d.v; h.lsSet('rt_fv', d.v); h.redraw(); window.scrollTo(0, 0); return; }
-      if (a === 'f-edit-profile') { S.fedit = true; h.redraw(); window.scrollTo(0, 0); return; }
+      if (a === 'f-tv') { S.tv = d.v; h.redraw(); return; }
+      if (a === 'f-norm') return S.f.norm && normSheet(S.f.norm);
+      if (a === 'f-daysedit') return daysSheet();
+      if (a === 'f-edit-profile') { closeSheet(); S.fedit = true; if (!TABS_F.has(S.tab)) return h.go('home', true); h.redraw(); window.scrollTo(0, 0); return; }
       if (a === 'f-noedit') { S.fedit = false; return h.redraw(); }
       if (a === 'f-day') { S.fd = addD(S.fd || T(), +d.n); return h.redraw(); }
       if (a === 'f-add') return addSheet(d.meal);
@@ -485,7 +556,7 @@
         if (a === 'f-fdel') { const r = await api('POST', '/api/my/fit/food/delete', withCid({ id: d.id })); closeSheet(); await refresh(); saidDay('Удалил запись', r.day); return; }
         if (a === 'f-bdel') { await api('POST', '/api/my/fit/body/delete', withCid({ date: d.date })); await refresh(); toast('Запись удалена'); return; }
         if (a === 'f-remind') { await api('POST', '/api/my/fit/remind', withCid({ on: !S.f.profile.remind })); await refresh(); toast(S.f.profile.remind ? 'Напоминания включены' : 'Напоминания выключены'); return; }
-        if (a === 'f-wstart') { S.fx = null; S.rest = null; await api('POST', '/api/my/fit/workout', withCid({})); await refresh(); window.scrollTo(0, 0); return; }
+        if (a === 'f-wstart') { S.fx = null; S.rest = null; await api('POST', '/api/my/fit/workout', withCid({})); await load(); h.go('train'); return; }
         if (a === 'f-sdel') { await api('POST', '/api/my/fit/set/delete', withCid({ id: d.id })); await refresh(); return; }
         if (a === 'f-wfinish') {
           const r = await api('POST', '/api/my/fit/workout/finish', withCid({ workout_id: S.f.live.id }));
@@ -514,9 +585,10 @@
           if (!data.goal) throw new Error('Выберите цель');
           if (!data.steps) throw new Error('Сколько шагов в день — выберите примерно');
           if (!data.train_week) throw new Error('Сколько тренировок в неделю — выберите');
+          data.train_days = new FormData(f).getAll('train_days').join(',');
           const r = await api('POST', '/api/my/fit/profile', withCid(data));
           const first = !S.f.profile.done;
-          S.fedit = false; S.fv = 'over'; await refresh(); window.scrollTo(0, 0);
+          S.fedit = false; await refresh(); window.scrollTo(0, 0);
           if (r.norm) normSheet(r.norm); else toast(first ? 'Готово' : 'Сохранено');
           return;
         }
@@ -539,6 +611,15 @@
           closeSheet(); await refresh(); saidDay('Исправил', r.day); return;
         }
         if (kind === 'f-body') { await api('POST', '/api/my/fit/body', withCid(data)); f.reset(); await refresh(); toast('Записал'); return; }
+        if (kind === 'f-wquick') {
+          if (num(data.kg) === null) throw new Error('Впишите вес, например 72,5');
+          await api('POST', '/api/my/fit/body', withCid({ date: T(), kg: data.kg })); await refresh(); toast(`Записал: ${kg1(num(data.kg))} кг`); return;
+        }
+        if (kind === 'f-days') {
+          const days = new FormData(f).getAll('train_days').join(',');
+          if (!days) throw new Error('Отметьте хотя бы один день');
+          await api('POST', '/api/my/fit/days', withCid({ train_days: days })); closeSheet(); await refresh(); toast('Дни тренировок сохранены'); return;
+        }
         if (kind === 'f-xcustom') { const ex = String(data.ex || '').trim(); if (ex.length < 2) throw new Error('Напишите название упражнения'); S.fx = ex; h.redraw(); return; }
         if (kind === 'f-set') {
           const ex = S.fx;
@@ -560,6 +641,12 @@
       if (t.form && (t.form.dataset.form === 'f-food' || t.form.dataset.form === 'f-food-edit')) { preview(); return true; }
       return false;
     }
-    return { view, after, load, reset, click, submit, input };
+    /** Дни тренировок — окно с галочками (с главной и из «Тренировок»). */
+    function daysSheet() {
+      const p = S.f.profile;
+      sheet(`<div class="sh"><div><h2 id="sh-title">Дни тренировок</h2><div class="sub">${DAYS_HINT[p.train_week] || 'Между тренировками лучше оставлять день отдыха'}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <form class="stack mt" data-form="f-days" novalidate>${daysPick(p.train_days || [])}<p class="err" hidden></p><button class="btn pri" type="submit">Сохранить</button></form>`);
+    }
+    return { home, food, train, body, TABS_F, after, load, reset, click, submit, input };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -244,3 +244,43 @@ form.fitonly .addrf{display:none}
 .normbig b{font-size:clamp(26px,8.4vw,34px);white-space:nowrap}
 .ftabs .btn{padding:0 10px;font-size:13.5px}
 .gchips{gap:6px}.gchips .btn{padding:0 12px}.gchips .btn b{margin-right:4px}
+
+/* ---------- главная (1.40.0) ---------- */
+.mnav button{min-width:0}
+.mnav button span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.hhead p{margin:0 0 2px;font-weight:600}
+.hhead h1{font-size:clamp(26px,7.4vw,36px)}
+.brow{display:flex;align-items:center;gap:10px}.brow h1{margin:0}
+.tnav{gap:6px;margin-bottom:2px}.tnav .btn{flex:1 1 auto}
+.day .big.m{font-size:clamp(24px,7vw,30px)}
+.day p{margin:6px 0 0}
+.tile .btn.pri.light{background:#b5e36b;border-color:#b5e36b;color:#163a1a}
+.tile.lime .btn.ghost{border-color:rgba(22,58,26,.25);color:#163a1a}
+.rings-card h2{margin:0}
+.rings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 6px}
+.ring{position:relative;aspect-ratio:1;max-width:190px;width:100%;justify-self:center}
+.ring svg{width:100%;height:100%;display:block}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .bg{stroke:var(--soft)}
+.ring.kc .fg{stroke:var(--brand)}.ring.kc.over .fg{stroke:var(--amber)}
+.ring.pr .fg{stroke:#7cb342}
+.ring .rv{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:0 14%}
+.ring .rv b{font-size:clamp(24px,7.4vw,32px);font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.ring .rv span{font-size:12.5px;color:var(--mute);line-height:1.25;margin-top:4px}
+.rings-card .left{text-align:center;font-weight:600;margin:4px 0 12px}
+.wcard h2{margin:0}
+.wnow{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:10px 0 12px}
+.wnow b{font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.wnow span{color:var(--mute);font-weight:600}
+.wnow em{font-style:normal;font-size:14px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.wnow em.down{background:var(--brand-soft);color:var(--brand)}.wnow em.up{background:var(--amber-soft);color:var(--amber)}
+.wq{display:flex;gap:8px}
+.wq input{flex:1;min-width:0;height:50px;font-size:18px;font-weight:700}
+.wcard .err{margin:8px 0 0}
+.subc .subkv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.subkv>div{display:grid;gap:2px;padding:12px 14px;border-radius:18px;background:var(--soft)}
+.subkv b{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.subkv span{font-size:13px;color:var(--mute)}
+.seg.days{gap:6px;flex-wrap:nowrap}
+.seg.days .btn{flex:1 1 0;min-width:0;padding:0;min-height:44px}
+.fform:has(input[name=train_week][value="0"]:checked) .tdays,.fform:not(:has(input[name=train_week]:checked)) .tdays{display:none}

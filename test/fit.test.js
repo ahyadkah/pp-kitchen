@@ -96,6 +96,32 @@ test('знакомство: норма по Миффлину — Сан Жеор
   assert.equal(dom.bodyNorm({ sex: 'm', birth_year: 1997, height_cm: 160, weight_kg: 55, activity: 'min', goal: 'lose' }).target, 1600);
 });
 
+test('дни тренировок: из анкеты и отдельно; проверка; без тренировок — дней нет', async () => {
+  const base = { sex: 'm', age: 30, height_cm: 180, weight_kg: '90', goal: 'lose', target_kg: '80', steps: '5to8', train_week: '3-4' };
+  let r = await fitter('POST', '/api/my/fit/profile', { ...base, train_days: '6,2,4,2' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let st = (await fitter('GET', '/api/my/fit')).body;
+  assert.deepEqual(st.profile.train_days, [2, 4, 6]); // по порядку, без повторов
+  // анкета без поля дней — дни не трогаем
+  assert.equal((await fitter('POST', '/api/my/fit/profile', { ...base })).status, 200);
+  assert.deepEqual((await fitter('GET', '/api/my/fit')).body.profile.train_days, [2, 4, 6]);
+  // отдельно с главной
+  r = await fitter('POST', '/api/my/fit/days', { train_days: [1, 3, 5] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.train_days, [1, 3, 5]);
+  assert.equal((await fitter('POST', '/api/my/fit/days', { train_days: '1,2,3,4,5,6,7' })).status, 400); // нужен день отдыха
+  assert.equal((await fitter('POST', '/api/my/fit/days', { train_days: '8' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/days', { train_days: '' })).status, 400);
+  assert.deepEqual((await fitter('GET', '/api/my/fit')).body.profile.train_days, [1, 3, 5]);
+  // «не тренируюсь» — дни очищаются
+  assert.equal((await fitter('POST', '/api/my/fit/profile', { ...base, train_week: '0', train_days: '1,3' })).status, 200);
+  st = (await fitter('GET', '/api/my/fit')).body;
+  assert.deepEqual(st.profile.train_days, []);
+  // вернуть как было для следующих проверок
+  assert.equal((await fitter('POST', '/api/my/fit/profile', { ...base, waist: '96', chest: '104', hip: '60', biceps: '36', usual_food: 'плов, лагман, чай с сахаром', allergy: 'орехи' })).status, 200);
+  assert.equal(st.profile.name, 'Азиз');
+});
+
 test('активность по шагам и тренировкам', () => {
   assert.equal(FIT.actOf('lt5', '0'), 'min');
   assert.equal(FIT.actOf('8to12', '1-2'), 'mid');

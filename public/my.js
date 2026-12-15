@@ -69,6 +69,8 @@ const P = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
   left: '<path d="M15 6l-6 6 6 6"/>',
   right: '<path d="M9 6l6 6-6 6"/>',
+  home: '<path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/>',
+  food: '<path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
@@ -160,12 +162,12 @@ let wantPlan = null;
   if (p && /^[a-z0-9]{2,12}$/.test(p)) { wantPlan = p; lsSet('rt_tab', 'buy'); } else if (q.get('buy') === '1') lsSet('rt_tab', 'buy');
   if (location.search && !paidNo) history.replaceState(null, '', '/my');
 })();
-const S = { d: null, tab: lsGet('rt_tab') === 'weight' ? 'fit' : lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false },
+const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' : lsGet('rt_tab') || 'home', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false },
   f: null, fv: lsGet('rt_fv') || 'over', fd: null, fdays: {} };
 const app = $('#app');
 /* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
 function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
-const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, redraw: () => redraw(), lsSet, relogin }) : null;
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin }) : null;
 let toastT = null;
 function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -182,7 +184,6 @@ async function load() {
   S.cid = S.d.cid; lsSet('rt_cid', S.cid);
   if (!S.d.cid) return renderRegister();
   if (FIT) FIT.reset();
-  if (!lsGet('rt_tab') && !S.d.subs.length && FIT) S.tab = 'fit'; // без подписки трекер открывается первым
   render();
   // вернулись из Payme или Click (в том числе после входа): показываем, прошла ли оплата
   if (paidNo) { const n = paidNo; paidNo = null; paidFlow(n); }
@@ -287,10 +288,15 @@ function renderRegister() {
 }
 
 /* ================= основной экран ================= */
-const TABS = [['sub', 'Подписка', 'sub'], ...(FIT ? [['fit', 'Трекер', 'fit']] : []), ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
+/* Меню: Главная · Питание · Тренировки · Подписка · Новости. «Купить» — вторая вкладка «Подписки», «Вес и замеры» — с главной. */
+const TABS = FIT ? [['home', 'Главная', 'home'], ['food', 'Питание', 'food'], ['train', 'Тренировки', 'fit'], ['sub', 'Подписка', 'sub'], ['inbox', 'Новости', 'bell']]
+  : [['sub', 'Подписка', 'sub'], ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
+const ROUTES = new Set([...TABS.map(([k]) => k), 'sub', 'buy', 'inbox', ...(FIT ? ['body'] : [])]);
+const NAV_OF = { buy: 'sub', body: 'home' }; // какой пункт меню подсвечивать
+const navOf = (t) => (FIT ? NAV_OF[t] || t : t);
 function render() {
   const d = S.d;
-  if (!TABS.some(([k]) => k === S.tab)) S.tab = 'sub';
+  if (!ROUTES.has(S.tab)) S.tab = TABS[0][0];
   app.innerHTML = `<div class="mshell">
     <header class="mtop">
       <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
@@ -300,24 +306,29 @@ function render() {
       <button class="me" type="button" data-act="profile" aria-label="Профиль">${esc(initials(d.client.name))}</button>
     </header>
     <main class="mcontent" id="view">${view()}</main>
-    <nav class="mnav" aria-label="Разделы">${TABS.map(([k, n, i]) => `<button type="button" data-tab="${k}"${S.tab === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'inbox' && d.unread ? '<b class="dot"></b>' : ''}</button>`).join('')}</nav>
+    <nav class="mnav" aria-label="Разделы">${TABS.map(([k, n, i]) => `<button type="button" data-tab="${k}"${navOf(S.tab) === k ? ' aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'inbox' && d.unread ? '<b class="dot"></b>' : ''}</button>`).join('')}</nav>
     <div class="sheet-wrap" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title"><div id="sh-body"></div></div></div>
   </div>`;
   after();
 }
-function view() { return ({ sub: vSub, fit: () => FIT.view(), buy: vBuy, inbox: vInbox })[S.tab](); }
+/** Над «Подпиской» и «Купить» — переключатель между ними. */
+const subNav = () => (FIT ? `<div class="seg tnav subnav" role="tablist">${[['sub', 'Моя подписка'], ['buy', 'Купить']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${S.tab === k ? ' on' : ''}" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('')}</div>` : '');
+function view() {
+  return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), inbox: vInbox })[S.tab]();
+}
 function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
 function after() {
   for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox') pushPaint();
-  if (S.tab === 'fit' && FIT) FIT.after();
+  if (FIT && FIT.TABS_F.has(S.tab)) FIT.after();
   // пришли с сайта с выбранным рационом — показываем его карточку
   if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
 }
-function go(tab) {
+function go(tab, keepEdit) {
   S.tab = tab; lsSet('rt_tab', tab);
-  for (const b of $$('.mnav button')) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  if (!keepEdit) S.fedit = false; // анкета «Мои данные» открыта поверх экрана — ушли в другой раздел, закрываем
+  for (const b of $$('.mnav button')) { if (b.dataset.tab === navOf(tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   redraw(); window.scrollTo(0, 0);
 }
 
@@ -329,7 +340,7 @@ function vSub() {
   const live = subs.filter((s) => s.status === 'on' || s.status === 'soon').sort((a, b) => a.first.localeCompare(b.first));
   const cur = live[0];
   const later = live.slice(1), past = subs.filter((s) => !live.includes(s));
-  const head = `<div class="mhead"><h1>Здравствуйте, <span data-raw>${esc(d.client.first_name)}</span>!</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
+  const head = `<div class="mhead"><h1>${FIT ? 'Подписка' : `Здравствуйте, <span data-raw>${esc(d.client.first_name)}</span>!`}</h1><p class="mute">${cur ? (cur.status === 'on' ? 'Ваша подписка идёт' : `Начинаем ${fdl(cur.first)}`) : 'Сейчас подписки нет'}</p></div>`;
   if (!cur) {
     return `${head}<section class="tile lime"><div class="lbl">Выберите рацион</div><p>Рацион, срок и первый день — оплатить можно здесь же, через Payme или Click. Привозим вечером накануне, с 19:00 до 22:00.</p>
       <button class="btn pri" type="button" data-tab="buy">${ic('buy')} Выбрать рацион</button></section>${past.length ? histCard(past) : ''}${contactCard()}`;
@@ -548,6 +559,7 @@ function profileSheet() {
   sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
     <dl class="info-grid mt"><dt>Адрес</dt><dd data-raw>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>${c.mark ? `<dt>Ориентир</dt><dd data-raw>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Не едите</dt><dd data-raw>${esc(c.excl)}</dd>` : ''}</dl>
     <p class="hint mt">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p>
+    ${FIT ? '<div class="row mt"><button class="btn" type="button" data-act="f-edit-profile">Мои данные и норма</button></div>' : ''}
     ${!standalone() ? `<p class="small mt">${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</p>` : ''}
     <div class="row mt">${contactBtns()}<span class="sp"></span><button class="btn danger" type="button" data-act="logout">${ic('logout', 's')} Выйти</button></div>`);
 }
@@ -638,7 +650,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code, lang: I18.lang }); S.login.step = 'phone'; await load(); return; }
     if (kind === 'register') {
       await api('POST', '/api/my/register', { ...data, lang: I18.lang }); await load();
-      if (data.mode === 'fit' && FIT) { toast('Готово! Давайте посчитаем вашу норму'); go('fit'); } else { toast('Готово! Теперь можно выбрать рацион'); go('buy'); }
+      if (data.mode === 'fit' && FIT) { toast('Готово! Давайте посчитаем вашу норму'); S.fedit = true; go('home', true); } else { toast('Готово! Теперь можно выбрать рацион'); go('buy'); }
       return;
     }
     if (kind === 'prefs') {
@@ -666,12 +678,12 @@ document.addEventListener('submit', async (e) => {
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }
 });
 /** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и не в трекере. */
-const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'fit';
+const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && !(FIT && FIT.TABS_F.has(S.tab));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (quiet()) load();
   // вернулись в трекер (например, на следующий день) — свежие итоги дня, если ничего не открыто
-  else if (FIT && S.d && S.tab === 'fit' && $('#sheet') && $('#sheet').hidden && !$('#view input:focus')) FIT.load();
+  else if (FIT && S.d && FIT.TABS_F.has(S.tab) && $('#sheet') && $('#sheet').hidden && !$('#view input:focus')) FIT.load();
 });
 
 /* ================= запуск ================= */

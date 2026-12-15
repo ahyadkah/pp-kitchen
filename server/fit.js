@@ -141,10 +141,20 @@ function nextGoal(wk, norm) {
   if (wk.workouts < 2) return 'две тренировки, чтобы каждая мышца работала дважды в неделю';
   return 'держать темп, всё получается';
 }
+/** Дни тренировок: «2,4,6» → [2, 4, 6] (1 — понедельник … 7 — воскресенье). */
+const daysOf = (s) => [...new Set(String(s || '').split(',').map(Number).filter((n) => n >= 1 && n <= 7))].sort();
+/** Дни из формы: массив или строка «2,4,6»; не больше 6 — хотя бы день отдыха в неделю. */
+function readDays(b) {
+  const raw = Array.isArray(b.train_days) ? b.train_days : String(b.train_days ?? '').split(',');
+  const d = [...new Set(raw.map((x) => String(x).trim()).filter(Boolean).map(Number))];
+  if (d.some((n) => !Number.isInteger(n) || n < 1 || n > 7)) throw err.validation('Дни тренировок: от понедельника до воскресенья', { train_days: 'range' });
+  if (d.length > 6) throw err.validation('Оставьте хотя бы один день отдыха в неделю', { train_days: 'range' });
+  return d.sort().join(',');
+}
 function profileOf(cl) {
   const age = cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null;
   return { done: !!cl.fit_at, sex: cl.sex, age, height_cm: cl.height_cm, weight_kg: cl.weight_kg, target_kg: cl.target_kg, goal: cl.goal, activity: cl.activity,
-    steps: cl.steps, train_week: cl.train_week, usual_food: cl.usual_food, allergy: cl.allergy, remind: !!cl.fit_remind };
+    steps: cl.steps, train_week: cl.train_week, train_days: daysOf(cl.train_days), usual_food: cl.usual_food, allergy: cl.allergy, remind: !!cl.fit_remind, name: cl.first_name || cl.name };
 }
 /** Всё для вкладки «Трекер». */
 function state(ctx) {
@@ -208,15 +218,24 @@ function saveProfile(ctx) {
   const usual = V.str(b, 'usual_food', { max: 400, label: 'Что обычно едите', required: false });
   const allergy = V.str(b, 'allergy', { max: 200, label: 'Аллергии и запреты', required: false });
   const meas = Object.fromEntries(MEAS.map(([k, l, a, z]) => [k, num(b, k, `${l}, см`, a, z)]));
+  const days = train === '0' ? '' : b.train_days === undefined ? cl.train_days || '' : readDays(b);
   return db.tx(() => {
-    db.run(`UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, goal = ?, activity = ?, target_kg = ?, steps = ?, train_week = ?, usual_food = ?, allergy = ?,
-      fit_at = coalesce(fit_at, ?), updated_at = ? WHERE id = ?`, sex, Number(T.slice(0, 4)) - age, height, goal, FIT.actOf(steps, train), target, steps, train, usual, allergy, nowIso(), nowIso(), cl.id);
+    db.run(`UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, goal = ?, activity = ?, target_kg = ?, steps = ?, train_week = ?, train_days = ?, usual_food = ?, allergy = ?,
+      fit_at = coalesce(fit_at, ?), updated_at = ? WHERE id = ?`, sex, Number(T.slice(0, 4)) - age, height, goal, FIT.actOf(steps, train), target, steps, train, days, usual, allergy, nowIso(), nowIso(), cl.id);
     const last = db.get('SELECT kg FROM weights WHERE client_id = ? ORDER BY date DESC LIMIT 1', cl.id);
     if (!last || Math.abs(last.kg - kg) >= 0.05) putWeight(cl.id, T, kg);
     putBody(cl.id, T, meas);
     dom.bump(); auth.audit(null, 'fit_profile', 'client', cl.id, 'ok', { goal, steps, train });
     return { ok: true, norm: normOf(db.get('SELECT * FROM clients WHERE id = ?', cl.id)) };
   });
+}
+/** Дни тренировок отдельно — с экрана «Тренировки» или главного. */
+function setDays(ctx) {
+  const cl = clientOf(ctx, ctx.body.cid);
+  const days = readDays(ctx.body);
+  if (!days) throw err.validation('Отметьте хотя бы один день', { train_days: 'required' });
+  db.run('UPDATE clients SET train_days = ? WHERE id = ?', days, cl.id);
+  return { ok: true, train_days: daysOf(days) };
 }
 function setRemind(ctx) {
   const cl = clientOf(ctx, ctx.body.cid);
@@ -492,6 +511,6 @@ function offer(ctx) {
 }
 
 module.exports = {
-  state, day, saveProfile, setRemind, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
+  state, day, saveProfile, setDays, setRemind, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
   due, tick, users, offer, normOf, ritmoDays, weekOf, weekText, nextGoal, kOf, MEALS,
 };

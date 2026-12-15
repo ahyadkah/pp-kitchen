@@ -158,6 +158,7 @@ route('GET', '/api/my/fit', (c) => fit.state(c), MY);
 route('GET', '/api/my/fit/day', (c) => fit.day(c), MY);
 route('POST', '/api/my/fit/profile', (c) => fit.saveProfile(c), MY);
 route('POST', '/api/my/fit/remind', (c) => fit.setRemind(c), MY);
+route('POST', '/api/my/fit/days', (c) => fit.setDays(c), MY);
 route('POST', '/api/my/fit/food', (c) => fit.addFood(c), MY);
 route('POST', '/api/my/fit/food/edit', (c) => fit.editFood(c), MY);
 route('POST', '/api/my/fit/food/delete', (c) => fit.delFood(c), MY);

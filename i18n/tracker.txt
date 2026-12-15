@@ -341,3 +341,81 @@
 
 # ---------- для владельца (программа, «Настройки» → «Фитнес-трекер») ----------
 Фитнес-трекер ¦ Fitnes-treker ¦ Fitness tracker
+
+# 1.40.0 — Главная, дни тренировок
+Главная ¦ Bosh sahifa ¦ Home
+На главную ¦ Bosh sahifaga ¦ Back to home
+Моя подписка ¦ Mening obunam ¦ My subscription
+Мои данные и норма ¦ Ma’lumotlarim va me’yor ¦ My details and targets
+Доброе утро, ¦ Xayrli tong, ¦ Good morning,
+Добрый день, ¦ Xayrli kun, ¦ Good afternoon,
+Добрый вечер, ¦ Xayrli kech, ¦ Good evening,
+Доброй ночи, ¦ Xayrli tun, ¦ Good night,
+Понедельник, {1} ¦ Dushanba, {1} ¦ Monday, {1}
+Вторник, {1} ¦ Seshanba, {1} ¦ Tuesday, {1}
+Среда, {1} ¦ Chorshanba, {1} ¦ Wednesday, {1}
+Четверг, {1} ¦ Payshanba, {1} ¦ Thursday, {1}
+Пятница, {1} ¦ Juma, {1} ¦ Friday, {1}
+Суббота, {1} ¦ Shanba, {1} ¦ Saturday, {1}
+Пн ¦ Du ¦ Mon
+Вт ¦ Se ¦ Tue
+Ср ¦ Ch ¦ Wed
+Чт ¦ Pa ¦ Thu
+Пт ¦ Ju ¦ Fri
+Сб ¦ Sh ¦ Sat
+Вс ¦ Ya ¦ Sun
+Дни ¦ Kunlar ¦ Days
+Дни тренировок ¦ Mashg‘ulot kunlari ¦ Training days
+Дни тренировок сохранены ¦ Mashg‘ulot kunlari saqlandi ¦ Training days saved
+Выбрать дни тренировок ¦ Mashg‘ulot kunlarini tanlash ¦ Choose training days
+В какие дни удобно тренироваться ¦ Qaysi kunlari mashg‘ulot qilish qulay ¦ Which days suit you for training
+В какие дни удобно тренироваться? ¦ Qaysi kunlari mashg‘ulot qilish qulay? ¦ Which days suit you for training?
+Каждый день подскажем, тренировка сегодня или отдых. ¦ Har kuni bugun mashg‘ulotmi yoki dam olishmi — aytib turamiz. ¦ Every day we will tell you whether it is a training day or a rest day.
+Отметьте {1} дня ¦ {1} kunni belgilang ¦ Pick {1} days
+Отметьте {1}–{2} дня ¦ {1}–{2} kunni belgilang ¦ Pick {1}–{2} days
+Отметьте {1} дней ¦ {1} kunni belgilang ¦ Pick {1} days
+Отметьте хотя бы один день ¦ Kamida bitta kunni belgilang ¦ Pick at least one day
+Между тренировками лучше оставлять день отдыха. ¦ Mashg‘ulotlar orasida bir kun dam olgan yaxshi. ¦ It is best to leave a rest day between workouts.
+Между тренировками лучше оставлять день отдыха ¦ Mashg‘ulotlar orasida bir kun dam olgan yaxshi ¦ It is best to leave a rest day between workouts
+Оставьте хотя бы один день отдыха в неделю ¦ Haftada kamida bir kun dam oling ¦ Keep at least one rest day a week
+Сегодня тренировка ¦ Bugun mashg‘ulot ¦ Training today
+Тренировочный день ¦ Mashg‘ulot kuni ¦ Training day
+Разминка {1}–{2} минут, потом основные упражнения. Перед каждым покажем прошлый результат и цель на сегодня. ¦ {1}–{2} daqiqa badan qizdirish, keyin asosiy mashqlar. Har biridan oldin oldingi natija va bugungi maqsadni ko‘rsatamiz. ¦ Warm up for {1}–{2} minutes, then the main exercises. Before each one we show your last result and today's goal.
+Сегодня выходной ¦ Bugun dam olish kuni ¦ Rest day today
+Хорошо отдохни ¦ Yaxshi dam ol ¦ Rest well
+Мышцы растут, пока вы отдыхаете. Сон {1}–{2} часов — лучший помощник. ¦ Mushaklar dam olayotganingizda o‘sadi. {1}–{2} soat uyqu — eng yaxshi yordamchi. ¦ Muscles grow while you rest. {1}–{2} hours of sleep is your best helper.
+Лёгкая прогулка {1}–{2} минут ускорит восстановление. ¦ {1}–{2} daqiqa yengil sayr tiklanishni tezlashtiradi. ¦ A light {1}–{2} minute walk speeds up recovery.
+Пейте воду: около {1} мл на килограмм веса в день. ¦ Suv iching: kuniga har kilogramm vaznga taxminan {1} ml. ¦ Drink water: about {1} ml per kilogram of body weight a day.
+Растяжка {1} минут вечером снимет напряжение после тренировок. ¦ Kechqurun {1} daqiqa cho‘zilish mashg‘ulotlardan keyingi taranglikni yo‘qotadi. ¦ {1} minutes of stretching in the evening relieves tension after workouts.
+Следующая тренировка — завтра ¦ Keyingi mashg‘ulot — ertaga ¦ Next workout: tomorrow
+Следующая тренировка — в понедельник ¦ Keyingi mashg‘ulot — dushanba kuni ¦ Next workout: Monday
+Следующая тренировка — во вторник ¦ Keyingi mashg‘ulot — seshanba kuni ¦ Next workout: Tuesday
+Следующая тренировка — в среду ¦ Keyingi mashg‘ulot — chorshanba kuni ¦ Next workout: Wednesday
+Следующая тренировка — в четверг ¦ Keyingi mashg‘ulot — payshanba kuni ¦ Next workout: Thursday
+Следующая тренировка — в пятницу ¦ Keyingi mashg‘ulot — juma kuni ¦ Next workout: Friday
+Следующая тренировка — в субботу ¦ Keyingi mashg‘ulot — shanba kuni ¦ Next workout: Saturday
+Следующая тренировка — в воскресенье ¦ Keyingi mashg‘ulot — yakshanba kuni ¦ Next workout: Sunday
+Белок всё равно добираем: {1} г ¦ Oqsilni baribir to‘playmiz: {1} g ¦ Still hit your protein: {1} g
+Тренировка сделана ¦ Mashg‘ulot bajarildi ¦ Workout done
+Отличная работа! Теперь отдых и белок — так мышцы восстанавливаются и растут. ¦ Ajoyib ish! Endi dam olish va oqsil — mushaklar shunday tiklanadi va o‘sadi. ¦ Great job! Now rest and protein — that is how muscles recover and grow.
+Норма ¦ Me’yor ¦ Targets
+Норма калорий и белка ¦ Kaloriya va oqsil me’yori ¦ Calorie and protein targets
+Ответьте на несколько вопросов — посчитаем, сколько вам есть, и трекер начнёт считать за вас. ¦ Bir nechta savolga javob bering — qancha ovqatlanish kerakligini hisoblaymiz va treker siz uchun hisoblashni boshlaydi. ¦ Answer a few questions — we will work out how much to eat, and the tracker will start counting for you.
+из {1} г белка ¦ {1} g oqsildan ¦ of {1} g protein
+Вес сегодня, кг ¦ Bugungi vazn, kg ¦ Today's weight, kg
+Обновить ¦ Yangilash ¦ Update
+Все замеры ¦ Barcha o‘lchovlar ¦ All measurements
+Вес и замеры ¦ Vazn va o‘lchovlar ¦ Weight and measurements
+кг за неделю ¦ kg bir haftada ¦ kg this week
+Утром натощак, после туалета. Смотрим тренд за неделю, а не скачки за день. ¦ Ertalab och qoringa, hojatxonadan keyin. Kunlik sakrashlarga emas, haftalik tendensiyaga qaraymiz. ¦ In the morning on an empty stomach, after the toilet. We look at the weekly trend, not daily jumps.
+Впишите вес, например {1} ¦ Vaznni yozing, masalan {1} ¦ Enter your weight, e.g. {1}
+Записал: {1} кг ¦ Yozildi: {1} kg ¦ Saved: {1} kg
+день питания впереди ¦ kunlik ovqat oldinda ¦ day of meals ahead
+дня питания впереди ¦ kunlik ovqat oldinda ¦ days of meals ahead
+дней питания впереди ¦ kunlik ovqat oldinda ¦ days of meals ahead
+сегодня вечером ¦ bugun kechqurun ¦ tonight
+завтра вечером ¦ ertaga kechqurun ¦ tomorrow evening
+История ¦ Tarix ¦ History
+Прогресс ¦ Natijalar ¦ Progress
+Дни тренировок: от понедельника до воскресенья ¦ Mashg‘ulot kunlari: dushanbadan yakshanbagacha ¦ Training days: Monday to Sunday
+Запишите вес — покажем, как он меняется по неделям. ¦ Vazningizni yozing — haftalar bo‘yicha qanday o‘zgarishini ko‘rsatamiz. ¦ Log your weight and we will show how it changes week by week.
