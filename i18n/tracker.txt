@@ -1,0 +1,343 @@
+# Фитнес-трекер в кабинете клиента (/my → «Трекер»): экраны public/myfit.js, push и итоги недели из server/fit.js.
+# Формат: русская фраза ¦ O‘zbekcha (lotin) ¦ English. {1}, {2} — числа, даты, «названия». Названия продуктов, упражнений
+# и забавных фактов переводятся не здесь, а в public/fitdata.js (у каждого — свои ru, uz, en).
+
+# ---------- разделы ----------
+Трекер ¦ Treker ¦ Tracker
+Обзор ¦ Umumiy ¦ Overview
+Тело ¦ Tana ¦ Body
+Тренировки ¦ Mashg‘ulotlar ¦ Workouts
+Упражнения ¦ Mashqlar ¦ Exercises
+Упражнение ¦ Mashq ¦ Exercise
+Тренировка ¦ Mashg‘ulot ¦ Workout
+
+# ---------- регистрация и вход ----------
+Подписка, доставка, фитнес-трекер и оплата — в одном месте. ¦ Obuna, yetkazib berish, fitnes-treker va to‘lov — bir joyda. ¦ Subscription, delivery, fitness tracker and payment in one place.
+Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя — адрес нужен, только если заказываете питание. ¦ Raqam — buyurtma berganingizdagi raqam. Birinchi martami? Kirgach ismingizni yozing — manzil faqat ovqat buyurtma qilsangiz kerak. ¦ Use the number you gave when ordering. New here? After signing in, enter your name — an address is only needed if you order meals.
+Номер {1} у нас впервые. ¦ {1} raqami bizda birinchi marta. ¦ The number {1} is new to us.
+Что вам нужно ¦ Sizga nima kerak ¦ What do you need
+Питание Ritmo ¦ Ritmo ovqati ¦ Ritmo meals
+и трекер к нему ¦ va unga treker ¦ plus the tracker
+Только фитнес-трекер ¦ Faqat fitnes-treker ¦ Fitness tracker only
+адрес не нужен ¦ manzil kerak emas ¦ no address needed
+Готово! Давайте посчитаем вашу норму ¦ Tayyor! Keling, me’yoringizni hisoblaymiz ¦ Done! Let’s calculate your targets
+Куда привозить ¦ Qayerga olib kelamiz ¦ Delivery address
+
+# ---------- знакомство ----------
+Мои данные ¦ Mening ma’lumotlarim ¦ My details
+Ответьте на несколько вопросов — посчитаем вашу норму калорий и белка. Дальше трекер будет считать за вас. ¦ Bir nechta savolga javob bering — kaloriya va oqsil me’yoringizni hisoblaymiz. Keyin treker o‘zi hisoblaydi. ¦ Answer a few questions and we’ll calculate your calorie and protein targets. After that the tracker does the counting.
+Поменяли вес, цель или режим — пересчитаем норму. ¦ Vazn, maqsad yoki rejim o‘zgardimi — me’yorni qayta hisoblaymiz. ¦ Changed your weight, goal or routine? We’ll recalculate your targets.
+Вес натощак, кг ¦ Nahorgi vazn, kg ¦ Fasted weight, kg
+Целевой вес, кг ¦ Maqsad vazn, kg ¦ Target weight, kg
+От целевого веса считаем белок: {1}–{2} г на килограмм. ¦ Oqsilni maqsad vazndan hisoblaymiz: har kilogrammga {1}–{2} g. ¦ Protein is based on your target weight: {1}–{2} g per kilogram.
+Сколько шагов в день ¦ Kuniga necha qadam ¦ Steps per day
+меньше {1} ¦ {1} dan kam ¦ under {1}
+больше {1} ¦ {1} dan ko‘p ¦ over {1}
+Тренировки в неделю ¦ Haftasiga mashg‘ulotlar ¦ Workouts per week
+не тренируюсь ¦ shug‘ullanmayman ¦ I don’t train
+{1}–{2} раза ¦ {1}–{2} marta ¦ {1}–{2} times
+{1} и больше ¦ {1} va undan ko‘p ¦ {1} or more
+Обхваты, см ¦ Aylanalar, sm ¦ Measurements, cm
+Необязательно, но так виден прогресс, даже когда вес стоит. ¦ Majburiy emas, lekin vazn turib qolganda ham natija ko‘rinadi. ¦ Optional, but it shows progress even when your weight stalls.
+Талия (по пупку) ¦ Bel (kindik bo‘yicha) ¦ Waist (at the navel)
+Грудь ¦ Ko‘krak ¦ Chest
+Бедро ¦ Son ¦ Thigh
+Бицепс ¦ Bitseps ¦ Biceps
+Что обычно едите ¦ Odatda nima yeysiz ¦ What you usually eat
+Например: плов, лагман, самса, чай с сахаром ¦ Masalan: osh, lag‘mon, somsa, shakarli choy ¦ For example: plov, lagman, samsa, tea with sugar
+Аллергии и запреты ¦ Allergiya va taqiqlar ¦ Allergies and restrictions
+Например: орехи, лактоза ¦ Masalan: yong‘oq, laktoza ¦ For example: nuts, lactose
+Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача. ¦ Hisob taxminiy (Mifflin — San Jeor formulasi) va shifokor maslahatining o‘rnini bosmaydi. ¦ This is an estimate (Mifflin–St Jeor formula) and does not replace medical advice.
+Посчитать мою норму ¦ Me’yorimni hisoblash ¦ Calculate my targets
+Сохранить и пересчитать ¦ Saqlash va qayta hisoblash ¦ Save and recalculate
+Выберите пол ¦ Jinsni tanlang ¦ Choose your sex
+Сколько шагов в день — выберите примерно ¦ Kuniga taxminan necha qadam — tanlang ¦ Choose roughly how many steps a day
+Сколько тренировок в неделю — выберите ¦ Haftasiga nechta mashg‘ulot — tanlang ¦ Choose how many workouts a week
+
+# ---------- норма ----------
+Ваша норма ¦ Me’yoringiz ¦ Your targets
+Трекер будет сравнивать с ней каждый день ¦ Treker har kuni shu bilan solishtiradi ¦ The tracker compares each day with these
+г белка ¦ g oqsil ¦ g protein
+Обмен веществ {1} ккал × активность {2} = {3} ккал в день. ¦ Moddalar almashinuvi {1} kkal × faollik {2} = kuniga {3} kkal. ¦ Metabolism {1} kcal × activity {2} = {3} kcal a day.
+Для похудения — минус {1}%: {2} ккал. ¦ Ozish uchun — minus {1}%: {2} kkal. ¦ To lose weight: minus {1}%, {2} kcal.
+Для похудения — минус {1}%, но не ниже {2} ккал: {3} ккал. ¦ Ozish uchun — minus {1}%, lekin {2} kkal dan kam emas: {3} kkal. ¦ To lose weight: minus {1}% but not below {2} kcal, so {3} kcal.
+Для набора — плюс {1}%: {2} ккал. ¦ Massa uchun — plus {1}%: {2} kkal. ¦ To gain weight: plus {1}%, {2} kcal.
+Чтобы держать вес — столько же. ¦ Vaznni saqlash uchun — shuncha. ¦ To keep your weight — the same.
+Белок {1}–{2} г: {3}–{4} г на кг целевого веса ({5} кг). ¦ Oqsil {1}–{2} g: maqsad vaznning har kg iga {3}–{4} g ({5} kg). ¦ Protein {1}–{2} g: {3}–{4} g per kg of target weight ({5} kg).
+Белок {1}–{2} г: {3}–{4} г на кг текущего веса ({5} кг). ¦ Oqsil {1}–{2} g: hozirgi vaznning har kg iga {3}–{4} g ({5} kg). ¦ Protein {1}–{2} g: {3}–{4} g per kg of current weight ({5} kg).
+Не хватает данных для нормы. ¦ Me’yor uchun ma’lumot yetarli emas. ¦ Not enough data to calculate your targets.
+Заполнить ¦ To‘ldirish ¦ Fill in
+
+# ---------- обзор ----------
+Записать еду ¦ Ovqatni yozish ¦ Log food
+из {1} ккал ¦ {1} kkal dan ¦ of {1} kcal
+из {1} г ¦ {1} g dan ¦ of {1} g
+Белок ¦ Oqsil ¦ Protein
+белок ¦ oqsil ¦ protein
+/ {1} г ¦ / {1} g ¦ / {1} g
+{1}–{2} г ¦ {1}–{2} g ¦ {1}–{2} g
+Осталось {1} ккал и {2} г белка ¦ Yana {1} kkal va {2} g oqsil qoldi ¦ {1} kcal and {2} g protein to go
+Белок добран ¦ Oqsil yetarli ¦ Protein target reached
+Осталось {1} ккал ¦ Yana {1} kkal qoldi ¦ {1} kcal to go
+Норма калорий набрана ¦ Kaloriya me’yori to‘ldi ¦ Calorie target reached
+сверху {1} ккал ¦ ustiga {1} kkal ¦ {1} kcal over
+Белка не хватает {1} г ¦ Oqsil {1} g yetishmaydi ¦ {1} g protein short
+Эта неделя ¦ Shu hafta ¦ This week
+Калории в среднем ¦ O‘rtacha kaloriya ¦ Average calories
+Белок в среднем ¦ O‘rtacha oqsil ¦ Average protein
+Дней в цели ¦ Maqsaddagi kunlar ¦ Days on target
+калории ±{1}% и белок ¦ kaloriya ±{1}% va oqsil ¦ calories ±{1}% and protein
+Вес в среднем ¦ O‘rtacha vazn ¦ Average weight
+Тренировок ¦ Mashg‘ulotlar ¦ Workouts
+норма {1} ¦ me’yor {1} ¦ target {1}
+норма {1} г ¦ me’yor {1} g ¦ target {1} g
+{1} к прошлой неделе ¦ o‘tgan haftaga nisbatan {1} ¦ {1} vs last week
+объём {1} кг ¦ hajm {1} kg ¦ volume {1} kg
+Калории за {1} дней ¦ {1} kunlik kaloriya ¦ Calories, last {1} days
+Белок за {1} дней ¦ {1} kunlik oqsil ¦ Protein, last {1} days
+Калории по дням, норма {1} ¦ Kunlar bo‘yicha kaloriya, me’yor {1} ¦ Calories by day, target {1}
+Белок по дням, норма {1} ¦ Kunlar bo‘yicha oqsil, me’yor {1} ¦ Protein by day, target {1}
+в норме ±{1}% ¦ me’yorda ±{1}% ¦ on target ±{1}%
+больше ¦ ko‘p ¦ over
+меньше ¦ kam ¦ under
+взвешивания ¦ tortilishlar ¦ weigh-ins
+среднее за {1} дней ¦ {1} kunlik o‘rtacha ¦ {1}-day average
+Напоминания включены ¦ Eslatmalar yoqilgan ¦ Reminders are on
+Напоминания выключены ¦ Eslatmalar o‘chirilgan ¦ Reminders are off
+В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели. ¦ Tushlikda — kun rejasi, kechqurun — oqsil yetdimi, yakshanba — hafta yakuni. ¦ At lunch, your plan for the day; in the evening, a protein check; on Sunday, your weekly summary.
+В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели. Чтобы они приходили на телефон, включите уведомления в разделе Новости. ¦ Tushlikda — kun rejasi, kechqurun — oqsil yetdimi, yakshanba — hafta yakuni. Ular telefonga kelishi uchun Yangiliklar bo‘limida bildirishnomalarni yoqing. ¦ At lunch, your plan for the day; in the evening, a protein check; on Sunday, your weekly summary. To get them on your phone, turn on notifications in News.
+Напоминания включены. ¦ Eslatmalar yoqildi. ¦ Reminders turned on.
+Трекер посчитает всё сам ¦ Treker hammasini o‘zi hisoblaydi ¦ The tracker counts it all for you
+Готовый рацион на день под вашу норму: калории, белки, жиры и углеводы каждого блюда сразу в дневнике — записывать ничего не нужно. ¦ Me’yoringizga mos kunlik tayyor ratsion: har bir taomning kaloriya, oqsil, yog‘ va uglevodlari darhol kundalikda — hech narsa yozish shart emas. ¦ A ready daily meal plan matched to your targets: calories, protein, fat and carbs for every dish go straight into your diary, nothing to log.
+
+# ---------- питание ----------
+Вчера ¦ Kecha ¦ Yesterday
+Б ¦ O ¦ P
+Ж ¦ Y ¦ F
+У ¦ U ¦ C
+г ¦ g ¦ g
+мл ¦ ml ¦ ml
+Всё ¦ Hammasi ¦ All
+Не ел ¦ Yemadim ¦ Skipped
+Сколько съели ¦ Qancha yedingiz ¦ How much you ate
+Другое: перекус вне плана, напиток ¦ Boshqa: rejadan tashqari tamaddi, ichimlik ¦ Other: off-plan snack, drink
+Точнее всего — этикетка или меню, потом вес на кухонных весах, потом оценка на глаз. Ошиблись — нажмите на запись и поправьте. ¦ Eng aniq — yorliq yoki menyu, keyin oshxona tarozisi, keyin chamalab. Xato qildingizmi — yozuvni bosib, tuzating. ¦ Most accurate: a label or menu, then a kitchen scale, then an eyeball estimate. Made a mistake? Tap the entry and fix it.
+этикетка ¦ yorliq ¦ label
+взвешено ¦ tortilgan ¦ weighed
+на глаз ¦ chamalab ¦ estimated
+
+# ---------- добавить еду ----------
+Добавить еду ¦ Ovqat qo‘shish ¦ Add food
+Из базы ¦ Bazadan ¦ From the list
+Этикетка ¦ Yorliq ¦ Label
+Меню, на глаз ¦ Menyu, chamalab ¦ Menu, estimate
+Поиск ¦ Qidiruv ¦ Search
+Плов, творог, банан… ¦ Osh, tvorog, banan… ¦ Plov, cottage cheese, banana…
+Недавние ¦ Yaqinda ¦ Recent
+записать ещё раз ¦ yana yozish ¦ log again
+Не нашли такого в базе. ¦ Bazada bunday topilmadi. ¦ Not in the list.
+Запишите по этикетке или на глаз — вкладки выше. ¦ Yorliq bo‘yicha yoki chamalab yozing — yuqoridagi bo‘limlar. ¦ Log it from the label or as an estimate using the tabs above.
+{1} ккал на {2} г ¦ {2} g da {1} kkal ¦ {1} kcal per {2} g
+{1} ккал на {2} мл ¦ {2} ml da {1} kkal ¦ {1} kcal per {2} ml
+На {1} г ¦ {1} g da ¦ Per {1} g
+На {1} мл ¦ {1} ml da ¦ Per {1} ml
+порция ≈ {1} г ¦ porsiya ≈ {1} g ¦ portion ≈ {1} g
+штука ≈ {1} г ¦ dona ≈ {1} g ¦ piece ≈ {1} g
+стакан ≈ {1} мл ¦ stakan ≈ {1} ml ¦ glass ≈ {1} ml
+ломтик ≈ {1} г ¦ bo‘lak ≈ {1} g ¦ slice ≈ {1} g
+кусок ≈ {1} г ¦ parcha ≈ {1} g ¦ piece ≈ {1} g
+столовая ложка ≈ {1} г ¦ osh qoshiq ≈ {1} g ¦ tablespoon ≈ {1} g
+чайная ложка ≈ {1} г ¦ choy qoshiq ≈ {1} g ¦ teaspoon ≈ {1} g
+горсть ≈ {1} г ¦ hovuch ≈ {1} g ¦ handful ≈ {1} g
+чашка ≈ {1} мл ¦ piyola ≈ {1} ml ¦ cup ≈ {1} ml
+банка ≈ {1} г ¦ banka ≈ {1} g ¦ can ≈ {1} g
+банка ≈ {1} мл ¦ banka ≈ {1} ml ¦ can ≈ {1} ml
+шампур ≈ {1} г ¦ six ≈ {1} g ¦ skewer ≈ {1} g
+бутылка {1} л ≈ {2} мл ¦ shisha {1} l ≈ {2} ml ¦ bottle {1} l ≈ {2} ml
+мерная ложка ≈ {1} г ¦ o‘lchov qoshig‘i ≈ {1} g ¦ scoop ≈ {1} g
+стопка ≈ {1} мл ¦ ryumka ≈ {1} ml ¦ shot ≈ {1} ml
+ряд плитки ≈ {1} г ¦ plitka qatori ≈ {1} g ¦ row of a bar ≈ {1} g
+Сколько, г ¦ Qancha, g ¦ Amount, g
+Сколько, мл ¦ Qancha, ml ¦ Amount, ml
+Приём пищи ¦ Ovqatlanish ¦ Meal
+Взвесил на кухонных весах ¦ Oshxona tarozisida tortdim ¦ Weighed on a kitchen scale
+Другой продукт ¦ Boshqa mahsulot ¦ Another food
+Например, йогурт греческий {1}% ¦ Masalan, yunon yogurti {1}% ¦ For example, Greek yogurt {1}%
+На {1} г — как на этикетке ¦ {1} g da — yorliqdagidek ¦ Per {1} g, as on the label
+Калории ¦ Kaloriya ¦ Calories
+Белки, г ¦ Oqsillar, g ¦ Protein, g
+Жиры, г ¦ Yog‘lar, g ¦ Fat, g
+Углеводы, г ¦ Uglevodlar, g ¦ Carbs, g
+Съели, г ¦ Yedingiz, g ¦ Eaten, g
+Что съели ¦ Nima yedingiz ¦ What you ate
+Например, цезарь с курицей ¦ Masalan, tovuqli sezar ¦ For example, chicken Caesar salad
+Откуда цифры ¦ Raqamlar qayerdan ¦ Where the numbers come from
+Из меню кафе ¦ Kafe menyusidan ¦ From a café menu
+Оценка на глаз ¦ Chamalab ¦ Eyeball estimate
+На всю порцию ¦ Butun porsiyaga ¦ For the whole portion
+В ресторане оценивайте честно, без занижения: масло и соусы добавляют {1}–{2} ккал. Сомневаетесь между {3} и {4} — пишите {5}. ¦ Restoranda halol, kamaytirmasdan baholang: yog‘ va souslar {1}–{2} kkal qo‘shadi. {3} va {4} orasida ikkilansangiz — {5} deb yozing. ¦ At a restaurant, estimate honestly and don’t lowball: oil and sauces add {1}–{2} kcal. Torn between {3} and {4}? Log {5}.
+Записал ¦ Yozildi ¦ Logged
+Отметил ¦ Belgilandi ¦ Marked
+съели всё ¦ hammasini yedingiz ¦ ate it all
+половину ¦ yarmini ¦ half
+не ели ¦ yemadingiz ¦ skipped
+Удалил запись ¦ Yozuv o‘chirildi ¦ Entry deleted
+Исправил ¦ Tuzatildi ¦ Fixed
+За день {1} из {2} ккал, белок {3} из {4} г ¦ Kun davomida {2} dan {1} kkal, oqsil {4} dan {3} g ¦ Today {1} of {2} kcal, protein {3} of {4} g
+За день {1} ккал, белок {2} г ¦ Kun davomida {1} kkal, oqsil {2} g ¦ Today {1} kcal, protein {2} g
+{1}, {2} г — {3} ккал ¦ {1}, {2} g — {3} kkal ¦ {1}, {2} g — {3} kcal
+{1} — {2} ккал ¦ {1} — {2} kkal ¦ {1} — {2} kcal
+Укажите вес порции в граммах ¦ Porsiya vaznini grammda kiriting ¦ Enter the portion weight in grams
+Укажите калории ¦ Kaloriyani kiriting ¦ Enter the calories
+Укажите, сколько граммов съели ¦ Necha gramm yeganingizni kiriting ¦ Enter how many grams you ate
+Такого продукта нет в базе ¦ Bazada bunday mahsulot yo‘q ¦ This food is not in the list
+
+# ---------- разделы базы ----------
+Узбекская кухня ¦ O‘zbek taomlari ¦ Uzbek dishes
+Супы ¦ Sho‘rvalar ¦ Soups
+Крупы, хлеб, гарниры ¦ Yormalar, non, garnirlar ¦ Grains, bread, sides
+Мясо, рыба, яйца ¦ Go‘sht, baliq, tuxum ¦ Meat, fish, eggs
+Молочное ¦ Sut mahsulotlari ¦ Dairy
+Овощи ¦ Sabzavotlar ¦ Vegetables
+Фрукты и ягоды ¦ Mevalar va rezavorlar ¦ Fruit and berries
+Орехи и сухофрукты ¦ Yong‘oqlar va quruq mevalar ¦ Nuts and dried fruit
+Фастфуд и выпечка ¦ Fastfud va pishiriqlar ¦ Fast food and pastries
+Сладкое, масла, соусы ¦ Shirinliklar, yog‘lar, souslar ¦ Sweets, oils, sauces
+Напитки ¦ Ichimliklar ¦ Drinks
+Спортпит ¦ Sport ozuqasi ¦ Sports nutrition
+
+# ---------- тело ----------
+В среднем за неделю {1} кг ¦ Haftalik o‘rtacha {1} kg ¦ Weekly average {1} kg
+{1} к прошлой ¦ o‘tganiga nisbatan {1} ¦ {1} vs last week
+С {1}: {2} кг ¦ {1} dan beri: {2} kg ¦ Since {1}: {2} kg
+Взвешивайтесь утром натощак, после туалета. Смотрим тренд за неделю: вода и соль дают скачки ±{1} кг за день — это не жир. ¦ Ertalab nahorga, hojatxonadan keyin torting. Haftalik tendensiyaga qaraymiz: suv va tuz kuniga ±{1} kg sakrash beradi — bu yog‘ emas. ¦ Weigh yourself in the morning on an empty stomach, after the toilet. We look at the weekly trend: water and salt cause ±{1} kg swings a day, and that isn’t fat.
+Умные весы ¦ Aqlli tarozi ¦ Smart scale
+— если есть ¦ — bo‘lsa ¦ — if you have one
+Жир, % ¦ Yog‘, % ¦ Fat, %
+Мышцы, кг ¦ Mushaklar, kg ¦ Muscle, kg
+Вода, % ¦ Suv, % ¦ Water, %
+Висцеральный жир ¦ Visseral yog‘ ¦ Visceral fat
+талия ¦ bel ¦ waist
+грудь ¦ ko‘krak ¦ chest
+бедро ¦ son ¦ thigh
+бицепс ¦ bitseps ¦ biceps
+жир {1}% ¦ yog‘ {1}% ¦ fat {1}%
+мышцы {1} кг ¦ mushak {1} kg ¦ muscle {1} kg
+вода {1}% ¦ suv {1}% ¦ water {1}%
+висц. {1} ¦ viss. {1} ¦ visc. {1}
+{1} см ¦ {1} sm ¦ {1} cm
+Записал. ¦ Yozildi. ¦ Saved.
+Заполните хотя бы одно поле ¦ Kamida bitta maydonni to‘ldiring ¦ Fill in at least one field
+
+# ---------- мышцы ----------
+Спина ¦ Orqa ¦ Back
+Ноги ¦ Oyoqlar ¦ Legs
+Плечи ¦ Yelkalar ¦ Shoulders
+Руки ¦ Qo‘llar ¦ Arms
+Пресс ¦ Qorin ¦ Abs
+
+# ---------- тренировки ----------
+Перед каждым упражнением покажем прошлый результат и цель на сегодня, между подходами — таймер отдыха. ¦ Har bir mashqdan oldin o‘tgan natija va bugungi maqsadni ko‘rsatamiz, yondashuvlar orasida — dam olish taymeri. ¦ Before each exercise we show your last result and today’s goal, plus a rest timer between sets.
+Начать тренировку ¦ Mashg‘ulotni boshlash ¦ Start workout
+Мышцы на этой неделе ¦ Shu haftadagi mushaklar ¦ Muscles this week
+Цель — каждую мышцу дважды в неделю. ¦ Maqsad — har bir mushakni haftasiga ikki marta. ¦ Goal: every muscle twice a week.
+Как тренироваться с прогрессом ¦ Qanday qilib o‘sish bilan shug‘ullanish ¦ How to train with progress
+Прогрессия маленькими шагами: +{1} кг на базе (+{2} кг на изоляции) или +{3} повтор. ¦ Kichik qadamlar bilan o‘sish: asosiy mashqlarda +{1} kg (izolyatsiyada +{2} kg) yoki +{3} takror. ¦ Progress in small steps: +{1} kg on compound lifts (+{2} kg on isolation) or +{3} rep.
+Большинство подходов — с запасом {1}–{2} повтора, без регулярного отказа. ¦ Ko‘p yondashuvlar — {1}–{2} takror zaxira bilan, doimiy charchoqqacha emas. ¦ Leave {1}–{2} reps in reserve on most sets; don’t go to failure regularly.
+Отдых: {1}–{2} минуты на базовых упражнениях, {3}–{4} минуты на изоляции. ¦ Dam olish: asosiy mashqlarda {1}–{2} daqiqa, izolyatsiyada {3}–{4} daqiqa. ¦ Rest: {1}–{2} minutes on compound lifts, {3}–{4} minutes on isolation.
+Каждая мышца — {1} раза в неделю. ¦ Har bir mushak — haftasiga {1} marta. ¦ Every muscle {1} times a week.
+Техника важнее веса. ¦ Texnika vazndan muhimroq. ¦ Technique matters more than weight.
+Здесь будут ваши тренировки: время, объём и прогресс по каждому упражнению. ¦ Bu yerda mashg‘ulotlaringiz bo‘ladi: vaqt, hajm va har bir mashq bo‘yicha o‘sish. ¦ Your workouts will appear here: time, volume and progress on every exercise.
+Идёт тренировка ¦ Mashg‘ulot davom etmoqda ¦ Workout in progress
+{1} подх. · объём {2} кг ¦ {1} yondashuv · hajm {2} kg ¦ {1} sets · volume {2} kg
+Отдых ¦ Dam olish ¦ Rest
+Можно следующий подход ¦ Keyingi yondashuvga tayyor ¦ Ready for the next set
+Хватит ¦ Yetarli ¦ Enough
++{1} с ¦ +{1} s ¦ +{1} s
+−{1} с ¦ −{1} s ¦ −{1} s
+Другое упражнение ¦ Boshqa mashq ¦ Another exercise
+Прошлый раз, {1} ¦ O‘tgan safar, {1} ¦ Last time, {1}
+Первый раз — подберите рабочий вес с запасом {1}–{2} повтора. ¦ Birinchi marta — {1}–{2} takror zaxira qoladigan ish vaznini tanlang. ¦ First time: pick a working weight that leaves {1}–{2} reps in reserve.
+Цель сегодня ¦ Bugungi maqsad ¦ Today’s goal
+вес вверх! ¦ vaznni oshiramiz! ¦ add weight!
+запас {1}–{2} повтора ¦ {1}–{2} takror zaxira ¦ {1}–{2} reps in reserve
+Доп. вес, кг ¦ Qo‘shimcha vazn, kg ¦ Extra weight, kg
+Повторы ¦ Takrorlar ¦ Reps
+Записать подход ¦ Yondashuvni yozish ¦ Log set
+Удалить подход ¦ Yondashuvni o‘chirish ¦ Delete set
+{1} кг × {2} ¦ {1} kg × {2} ¦ {1} kg × {2}
+{1} повт. ¦ {1} takror ¦ {1} reps
+{1} повт ¦ {1} takror ¦ {1} reps
+{1} подх. ¦ {1} yondashuv ¦ {1} sets
+Сделано ¦ Bajarildi ¦ Done
+Завершить тренировку ¦ Mashg‘ulotni tugatish ¦ Finish workout
+Точно удалить? ¦ Rostdan o‘chirilsinmi? ¦ Delete for sure?
+Своё упражнение ¦ O‘z mashqingiz ¦ Your own exercise
+Выбрать ¦ Tanlash ¦ Choose
+Напишите название упражнения ¦ Mashq nomini yozing ¦ Type the exercise name
+Записал: {1} кг × {2} ¦ Yozildi: {1} kg × {2} ¦ Logged: {1} kg × {2}
+Записал: {1} повт ¦ Yozildi: {1} takror ¦ Logged: {1} reps
+Цель выполнена! ¦ Maqsad bajarildi! ¦ Goal reached!
+Отдых — {1} мин ¦ Dam olish — {1} daq ¦ Rest {1} min
+Пустая тренировка не сохранена ¦ Bo‘sh mashg‘ulot saqlanmadi ¦ Empty workout not saved
+Тренировка удалена ¦ Mashg‘ulot o‘chirildi ¦ Workout deleted
+
+# ---------- итог тренировки ----------
+Тренировка завершена ¦ Mashg‘ulot tugadi ¦ Workout complete
+Тренировка {1} ¦ Mashg‘ulot, {1} ¦ Workout, {1}
+{1} подх. · {2} мин ¦ {1} yondashuv · {2} daq ¦ {1} sets · {2} min
+{1} подх. · {2} мин · {3} кг ¦ {1} yondashuv · {2} daq · {3} kg ¦ {1} sets · {2} min · {3} kg
+{1} мин ¦ {1} daq ¦ {1} min
+· {1} мин · {2} подх. ¦ · {1} daq · {2} yondashuv ¦ · {1} min · {2} sets
+кг объём ¦ kg hajm ¦ kg volume
+мин ¦ daq ¦ min
+Объём на {1}% больше прошлой тренировки. ¦ Hajm o‘tgan mashg‘ulotdan {1}% ko‘p. ¦ Volume is {1}% higher than last workout.
+Объём на {1}% меньше прошлой тренировки. ¦ Hajm o‘tgan mashg‘ulotdan {1}% kam. ¦ Volume is {1}% lower than last workout.
+{1} подх. · лучший {2} × {3} ¦ {1} yondashuv · eng yaxshisi {2} × {3} ¦ {1} sets · best {2} × {3}
+{1} подх. · лучший {2} повт. ¦ {1} yondashuv · eng yaxshisi {2} takror ¦ {1} sets · best {2} reps
+было {1} × {2} ¦ oldin {1} × {2} edi ¦ was {1} × {2}
+было {1} повт. ¦ oldin {1} takror edi ¦ was {1} reps
+↑ прогресс ¦ ↑ o‘sish ¦ ↑ progress
+↓ ниже ¦ ↓ pastroq ¦ ↓ lower
+= как в прошлый раз ¦ = o‘tgan safardagidek ¦ = same as last time
+первый раз ¦ birinchi marta ¦ first time
+Забавный факт ¦ Qiziqarli fakt ¦ Fun fact
+— это ¦ — bu ¦ — that’s
+(один ≈ {1} кг) ¦ (bittasi ≈ {1} kg) ¦ (each ≈ {1} kg)
+
+# ---------- упражнения ----------
+Здесь появятся упражнения после первой тренировки: лучший подход и прирост к прошлому разу. ¦ Birinchi mashg‘ulotdan keyin bu yerda mashqlar chiqadi: eng yaxshi yondashuv va o‘tgan safarga nisbatan o‘sish. ¦ Your exercises will appear here after the first workout: best set and progress since last time.
+Лучший ¦ Eng yaxshisi ¦ Best
+Последний раз, {1} ¦ Oxirgi marta, {1} ¦ Last time, {1}
+Цель на следующий раз ¦ Keyingi safar maqsad ¦ Goal for next time
+↑ +{1} кг ¦ ↑ +{1} kg ¦ ↑ +{1} kg
+↑ +{1} повт. ¦ ↑ +{1} takror ¦ ↑ +{1} reps
+↓ ниже прошлого ¦ ↓ o‘tgandan past ¦ ↓ below last time
+
+# ---------- push и итоги недели (server/fit.js) ----------
+План на сегодня ¦ Bugungi reja ¦ Today’s plan
+{1} ккал и {2} г белка на сегодня ¦ Bugun uchun {1} kkal va {2} g oqsil ¦ {1} kcal and {2} g protein for today
+Уже записано {1} ккал и {2} г белка ¦ Allaqachon {1} kkal va {2} g oqsil yozildi ¦ Logged so far: {1} kcal and {2} g protein
+В обед добавьте белок — курица, рыба, творог или яйца ¦ Tushlikka oqsil qo‘shing — tovuq, baliq, tvorog yoki tuxum ¦ Add protein at lunch: chicken, fish, cottage cheese or eggs
+Белок за день ¦ Kunlik oqsil ¦ Protein today
+Сегодня ещё ничего не записано ¦ Bugun hali hech narsa yozilmagan ¦ Nothing logged today yet
+Запишите еду, и мы покажем итог дня ¦ Ovqatni yozing, kun yakunini ko‘rsatamiz ¦ Log your food and we’ll show your daily total
+Белок добран — {1} из {2} г ¦ Oqsil yetarli — {2} g dan {1} g ¦ Protein target reached: {1} of {2} g
+Отличный день! ¦ Ajoyib kun! ¦ Great day!
+Белка {1} из {2} г, не хватает {3} г ¦ Oqsil {2} g dan {1} g, {3} g yetishmaydi ¦ Protein {1} of {2} g, {3} g short
+Например, {1} г творога — это ещё {2} г ¦ Masalan, {1} g tvorog — yana {2} g ¦ For example, {1} g of cottage cheese adds {2} g
+Итоги недели ¦ Hafta yakuni ¦ Weekly summary
+Еда записана в {1} из {2} дней, в среднем {3} ккал и {4} г белка в день ¦ Ovqat {2} kundan {1} kunida yozilgan, o‘rtacha kuniga {3} kkal va {4} g oqsil ¦ Food logged on {1} of {2} days, averaging {3} kcal and {4} g protein a day
+Дней в цели — {1} ¦ Maqsaddagi kunlar — {1} ¦ Days on target: {1}
+Вес {1} кг ({2} к прошлой неделе) ¦ Vazn {1} kg (o‘tgan haftaga nisbatan {2}) ¦ Weight {1} kg ({2} vs last week)
+Вес {1} кг ¦ Vazn {1} kg ¦ Weight {1} kg
+Тренировок — {1} ¦ Mashg‘ulotlar — {1} ¦ Workouts: {1}
+Цель на неделю ¦ Hafta uchun maqsad ¦ Goal for the week
+записывать еду хотя бы {1} дней из {2} ¦ ovqatni haftaning {2} kunidan kamida {1} kunida yozish ¦ log food on at least {1} of {2} days
+добирать белок до {1} г в день, в каждый приём что-то белковое ¦ kuniga {1} g gacha oqsil olish, har ovqatda oqsilli narsa ¦ reach {1} g of protein a day, with some protein at every meal
+держаться около {1} ккал хотя бы {2} дня из {3} ¦ {3} kundan kamida {2} kunida {1} kkal atrofida bo‘lish ¦ stay near {1} kcal on at least {2} of {3} days
+две тренировки, чтобы каждая мышца работала дважды в неделю ¦ ikki mashg‘ulot, har bir mushak haftasiga ikki marta ishlashi uchun ¦ two workouts so every muscle works twice a week
+держать темп, всё получается ¦ shu sur’atda davom eting, hammasi yaxshi ¦ keep it up, it’s working
+
+# ---------- для владельца (программа, «Настройки» → «Фитнес-трекер») ----------
+Фитнес-трекер ¦ Fitnes-treker ¦ Fitness tracker

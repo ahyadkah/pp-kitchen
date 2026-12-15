@@ -12,6 +12,7 @@ const dom = require('./domain');
 const system = require('./system');
 const geo = require('./geo');
 const cabinet = require('./cabinet');
+const fit = require('./fit');
 const site = require('./site');
 const pay = require('./pay');
 const notices = require('./notices');
@@ -152,6 +153,24 @@ route('POST', '/api/my/notices/read', (c) => cabinet.readNotices(c), MY);
 route('POST', '/api/my/push', (c) => cabinet.pushOn(c), MY);
 route('POST', '/api/my/push/off', (c) => cabinet.pushOff(c), MY);
 route('POST', '/api/my/push/test', (c) => cabinet.pushTest(c), MY);
+// фитнес-трекер в кабинете
+route('GET', '/api/my/fit', (c) => fit.state(c), MY);
+route('GET', '/api/my/fit/day', (c) => fit.day(c), MY);
+route('POST', '/api/my/fit/profile', (c) => fit.saveProfile(c), MY);
+route('POST', '/api/my/fit/remind', (c) => fit.setRemind(c), MY);
+route('POST', '/api/my/fit/food', (c) => fit.addFood(c), MY);
+route('POST', '/api/my/fit/food/edit', (c) => fit.editFood(c), MY);
+route('POST', '/api/my/fit/food/delete', (c) => fit.delFood(c), MY);
+route('POST', '/api/my/fit/ritmo', (c) => fit.ritmoPart(c), MY);
+route('POST', '/api/my/fit/body', (c) => fit.saveBody(c), MY);
+route('POST', '/api/my/fit/body/delete', (c) => fit.delBody(c), MY);
+route('POST', '/api/my/fit/workout', (c) => fit.startWorkout(c), MY);
+route('POST', '/api/my/fit/workout/finish', (c) => fit.finishWorkout(c), MY);
+route('POST', '/api/my/fit/workout/delete', (c) => fit.delWorkout(c), MY);
+route('POST', '/api/my/fit/set', (c) => fit.addSet(c), MY);
+route('POST', '/api/my/fit/set/delete', (c) => fit.delSet(c), MY);
+route('GET', '/api/fit/users', (c) => fit.users(c));
+route('POST', '/api/fit/offer', (c) => fit.offer(c));
 
 // ---------- платёжные системы: запросы приходят с их серверов, без cookie и защитного заголовка ----------
 const EXT = { public: true, external: true };

@@ -45,6 +45,11 @@ const P = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
   down: '<path d="M7 10l5 5 5-5"/>',
   pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  fit: '<path d="M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
@@ -136,12 +141,16 @@ let wantPlan = null;
   if (p && /^[a-z0-9]{2,12}$/.test(p)) { wantPlan = p; lsSet('rt_tab', 'buy'); } else if (q.get('buy') === '1') lsSet('rt_tab', 'buy');
   if (location.search && !paidNo) history.replaceState(null, '', '/my');
 })();
-const S = { d: null, tab: lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false } };
+const S = { d: null, tab: lsGet('rt_tab') === 'weight' ? 'fit' : lsGet('rt_tab') || 'sub', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false },
+  f: null, fv: lsGet('rt_fv') || 'over', fd: null, fdays: {} };
 const app = $('#app');
+/* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
+function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, redraw: () => redraw(), lsSet, relogin }) : null;
 let toastT = null;
-function toast(t) {
+function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
-  el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 3200);
+  el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
 }
 async function load() {
   try {
@@ -153,6 +162,8 @@ async function load() {
   }
   S.cid = S.d.cid; lsSet('rt_cid', S.cid);
   if (!S.d.cid) return renderRegister();
+  if (FIT) FIT.reset();
+  if (!lsGet('rt_tab') && !S.d.subs.length && FIT) S.tab = 'fit'; // без подписки трекер открывается первым
   render();
   // вернулись из Payme или Click (в том числе после входа): показываем, прошла ли оплата
   if (paidNo) { const n = paidNo; paidNo = null; paidFlow(n); }
@@ -164,12 +175,12 @@ function renderLogin() {
   const left = Math.max(0, Math.ceil((L.until - Date.now()) / 1000));
   app.innerHTML = `<div class="auth"><div class="box">
     <div class="atop">${brand}${langSel()}</div>
-    <div><h1 class="ah">Личный кабинет</h1><p class="mute">Подписка, доставка, вес и оплата — в одном месте.</p></div>
+    <div><h1 class="ah">Личный кабинет</h1><p class="mute">Подписка, доставка, фитнес-трекер и оплата — в одном месте.</p></div>
     ${L.step === 'phone' ? `<form class="stack" data-form="phone" novalidate>
       <label class="f">Номер телефона<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" value="${esc(L.phone)}" required></label>
       <p class="err" id="err" hidden></p>
       <button class="btn pri block" type="submit">Получить код в SMS</button>
-      <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя и адрес.</p>
+      <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя — адрес нужен, только если заказываете питание.</p>
     </form>` : `<form class="stack" data-form="code" novalidate>
       <p>Отправили код на <b class="nw">${esc(fmtPhone(L.phone))}</b></p>
       <label class="f">Код из SMS<input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
@@ -235,18 +246,20 @@ async function geoPick(box) {
 function renderRegister() {
   app.innerHTML = `<div class="auth"><div class="box">
     <div class="atop">${brand}${langSel()}</div>
-    <div><h1 class="ah">Давайте познакомимся</h1><p class="mute">Номер ${esc(S.d.phone)} у нас впервые. Куда привозить питание?</p></div>
+    <div><h1 class="ah">Давайте познакомимся</h1><p class="mute">Номер ${esc(S.d.phone)} у нас впервые.</p></div>
     ${S.d.signup ? `<form class="form" data-form="register" novalidate>
+      ${FIT ? `<div class="f wide">Что вам нужно<div class="seg regmode" role="radiogroup"><label class="btn"><input type="radio" class="vh" name="mode" value="food" checked><span>Питание Ritmo</span><span class="hint">и трекер к нему</span></label>
+        <label class="btn"><input type="radio" class="vh" name="mode" value="fit"><span>Только фитнес-трекер</span><span class="hint">адрес не нужен</span></label></div></div>` : ''}
       <label class="f">Имя<input name="first_name" autocomplete="given-name" required></label>
       <label class="f">Фамилия<input name="last_name" autocomplete="family-name"></label>
-      <div class="f wide geo" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
+      <div class="f wide geo addrf" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
         <div class="geo-box"><div class="geo-st" data-geo-st>${geoStTxt(null)}</div>
           <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}<span data-geo-btn>Отметить на карте</span></button></div>
           <div class="geo-sug" data-geo-sug hidden></div>
           <input type="hidden" name="lat"><input type="hidden" name="lng"></div></div>
-      <label class="f">Район<input name="district" placeholder="Например, Центр"></label>
-      <label class="f wide">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира" required></label>
-      <label class="f wide">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label>
+      <label class="f addrf">Район<input name="district" placeholder="Например, Центр"></label>
+      <label class="f wide addrf">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира" required></label>
+      <label class="f wide addrf">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label>
       <p class="err wide" id="err" hidden></p>
       <button class="btn pri block wide" type="submit">Продолжить</button>
     </form>` : `<p class="warnbox">Пока новые клиенты оформляются по телефону: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`}
@@ -255,7 +268,7 @@ function renderRegister() {
 }
 
 /* ================= основной экран ================= */
-const TABS = [['sub', 'Подписка', 'sub'], ['weight', 'Вес', 'weight'], ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
+const TABS = [['sub', 'Подписка', 'sub'], ...(FIT ? [['fit', 'Трекер', 'fit']] : []), ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
 function render() {
   const d = S.d;
   if (!TABS.some(([k]) => k === S.tab)) S.tab = 'sub';
@@ -273,12 +286,13 @@ function render() {
   </div>`;
   after();
 }
-function view() { return ({ sub: vSub, weight: vWeight, buy: vBuy, inbox: vInbox })[S.tab](); }
+function view() { return ({ sub: vSub, fit: () => FIT.view(), buy: vBuy, inbox: vInbox })[S.tab](); }
 function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
 function after() {
   for (const el of $$('[data-w]')) el.style.width = Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox') pushPaint();
+  if (S.tab === 'fit' && FIT) FIT.after();
   // пришли с сайта с выбранным рационом — показываем его карточку
   if (S.tab === 'buy' && S.showPlan) { S.showPlan = false; requestAnimationFrame(() => { const c = $('input[name=plan]:checked'); if (c && c.closest('label')) c.closest('label').scrollIntoView({ block: 'center' }); }); }
 }
@@ -342,55 +356,6 @@ function contactCard() {
     <div class="row"><a class="btn sm" href="${esc(telHref(p))}">${ic('phone', 's')} Позвонить</a><a class="btn sm" href="${esc(tgHref(p))}" target="_blank" rel="noopener">${ic('send', 's')} Telegram</a></div></section>`;
 }
 
-/* ---------- вес ---------- */
-function vWeight() {
-  const d = S.d, ws = d.weights, T = d.today;
-  const last = ws[ws.length - 1], first = ws[0];
-  const diff = last && first ? last.kg - first.kg : 0;
-  const goal = d.client.goal;
-  const good = goal === 'gain' ? diff > 0 : diff < 0;
-  const head = '<div class="mhead"><h1>Мой вес</h1><p class="mute">Записывайте раз в неделю, утром натощак — так видна настоящая динамика.</p></div>';
-  const top = last ? `<section class="tile green">
-      <div class="lbl">Сейчас</div>
-      <div class="big">${kgf(last.kg)}<small> кг</small></div>
-      <div class="sub">${ws.length > 1 ? `${Math.abs(diff) < 0.05 ? 'Без изменений' : `${diff < 0 ? '−' : '+'}${kgf(Math.abs(diff))} кг`} с ${fdl(first.date)}${Math.abs(diff) >= 0.05 && goal && goal !== 'keep' ? (good ? ' — отличный результат!' : '') : ''}` : `записано ${fdl(last.date)}`}</div>
-    </section>` : '';
-  return `${head}${top}
-  ${ws.length > 1 ? `<section class="card"><h2>Динамика</h2>${chart(ws)}</section>` : ''}
-  <section class="card">
-    <h2>Записать вес</h2>
-    <form class="form wform" data-form="weight" novalidate>
-      <label class="f">Вес, кг<input name="kg" inputmode="decimal" placeholder="${last ? esc(kgf(last.kg)) : '70,5'}" required></label>
-      <label class="f">Талия, см<input name="waist_cm" inputmode="decimal" placeholder="необязательно"></label>
-      <label class="f">Дата<input type="date" name="date" value="${T}" max="${T}" min="${addD(T, -90)}"></label>
-      <p class="err wide" id="err" hidden></p>
-      <button class="btn pri wide" type="submit">Сохранить</button>
-    </form>
-  </section>
-  ${ws.length ? `<section class="card"><h2>Записи</h2><ul class="list wl">${ws.slice().reverse().map((w, i, a) => {
-    const prev = a[i + 1], df = prev ? w.kg - prev.kg : null;
-    return `<li><span class="dt">${fds(w.date)}</span><span class="sp"><b>${kgf(w.kg)} кг</b>${df !== null && Math.abs(df) >= 0.05 ? ` <span class="small ${df < 0 ? 'down' : 'up'}">${df < 0 ? '−' : '+'}${kgf(Math.abs(df))}</span>` : ''}${w.waist_cm ? `<span class="small mute"> · талия ${kgf(w.waist_cm)} см</span>` : ''}</span>
-      ${w.by_client ? `<button class="iconbtn sm" type="button" data-act="wdel" data-id="${esc(w.id)}" aria-label="Удалить запись ${fds(w.date)}">${ic('trash', 's')}</button>` : '<span class="small mute">менеджер</span>'}</li>`;
-  }).join('')}</ul></section>` : ''}`;
-}
-/** График веса: ось X — даты (пропорционально времени), Y — килограммы. */
-function chart(ws) {
-  const W = 340, H = 180, L = 40, R = 12, Tp = 14, B = 28;
-  const t0 = Date.parse(ws[0].date), t1 = Date.parse(ws[ws.length - 1].date), span = Math.max(t1 - t0, DAY);
-  let lo = Math.min(...ws.map((w) => w.kg)), hi = Math.max(...ws.map((w) => w.kg));
-  const pad = Math.max(0.5, (2 - (hi - lo)) / 2); lo = Math.floor((lo - pad) * 2) / 2; hi = Math.ceil((hi + pad) * 2) / 2;
-  const x = (d) => L + (Date.parse(d) - t0) / span * (W - L - R), y = (v) => Tp + (hi - v) / (hi - lo) * (H - Tp - B);
-  const ticks = [lo, (lo + hi) / 2, hi];
-  const path = ws.map((w, i) => `${i ? 'L' : 'M'}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join(' ');
-  const area = `${path} L${x(ws[ws.length - 1].date).toFixed(1)},${H - B} L${x(ws[0].date).toFixed(1)},${H - B} Z`;
-  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Вес с ${fdl(ws[0].date)} по ${fdl(ws[ws.length - 1].date)}: от ${kgf(ws[0].kg)} до ${kgf(ws[ws.length - 1].kg)} кг">
-    ${ticks.map((v) => `<line class="g" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="yl" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}">${kgf(v)}</text>`).join('')}
-    <path class="area" d="${area}"/><path class="ln" d="${path}"/>
-    ${ws.map((w) => `<circle class="pt" cx="${x(w.date).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="4"><title>${fdl(w.date)}: ${kgf(w.kg)} кг</title></circle>`).join('')}
-    <text class="xl" x="${L}" y="${H - 8}">${fds(ws[0].date)}</text><text class="xl e" x="${W - R}" y="${H - 8}">${fds(ws[ws.length - 1].date)}</text>
-  </svg>`;
-}
-
 /* ---------- покупка ---------- */
 function buyState() {
   const sh = S.d.shop;
@@ -426,6 +391,15 @@ function vBuy() {
       ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
     <section class="card"><h2>2. Сколько дней</h2><div class="seg terms" id="terms">${terms(B)}</div>
       <p class="hint">Дни питания — с понедельника по субботу. Чем дольше, тем выгоднее.</p></section>
+    ${S.d.client.addr ? '' : `<section class="card"><h2>Куда привозить</h2><div class="form">
+      <div class="f wide geo" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
+        <div class="geo-box"><div class="geo-st" data-geo-st>${geoStTxt(null)}</div>
+          <div class="geo-btns"><button type="button" class="btn sm" data-act="geomap">${ic('pin', 's')}<span data-geo-btn>Отметить на карте</span></button></div>
+          <div class="geo-sug" data-geo-sug hidden></div>
+          <input type="hidden" name="lat"><input type="hidden" name="lng"></div></div>
+      <label class="f">Район<input name="district" placeholder="Например, Центр"></label>
+      <label class="f wide">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
+      <label class="f wide">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label></div></section>`}
     <section class="card"><h2>3. Первый день питания</h2>
       <label class="f"><span class="vh-t">Первый день</span><select name="start">${sh.starts.map((x) => `<option value="${x.d}"${x.d === B.start ? ' selected' : ''}>${esc(`${WD[wd(x.d)]}, ${fdl(x.d)}`)}</option>`).join('')}</select></label>
       <p class="hint" id="eve-hint">${esc(eveHint(B))}</p></section>
@@ -585,6 +559,7 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
   if (t.dataset.tab) { e.preventDefault(); closeSheet(); return go(t.dataset.tab); }
   const a = t.dataset.act;
+  if (a.startsWith('f-') && FIT) return FIT.click(t, a);
   if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
   if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }
@@ -593,16 +568,11 @@ document.addEventListener('click', async (e) => {
   if (a === 'profile') return profileSheet();
   if (a === 'geomap') return geoPick(t.closest('[data-geo]'));
   if (a === 'geofill') { const f = t.closest('form'); if (t.dataset.d) f.elements.district.value = t.dataset.d; if (t.dataset.a) f.elements.addr.value = t.dataset.a; t.closest('[data-geo-sug]').hidden = true; return f.elements.addr.focus(); }
-  if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; S.login.step = 'phone'; closeSheet(); return renderLogin(); }
+  if (a === 'logout') { await api('POST', '/api/my/logout').catch(() => {}); lsSet('rt_cid', null); S.d = null; S.buy = null; if (FIT) FIT.reset(); S.login.step = 'phone'; closeSheet(); return renderLogin(); }
   if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
   if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }
   if (a === 'rec-pick') { buyState().plan = t.dataset.k; redraw(); const x = $('#terms'); if (x) x.scrollIntoView({ block: 'center' }); return; }
   if (a === 'renew') { S.buy = null; buyState(); S.buy.plan = t.dataset.plan; return go('buy'); }
-  if (a === 'wdel') {
-    t.disabled = true;
-    try { await api('POST', '/api/my/weight/delete', { cid: S.d.cid, id: t.dataset.id }); await load(); toast('Запись удалена'); } catch (err) { toast(err.message); t.disabled = false; }
-    return;
-  }
   try {
     if (a === 'push-on') { t.disabled = true; await pushOn(); }
     if (a === 'push-off') { t.disabled = true; await pushOff(); }
@@ -615,6 +585,7 @@ document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.dataset.act === 'who') { S.cid = t.value; lsSet('rt_cid', t.value); S.buy = null; return load(); }
   const f = t.form;
+  if (f && f.dataset.form === 'register' && t.name === 'mode') { f.classList.toggle('fitonly', t.value === 'fit'); f.elements.addr.required = t.value !== 'fit'; return; }
   if (f && f.dataset.form === 'prefs' && t.type === 'radio') { for (const i of $$(`input[name="${t.name}"]`, f)) i.closest('label').classList.toggle('on', i.checked); return; }
   if (!f || f.dataset.form !== 'buy') return;
   const B = buyState();
@@ -628,18 +599,24 @@ document.addEventListener('change', async (e) => {
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
+  if (FIT && FIT.input(t)) return;
   if (t.name === 'code' && t.form && t.form.dataset.form === 'code') { t.value = t.value.replace(/\D/g, '').slice(0, 6); if (t.value.length === 6) { if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } }
 });
 document.addEventListener('submit', async (e) => {
   const f = e.target; e.preventDefault();
   const kind = f.dataset.form, btn = e.submitter || $('button[type=submit]', f);
   const data = Object.fromEntries(new FormData(f));
+  if (kind && kind.startsWith('f-') && FIT) return FIT.submit(f, kind, data, btn);
   showErr('');
   if (btn) btn.disabled = true;
   try {
     if (kind === 'phone') { await sendCode(data.phone); return; }
     if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code, lang: I18.lang }); S.login.step = 'phone'; await load(); return; }
-    if (kind === 'register') { await api('POST', '/api/my/register', { ...data, lang: I18.lang }); await load(); toast('Готово! Теперь можно выбрать рацион'); go('buy'); return; }
+    if (kind === 'register') {
+      await api('POST', '/api/my/register', { ...data, lang: I18.lang }); await load();
+      if (data.mode === 'fit' && FIT) { toast('Готово! Давайте посчитаем вашу норму'); go('fit'); } else { toast('Готово! Теперь можно выбрать рацион'); go('buy'); }
+      return;
+    }
     if (kind === 'prefs') {
       if (!data.goal) throw new Error('Выберите цель');
       const body = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => String(data[k] || '').trim());
@@ -649,13 +626,10 @@ document.addEventListener('submit', async (e) => {
       toast(r.rec ? `Подобрали: «${r.rec.name}»` : 'Ответы сохранены');
       return;
     }
-    if (kind === 'weight') {
-      await api('POST', '/api/my/weight', { cid: S.d.cid, kg: data.kg, waist_cm: data.waist_cm, date: data.date });
-      await load(); toast('Вес записан'); return;
-    }
     if (kind === 'buy') {
       const B = buyState(), tm = S.d.shop.terms.find((x) => x.k === B.term);
-      const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, provider: btn && btn.value });
+      const where = S.d.client.addr ? {} : { district: data.district, addr: data.addr, mark: data.mark, lat: data.lat, lng: data.lng }; // из трекера — адреса ещё нет
+      const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, provider: btn && btn.value, ...where });
       if (r.url) { location.href = r.url; return; }
       S.buy = null; await load(); go('sub');
       sheet(`<div class="sh"><div><h2 id="sh-title">Подписка оформлена</h2><div class="sub">Заказ №${esc(r.no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -667,9 +641,14 @@ document.addEventListener('submit', async (e) => {
     showErr(err.message);
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }
 });
-/** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и «Вес». */
-const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'weight';
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && quiet()) load(); });
+/** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и не в трекере. */
+const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'fit';
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (quiet()) load();
+  // вернулись в трекер (например, на следующий день) — свежие итоги дня, если ничего не открыто
+  else if (FIT && S.d && S.tab === 'fit' && $('#sheet') && $('#sheet').hidden && !$('#view input:focus')) FIT.load();
+});
 
 /* ================= запуск ================= */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -180,7 +180,7 @@ function state(me) {
   }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
     const pn = isO ? sms.normPhone(c.phone) : null;
-    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru' };
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '' };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -324,24 +324,33 @@ function unremind(me, body) {
 const ACTS = ['min', 'low', 'mid', 'high', 'max'];
 const GOALS = ['lose', 'keep', 'gain'];
 const ACT_K = { min: 1.2, low: 1.375, mid: 1.55, high: 1.725, max: 1.9 };
-/** Норма калорий по Миффлину — Сан Жеору — так же, как в карточке клиента (public/app.js, calc и pickPlan):
-    похудение — −20% к расходу, но не ниже 1200 (жен.) / 1500 (муж.); набор — +12%. Рацион на весь день:
-    для похудения — самый сытный не выше нормы, для набора — самый лёгкий не ниже, для поддержания — ближайший. */
-function kcalNorm(cl, c = cfg()) {
+/** Норма калорий по Миффлину — Сан Жеору — так же, как в карточке клиента (public/app.js, calc):
+    обмен × коэффициент активности; похудение — −20% к расходу, но не ниже 1200 (жен.) / 1600 (муж.); набор — +12%.
+    Без выбора рациона — для фитнес-трекера (server/fit.js). null — не хватает пола, возраста, роста, веса, активности или цели. */
+function bodyNorm(cl) {
   const age = cl && cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : 0, w = +(cl && cl.weight_kg), h = +(cl && cl.height_cm);
   if (!cl || !['m', 'f'].includes(cl.sex) || !(age > 0) || !(w > 0) || !(h > 0) || !ACT_K[cl.activity] || !GOALS.includes(cl.goal)) return null;
   const bmr = 10 * w + 6.25 * h - 5 * age + (cl.sex === 'm' ? 5 : -161);
-  const tdee = bmr * ACT_K[cl.activity], bmi = w / (h / 100) ** 2, warn = [];
+  const k = ACT_K[cl.activity], tdee = bmr * k, bmi = w / (h / 100) ** 2, warn = [];
   let goal = cl.goal;
   if (goal === 'lose' && bmi < 18.5) { goal = 'keep'; warn.push('ИМТ ниже 18,5 — худеть не советуем, норма посчитана на поддержание веса.'); }
   if (age < 18) warn.push('Расчёт — для взрослых; до 18 лет норму лучше согласовать с врачом.');
-  const target = Math.round((goal === 'lose' ? Math.max(tdee * 0.8, cl.sex === 'm' ? 1500 : 1200) : goal === 'gain' ? tdee * 1.12 : tdee) / 10) * 10;
+  const floor = cl.sex === 'm' ? 1600 : 1200;
+  const target = Math.round((goal === 'lose' ? Math.max(tdee * 0.8, floor) : goal === 'gain' ? tdee * 1.12 : tdee) / 10) * 10;
+  return { age, bmr: Math.round(bmr), k, tdee: Math.round(tdee / 10) * 10, bmi, target, goal, floor, warn };
+}
+/** Норма калорий и рацион на весь день под неё: для похудения — самый сытный не выше нормы, для набора — самый лёгкий не ниже,
+    для поддержания — ближайший (так же, как pickPlan в public/app.js). */
+function kcalNorm(cl, c = cfg()) {
+  const n = bodyNorm(cl);
+  if (!n) return null;
+  const { target, goal } = n;
   const plans = PLANS.filter((k) => MEALS_N[k] >= 4 && +c.kcal[k] > 0 && +c.prices[k] > 0).map((k) => ({ k, kcal: +c.kcal[k], diff: +c.kcal[k] - target })).sort((a, b) => a.kcal - b.kcal);
   if (!plans.length) return null;
   const near = plans.reduce((a, x) => (Math.abs(x.diff) < Math.abs(a.diff) ? x : a));
   const under = plans.filter((p) => p.diff <= 50), over = plans.filter((p) => p.diff >= -50);
   const best = goal === 'lose' ? (under.length ? under[under.length - 1] : plans[0]) : goal === 'gain' ? (over.length ? over[0] : plans[plans.length - 1]) : near;
-  return { age, tdee: Math.round(tdee / 10) * 10, bmi, target, goal, best, plans, warn };
+  return { ...n, best, plans };
 }
 const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 /** Дневник веса (его видит и клиент в кабинете): одна запись в день; текущий вес клиента — последняя по дате. */
@@ -1124,5 +1133,5 @@ module.exports = {
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
+  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

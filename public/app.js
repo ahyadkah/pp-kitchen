@@ -758,7 +758,7 @@ function calc(c) {
   let goal = c.goal;
   if (goal === 'lose' && bmi < 18.5) { goal = 'keep'; warn.push('ИМТ ниже 18,5 — худеть не советуем, норма посчитана на поддержание веса.'); }
   if (age < 18) warn.push('Клиенту меньше 18 лет — формула рассчитана на взрослых, норму лучше согласовать с врачом.');
-  const floor = c.sex === 'm' ? 1500 : 1200;
+  const floor = c.sex === 'm' ? 1600 : 1200; // как bodyNorm в server/domain.js
   const target = Math.round((goal === 'lose' ? Math.max(tdee * 0.8, floor) : goal === 'gain' ? tdee * 1.12 : tdee) / 10) * 10;
   const pw = bmi > 30 ? 25 * (h / 100) ** 2 : w; // при ожирении белок считаем от веса при ИМТ 25
   const protein = Math.round(pw * (goal === 'keep' ? 1.3 : 1.6) / 5) * 5;
@@ -860,7 +860,7 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.fit_at ? `<dt>Трекер</dt><dd>с ${esc(fds(c.fit_at.slice(0, 10)))}${c.allergy ? ` · <span class="pill warn">аллергии и запреты: ${esc(c.allergy)}</span>` : ''}${c.usual_food ? `<br><span class="small mute">обычно ест: ${esc(c.usual_food)}</span>` : ''}${c.allergy && !c.excl ? '<br><span class="small">Если закажет питание — перенесите запреты в «Исключить из блюд», чтобы их увидел повар.</span>' : ''}</dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
   ${kcSection(c)}
   ${weightSection(c)}
   ${swapSection(c)}
@@ -1361,7 +1361,7 @@ function payForm() {
 }
 
 /* ================= Настройки ================= */
-let staffCache = null, sysCache = null, smsCache = null, cabCache = null;
+let staffCache = null, sysCache = null, smsCache = null, cabCache = null, fitCache = null;
 /* ---------- SMS клиентам: подсказки в настройках ---------- */
 const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка', code: 'код входа в кабинет' };
 const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части)
@@ -1444,6 +1444,24 @@ function cabCard() {
     ${x.checkouts.length ? `<h3>Онлайн-заказы</h3><ul class="list">${x.checkouts.map((k) => { const [cls, t] = ST[k.status] || ['', k.status]; return `<li><span class="sp"><span class="t">№${k.no} · ${esc(k.name)}</span><br><span class="small mute">${esc(k.plan)} · ${k.days} ${plural(k.days, 'день', 'дня', 'дней')} с ${esc(fds(k.start))} · ${esc(k.provider === 'cash' ? 'наличные' : k.provider === 'payme' ? 'Payme' : k.provider === 'click' ? 'Click' : k.provider)}</span></span><b class="num">${money(k.amount)}</b><span class="pill ${cls}">${esc(t)}</span></li>`; }).join('')}</ul>` : ''}
   </section>`;
 }
+/** Карточка «Фитнес-трекер»: кто пользуется трекером в кабинете, у кого нет подписки, и предложение им — в «Новости» и push. */
+function fitCard() {
+  const x = fitCache;
+  if (!x) return '<section class="card"><header><h2>Фитнес-трекер</h2></header><p class="mute">Загружаю…</p></section>';
+  const SUB = { on: ['ok', 'подписка'], was: ['warn', 'была подписка'], none: ['', 'без подписки'] };
+  const G = { lose: 'похудеть', keep: 'держать вес', gain: 'набрать массу' };
+  return `<section class="card"><header><h2>Фитнес-трекер</h2></header>
+    <p>В кабинете клиента: норма калорий и белка, дневник еды, вес и обхваты, тренировки. Пользуются: <b>${nf(x.total)}</b> · без подписки: <b>${nf(x.nosub)}</b> · что-то записали за неделю: <b>${nf(x.active)}</b>.</p>
+    ${x.list.length ? `<ul class="list scrollbox">${x.list.map((u) => { const [cls, t] = SUB[u.sub] || SUB.none; return `<li><span class="sp"><span class="t">${esc(u.name)}</span> <span class="small mute">· ${esc(u.phone)}</span><br>
+      <span class="small mute">${G[u.goal] ? `${G[u.goal]} · ` : ''}еда записана ${u.days7} из 7 дней · последняя запись ${esc(fd(u.last.slice(0, 10)))}${u.push ? ' · push включён' : ''}</span></span><span class="pill ${cls}">${t}</span></li>`; }).join('')}</ul>`
+    : '<p class="mute">Пока никто не начал трекер. Ссылка — та же, что у кабинета: новый человек при входе выбирает «Только фитнес-трекер», адрес не нужен.</p>'}
+    <h3>Предложение</h3><p class="small mute">Уйдёт в «Новости» кабинета и push на телефон тем, кто включил уведомления. Например, скидка на первую неделю питания.</p>
+    <form class="form" data-form="fitoffer"><label class="f wide">Заголовок<input name="title" maxlength="80" required placeholder="Неделя питания со скидкой 15%"></label>
+      <label class="f wide">Текст<textarea name="body" rows="3" maxlength="400" required placeholder="Трекер уже посчитал вашу норму — Ritmo привезёт рацион ровно под неё. Скидка до воскресенья, оформить — в разделе «Купить»."></textarea></label>
+      <label class="f">Кому<select name="to"><option value="nosub">Без подписки (${nf(x.nosub)})</option><option value="all">Всем в трекере (${nf(x.total)})</option></select></label>
+      <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit"${x.total ? '' : ' disabled'}>${ic('send', 's')}Отправить</button></div></form>
+  </section>`;
+}
 function smsCard() {
   const x = smsCache, st = { sent: ['ok', 'отправлено'], test: ['info', 'тест — не отправлено'], error: ['bad', 'ошибка'], sending: ['', 'отправляется'] };
   const when = (iso) => new Date(iso).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1497,6 +1515,7 @@ function vSettings() {
   if (!sysCache) { api('GET', '/api/system').then((r) => { sysCache = r; render(true); }).catch(() => {}); }
   if (!smsCache) { api('GET', '/api/sms').then((r) => { smsCache = r; render(true); }).catch(() => {}); }
   if (!cabCache) { api('GET', '/api/cabinet').then((r) => { cabCache = r; render(true); }).catch(() => {}); }
+  if (!fitCache) { api('GET', '/api/fit/users').then((r) => { fitCache = r; render(true); }).catch(() => {}); }
   const pr = S.data.menu.prices;
   return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
   <form class="card form" data-form="cfg"><header class="wide"><h2>Основное</h2></header>
@@ -1537,6 +1556,7 @@ function vSettings() {
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
   ${smsCard()}
   ${cabCard()}
+  ${fitCard()}
   <section class="card"><header><h2>Команда</h2><button class="btn sm pri" data-act="staffnew">${ic('plus', 's')}Сотрудник</button></header>
     ${staffCache ? `<ul class="list">${staffCache.map((s) => `<li><span class="ava">${esc(initials(s.name))}</span><span class="sp"><span class="t">${esc(s.name)}</span> <span class="mute small">· ${esc(ROLE[s.role])} · ${esc(s.phone)}</span>${!s.is_active ? ' <span class="pill">отключён</span>' : ''}${s.must_change_password ? ' <span class="pill warn">временный пароль</span>' : ''}</span><button class="btn sm" data-act="staffedit" data-id="${s.id}">Изменить</button>${s.role !== 'owner' ? `<button class="btn sm" data-act="staffpw" data-id="${s.id}">Новый пароль</button>` : ''}</li>`).join('')}</ul>` : '<p class="mute">Загружаю…</p>'}
     <p class="note">Повар и курьер входят по своему телефону и паролю, аккаунты Claude, Railway или GitHub им не нужны. Повар видит кухню и витрину, курьер — маршрут и витрину; деньги видите только вы.</p></section>
@@ -2075,6 +2095,11 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'exp') { if (await act('POST', '/api/expenses', { request_id: f.dataset.rid, date: fdat.date, cat: fdat.cat, amount: num(fdat.amount), note: fdat.note }, 'Расход записан')) closeSheet(); }
     if (kind === 'pay') { if (await act('POST', '/api/payments', { request_id: f.dataset.rid, date: fdat.date, who: fdat.who, amount: num(fdat.amount), method: fdat.method }, 'Поступление записано')) closeSheet(); }
+    if (kind === 'fitoffer') {
+      const n = fitCache ? (fdat.to === 'all' ? fitCache.total : fitCache.nosub) : 0;
+      if (!(await ask('Отправить предложение?', `«${fdat.title}» получат ${n} ${plural(n, 'человек', 'человека', 'человек')} — в «Новости» кабинета и push.`, { okText: 'Отправить' }))) return;
+      try { const r = await api('POST', '/api/fit/offer', { title: fdat.title, body: fdat.body, to: fdat.to }); toast(`Отправлено: ${r.n}, push — ${r.push}`); f.reset(); fitCache = null; render(true); } catch (err) { handleErr(err); }
+    }
     if (kind === 'staff') {
       const body = { name: fdat.name, phone: fdat.phone, role: fdat.role || 'owner' };
       try {

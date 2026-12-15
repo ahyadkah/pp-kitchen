@@ -142,21 +142,29 @@ function profile(my, cid) {
   if (!c) throw err.notFound('Профиль не найден');
   return c;
 }
+/** Адрес доставки из формы: район, адрес, ориентир и точка на карте (необязательно — курьер поедет прямо к воротам). */
+function addrOf(b) {
+  const s = (k, l, max, min = 0) => V.str(b, k, { label: l, max, min, required: min > 0 }).replace(/\s+/g, ' ');
+  const a = { district: s('district', 'Район', 80), addr: s('addr', 'Адрес', 200, 3), mark: s('mark', 'Ориентир', 200) };
+  const g = geo.read(b, false) || { lat: null, lng: null };
+  if (g.lat !== null && geo.distKm(geo.CITY, g) > geo.FAR_KM) throw err.validation(`Точка дальше ${geo.FAR_KM} км от Намангана — проверьте, туда ли поставили булавку`, { lat: 'far' });
+  return { ...a, lat: g.lat, lng: g.lng };
+}
+/** Новый номер: имя и адрес; «только трекер» (mode: 'fit') — без адреса, его спросим при покупке подписки. */
 function register(ctx) {
   const c = dom.cfg();
   if (!cab(c).signup) throw err.forbidden('Регистрация новых клиентов в кабинете пока закрыта — позвоните нам');
   if (profiles(ctx.my.phone).length) throw err.conflict('exists', 'Профиль уже есть');
-  const b = ctx.body, s = (k, l, max, min = 0) => V.str(b, k, { label: l, max, min, required: min > 0 }).replace(/\s+/g, ' ');
-  const f = { first: s('first_name', 'Имя', 60, 1), last: s('last_name', 'Фамилия', 60), district: s('district', 'Район', 80), addr: s('addr', 'Адрес', 200, 3), mark: s('mark', 'Ориентир', 200) };
-  // точка доставки, которую клиент отметил на карте (необязательно): курьер поедет прямо к воротам
-  const g = geo.read(b, false) || { lat: null, lng: null };
-  if (g.lat !== null && geo.distKm(geo.CITY, g) > geo.FAR_KM) throw err.validation(`Точка дальше ${geo.FAR_KM} км от Намангана — проверьте, туда ли поставили булавку`, { lat: 'far' });
+  const b = ctx.body, fitOnly = b.mode === 'fit', s = (k, l, max, min = 0) => V.str(b, k, { label: l, max, min, required: min > 0 }).replace(/\s+/g, ' ');
+  const a = fitOnly ? { district: '', addr: '', mark: '', lat: null, lng: null } : addrOf(b);
+  const f = { first: s('first_name', 'Имя', 60, 1), last: s('last_name', 'Фамилия', 60), ...a };
+  const g = { lat: a.lat, lng: a.lng };
   return db.tx(() => {
     const id = uuid(), t = nowIso();
     const lang = i18n.LANGS.includes(b.lang) && b.lang !== 'ru' ? b.lang : '';
-    db.run("INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'Кабинет',?,?,?)",
-      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, g.lat, g.lng, lang, t, t);
-    dom.bump(); auth.audit(null, 'cabinet_signup', 'client', id, 'ok');
+    db.run('INSERT INTO clients(id, name, first_name, last_name, phone, district, addr, mark, lat, lng, src, lang, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, [f.first, f.last].filter(Boolean).join(' '), f.first, f.last, fmtPhone(ctx.my.phone), f.district, f.addr, f.mark, g.lat, g.lng, fitOnly ? 'Трекер' : 'Кабинет', lang, t, t);
+    dom.bump(); auth.audit(null, 'cabinet_signup', 'client', id, 'ok', { fit: fitOnly });
     return { id };
   });
 }
@@ -325,7 +333,9 @@ function buy(ctx) {
   if (!P.ready(c)) throw err.validation('Этот способ оплаты пока недоступен');
   const amount = priceOf(c, plan, days, trial);
   if (!(amount > 0)) throw err.validation('Цена не задана — позвоните нам');
+  const where = String(cl.addr || '').trim() ? null : addrOf(b); // пришёл из трекера без адреса — адрес из формы покупки
   const co = db.tx(() => {
+    if (where) { db.run('UPDATE clients SET district = ?, addr = ?, mark = ?, lat = ?, lng = ?, updated_at = ? WHERE id = ?', where.district, where.addr, where.mark, where.lat, where.lng, nowIso(), cl.id); dom.bump(); }
     // прежние неоплаченные заказы клиента больше не нужны (кроме тех, что прямо сейчас в оплате у Payme)
     db.run(`UPDATE checkouts SET status = 'cancelled' WHERE client_id = ? AND status = 'new'
       AND NOT EXISTS (SELECT 1 FROM pay_tx t WHERE t.checkout_id = checkouts.id AND t.state = 1)`, cl.id);
@@ -513,6 +523,7 @@ async function tick(opts = {}) {
   busy = true; let n = 0;
   try {
     for (const x of due(c, time.today(), hh)) { const row = notices.add(x.client_id, x); if (row) { n++; await notices.deliver(row); } }
+    n += await require('./fit').tick(c, time.today(), hh); // трекер: обед, вечер, итоги недели
   } finally { busy = false; }
   return n;
 }
@@ -537,4 +548,5 @@ module.exports = {
   geoReverse,
   COOKIE, authenticate, cookieHeader, clearCookieHeader, requestCode, login, logout, setLang, register, me, buy, checkout, fulfill, refund,
   addWeight, delWeight, savePrefs, recommend, readNotices, pushOn, pushOff, pushTest, tick, due, minStart, priceOf, ownerStatus, subsOf,
+  profile, profiles, readKg, cab,
 };

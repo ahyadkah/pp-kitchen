@@ -128,3 +128,119 @@ input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700
 
 @media (min-width:700px){.mcontent{padding-left:0;padding-right:0}.mtop{padding-left:0;padding-right:0}}
 @media (max-width:380px){.mcontent .tile .big{font-size:54px}.mnav button{font-size:11px}.mnav button svg{width:40px;padding:3px 9px}}
+
+/* ---------- фитнес-трекер (public/myfit.js) ---------- */
+.fnav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 4px;position:sticky;top:60px;z-index:6;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.fnav::-webkit-scrollbar{display:none}
+.fnav button{flex:none;font:inherit;font-size:14.5px;font-weight:700;height:38px;padding:0 15px;border-radius:999px;border:0;background:var(--surface);color:var(--mute);cursor:pointer}
+.fnav button[aria-current=page]{background:var(--deep);color:#fff}
+@media (prefers-color-scheme:dark){.fnav button[aria-current=page]{background:#b5e36b;color:#0e1310}}
+.livebar{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-weight:700;padding:12px 16px;border:0;border-radius:18px;background:#b5e36b;color:#163a1a;cursor:pointer}
+.livebar .i{width:22px;height:22px}
+.fform .seg .btn{flex:1 1 auto}
+.fform .seg.wraps .btn{flex:1 1 40%}
+.fsub{color:var(--ink);font-size:15px}
+.fform textarea{min-height:64px}
+.whys{margin:10px 0 0;padding-left:18px;display:grid;gap:4px}
+.normbig{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.normbig>div{display:grid;gap:2px;padding:16px;border-radius:20px;background:var(--surface)}
+.normbig b{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.normbig span{font-size:13.5px;color:var(--mute)}
+.ftoday .big small{font-size:17px}
+.ftoday .bar.light{height:10px}
+.btn.ghost.light{color:#fff;border-color:rgba(255,255,255,.35)}
+.tile.green .btn:not(.pri):not(.ghost){background:#fff;color:#163a1a;border-color:#fff}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin-top:12px}
+.kv>div{display:grid;gap:2px;align-content:start;padding:12px 14px;border-radius:18px;background:var(--soft)}
+.kv span{font-size:13px;color:var(--mute)}
+.kv b{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kv small{font-size:12.5px;color:var(--mute)}
+.kv small.down,.fsum .down{color:var(--brand);font-weight:600}.kv small.up{color:var(--amber);font-weight:600}
+.fbars{width:100%;height:auto;display:block;margin-top:8px}
+.fbars .b{fill:color-mix(in srgb,var(--brand) 35%,var(--soft))}
+.fbars .b.ok{fill:var(--brand)}.fbars .b.over{fill:var(--amber)}.fbars .b.none{fill:var(--line)}
+.fbars .tl{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 4;opacity:.55}
+.fbars .tt{font-size:10.5px;fill:var(--mute);text-anchor:end}
+.fbars .xl{font-size:10px;fill:var(--mute);text-anchor:middle}
+.legend3{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mute);margin-top:8px}
+.legend3 span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--brand)}
+.legend3 .over::before{background:var(--amber)}.legend3 .low::before{background:color-mix(in srgb,var(--brand) 35%,var(--soft))}
+.legend3 .pt::before{border-radius:50%;background:color-mix(in srgb,var(--brand) 45%,transparent)}.legend3 .avg::before{height:3px;width:14px;border-radius:2px;vertical-align:3px}
+.wchart.fw .raw{fill:none;stroke:color-mix(in srgb,var(--brand) 30%,transparent);stroke-width:1.5}
+.wchart.fw .ln{stroke-width:3}
+.wchart.fw .pt{fill:color-mix(in srgb,var(--brand) 45%,var(--surface));stroke:none}
+.fpromo .big.s{font-size:26px;line-height:1.1}
+.fpromo .btn.pri{align-self:flex-start;background:#163a1a;border-color:#163a1a;color:#fff}
+/* питание */
+.fdate{display:flex;align-items:center;gap:10px;padding:2px 0}
+.fdate b{text-align:center;font-size:17px}
+.fdate .iconbtn{background:var(--surface)}
+.fsum{display:grid;gap:10px}
+.fsum-k b{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.fsum-k span{color:var(--mute);font-weight:600}
+.macros{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14.5px;color:var(--mute)}
+.macros b{color:var(--ink)}
+.fsum p{margin:0}
+.fmeal{padding-top:16px;padding-bottom:12px}
+.fmeal .mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.fmeal h3{margin:0;font-size:17px}
+.fmeal .fl{margin:6px 0 4px}
+.fl>li{padding:10px 0}
+.fe.ritmo{align-items:flex-start}
+.fe .sp{flex:1 1 180px}
+.parts{gap:4px;flex-wrap:nowrap}
+.parts .btn{min-height:34px;padding:0 11px;font-size:13.5px}
+.feb,.fi{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:pointer}
+.feb .i,.fi .i{flex:none;color:var(--mute)}
+.fl>li:has(.feb),.fl>li:has(.fi){padding:0}
+.fl .feb,.fl .fi{padding:10px 0}
+.fi:hover .t,.feb:hover .t{color:var(--brand)}
+.addother{justify-self:start}
+/* добавить еду */
+.ftabs{gap:6px}
+.ftabs .btn{flex:1 1 auto}
+.fsrch input{height:50px;font-size:16px}
+.flist{margin-top:10px;max-height:min(52vh,520px);overflow:auto;padding-right:4px}
+.flist h3{font-size:13.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 2px}
+.flist h3:first-child{margin-top:4px}
+.fpick{font-size:19px;color:var(--ink)}
+.fprev{font-size:15px;min-height:1.4em;margin:0}
+.fprev b{color:var(--brand)}
+/* тренировки */
+.mchips{display:flex;flex-wrap:wrap;gap:8px}
+.mchip{display:inline-flex;gap:6px;align-items:center;padding:7px 12px;border-radius:999px;background:var(--soft);font-size:14px;font-weight:600;color:var(--mute)}
+.mchip b{color:var(--ink)}
+.mchip.half{background:var(--amber-soft);color:var(--amber)}
+.mchip.ok{background:var(--brand-soft);color:var(--brand)}.mchip.ok b{color:inherit}
+details.card summary{cursor:pointer;list-style-position:inside}
+.wkl .dt,.wl .dt{flex:none}
+.wkl .feb .dt{width:4.2em;color:var(--mute);font-size:14px}
+.wlive .big{font-variant-numeric:tabular-nums}
+.rest{display:grid;gap:8px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.12)}
+.rest[hidden]{display:none}
+.rest .btn.light,.wlive .btn.light{background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+.rest b{font-size:18px;font-variant-numeric:tabular-nums}
+.wcur h2{font-size:21px}
+.wcur p{margin:8px 0 0}
+.goal{padding:10px 14px;border-radius:14px;background:var(--brand-soft);color:var(--brand)}
+.goal .mute{color:inherit;opacity:.8}
+.setf{grid-template-columns:1fr 1fr;margin-top:14px}
+.setf input{font-size:20px;height:54px;text-align:center;font-weight:700}
+.sets{margin:12px 0 0;padding-left:22px;display:grid;gap:2px}
+.sets li{display:flex;align-items:center;gap:8px;font-weight:600;font-variant-numeric:tabular-nums}
+.xgrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.xgrid .btn{flex:1 1 auto;justify-content:flex-start;text-align:left;white-space:normal;line-height:1.25;padding-top:8px;padding-bottom:8px}
+.fpk h3{font-size:14px;color:var(--mute);margin-top:14px}
+.wend{padding:4px 0}
+.fact{padding:16px 18px;border-radius:20px;background:#b5e36b;color:#163a1a}
+.fact .lbl{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.06em;opacity:.8}
+.fact p{margin:6px 0 0;font-size:17px}
+.up2{color:var(--brand);font-weight:700;font-size:14px;white-space:nowrap}.dn2{color:var(--amber);font-weight:700;font-size:14px;white-space:nowrap}
+.exl>li{align-items:flex-start}
+/* регистрация: «только трекер» — без адреса */
+.regmode .btn{flex:1 1 40%;flex-direction:column;gap:2px;min-height:58px;white-space:normal;text-align:center;line-height:1.2;border-radius:18px}
+form.fitonly .addrf{display:none}
+.toast{width:max-content;max-width:min(520px,calc(100vw - 32px));border-radius:20px;line-height:1.35;text-align:center}
+.normbig b{font-size:clamp(26px,8.4vw,34px);white-space:nowrap}
+.ftabs .btn{padding:0 10px;font-size:13.5px}
+.gchips{gap:6px}.gchips .btn{padding:0 12px}.gchips .btn b{margin-right:4px}
