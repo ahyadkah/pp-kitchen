@@ -435,3 +435,16 @@ button.prow,a.prow{cursor:pointer}
 .chgm.down{background:var(--brand-soft);color:var(--brand)}
 .chgp.on .chgm.down{background:var(--surface)}
 .chgsum{padding:12px 14px;border-radius:16px;background:var(--surface);font-size:15px;line-height:1.45}
+
+/* ---------- окна (1.45.1): прокручивается содержимое окна, страница под ним стоит на месте ---------- */
+.sheet-wrap{overscroll-behavior:contain}
+.sheet{display:flex;flex-direction:column;overflow:hidden;padding:0;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px)}
+#sh-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:24px}
+@media (max-width:640px){
+  .sheet{max-height:min(92vh,calc(100vh - env(safe-area-inset-top,0px) - 12px));max-height:min(92dvh,calc(100dvh - env(safe-area-inset-top,0px) - 12px))}
+  #sh-body{padding:18px 16px calc(22px + env(safe-area-inset-bottom))}
+}
+html.sheet-open,html.sheet-open body{overflow:hidden;overscroll-behavior:none}
+/* рисунок упражнения: подставки и платформа */
+.xfig .xpb{stroke:var(--mute);stroke-opacity:.32;stroke-width:9}
+.xfig .xpl{stroke:var(--mute);stroke-width:5}

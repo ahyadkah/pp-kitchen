@@ -194,6 +194,7 @@ async function load() {
 
 /* ================= вход ================= */
 function renderLogin() {
+  document.documentElement.classList.remove('sheet-open');
   const L = S.login;
   const left = Math.max(0, Math.ceil((L.until - Date.now()) / 1000));
   app.innerHTML = `<div class="auth"><div class="box">
@@ -299,6 +300,7 @@ const NAV_OF = { buy: 'sub', body: 'home', rem: 'home' }; // какой пунк
 const navOf = (t) => (FIT ? NAV_OF[t] || t : t);
 function render() {
   const d = S.d;
+  document.documentElement.classList.remove('sheet-open'); // окно пересоздаётся закрытым
   if (!ROUTES.has(S.tab)) S.tab = TABS[0][0];
   app.innerHTML = `<div class="mshell">
     <header class="mtop">
@@ -618,8 +620,21 @@ async function markRead() {
 }
 
 /* ---------- окна ---------- */
-function sheet(html) { const w = $('#sheet'); $('#sh-body').innerHTML = html; w.hidden = false; const f = $('#sh-body button, #sh-body a'); if (f) f.focus(); }
-function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; }
+/** Окно снизу. Новое окно открывается с начала; перерисовка открытого (выбор в списке) оставляет прокрутку на месте.
+    Пока окно открыто, страница под ним не прокручивается (на iPhone жест иначе уходит странице). */
+function sheet(html) {
+  const w = $('#sheet'), b = $('#sh-body'), fresh = w.hidden;
+  b.innerHTML = html; w.hidden = false;
+  document.documentElement.classList.add('sheet-open');
+  if (fresh) { b.scrollTop = 0; const f = $('#sh-body button, #sh-body a'); if (f) f.focus({ preventScroll: true }); }
+}
+function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; document.documentElement.classList.remove('sheet-open'); }
+/* анимация человечка в окне упражнения на время прокрутки замирает — iPhone не дёргает прокрутку перерисовкой */
+let figT = null;
+const figs = (on) => { for (const s of $$('#sh-body svg.xfig')) { try { if (on) s.unpauseAnimations(); else s.pauseAnimations(); } catch (_) { /* нет SMIL */ } } };
+document.addEventListener('touchstart', (e) => { if (e.target.closest && e.target.closest('#sh-body')) { clearTimeout(figT); figs(false); } }, { passive: true });
+document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'sh-body') { clearTimeout(figT); figs(false); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 500); } }, { passive: true, capture: true });
+document.addEventListener('touchend', () => { clearTimeout(figT); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 700); }, { passive: true });
 function profileSheet() {
   const c = S.d.client, addr = [c.district, c.addr].filter(Boolean).join(', '), snd = window.RtSound ? RtSound.on : null;
   const go1 = (tag, attrs, icon, title, sub, raw) => `<${tag} class="prow" ${attrs}><span class="pic">${ic(icon)}</span><span class="sp"><b>${title}</b>${sub ? `<span class="small mute"${raw ? ' data-raw' : ''}>${sub}</span>` : ''}</span>${ic('right', 's')}</${tag}>`;
