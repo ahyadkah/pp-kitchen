@@ -1623,7 +1623,7 @@ async function changelogSheet() {
 function staffForm(id) {
   const s = id ? staffCache.find((x) => x.id === id) : { role: 'cook', is_active: true };
   sheet(`<div class="sh"><h2 id="sh-title">${id ? 'Сотрудник' : 'Новый сотрудник'}</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-  <form class="form" data-form="staff" data-id="${id || ''}"><label class="f">Имя<input name="name" required value="${esc(s.name)}"></label><label class="f">Телефон для входа<input name="phone" required inputmode="tel" value="${esc(s.phone)}" placeholder="+998 90 123 45 67"></label>
+  <form class="form" data-form="staff" data-id="${id || ''}"><label class="f">Имя<input name="name" required value="${esc(s.name)}"></label><label class="f">Телефон для входа<input name="phone" type="tel" required inputmode="tel"${uzPhone(s.phone) ? ` data-phone value="${esc(s.phone ? phoneMask(s.phone).v : '')}"` : ` value="${esc(s.phone)}"`} placeholder="+998 90 123 45 67"></label>
   ${s.role === 'owner' ? '' : `<label class="f">Роль<select name="role"><option value="cook"${s.role === 'cook' ? ' selected' : ''}>Повар</option><option value="courier"${s.role === 'courier' ? ' selected' : ''}>Курьер</option></select></label>`}
   ${id ? (s.role === 'owner' ? '' : `<label class="chk"><input type="checkbox" name="is_active"${s.is_active ? ' checked' : ''}> Может входить</label>`) : '<label class="f">Временный пароль<input name="password" required minlength="8" autocomplete="new-password"><span class="hint">Не короче 8 символов. При первом входе сотрудник сменит его.</span></label>'}
   <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
@@ -2184,18 +2184,42 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#she
 document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
 
 /* ================= вход ================= */
+/* Маска телефона (как в кабинете клиента): «+998 » подставляется само, пробелы — по ходу ввода: +998 90 123 45 67.
+   Номер, вставленный целиком в любом виде (998…, 90…, +998…), приводится к тому же виду. Поля с атрибутом data-phone. */
+function phoneMask(raw) {
+  const s = String(raw || ''), all = s.replace(/\D/g, '');
+  const cc = all.startsWith('998') && (all.length > 9 || /^\s*\+\s*9/.test(s)); // «+998 9…» при наборе или «998…» целиком
+  const d = (cc ? all.slice(3) : all).slice(0, 9);
+  return { v: '+998 ' + [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' '), cc, n: d.length };
+}
+/** Переформатировать поле и вернуть курсор после той же цифры, на которой он был. */
+function phoneInput(t) {
+  const at = t.selectionStart ?? t.value.length, m = phoneMask(t.value);
+  const wasEnd = at >= t.value.length;
+  let k = Math.max(0, t.value.slice(0, at).replace(/\D/g, '').length - (m.cc ? 3 : 0)); // цифр номера до курсора
+  t.value = m.v;
+  let pos = 5;
+  if (wasEnd) pos = m.v.length;
+  else for (; pos < m.v.length && k > 0; pos++) if (/\d/.test(m.v[pos])) k--;
+  try { t.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ }
+}
+/** Узбекский номер (или пусто) — маску ставим; иностранный номер сотрудника оставляем как есть. */
+const uzPhone = (p) => !p || /^(998)?\d{9}$/.test(String(p).replace(/\D/g, ''));
+document.addEventListener('focusin', (e) => { const t = e.target; if (t.matches && t.matches('input[data-phone]') && !phoneMask(t.value).n) { t.value = '+998 '; try { t.setSelectionRange(5, 5); } catch (_) { /* нет курсора */ } } });
+document.addEventListener('focusout', (e) => { const t = e.target; if (t.matches && t.matches('input[data-phone]') && !phoneMask(t.value).n) t.value = ''; });
+document.addEventListener('input', (e) => { const t = e.target; if (t.matches && t.matches('input[data-phone]')) phoneInput(t); });
 function authBox(inner) {
   $('#app').innerHTML = `<div class="auth"><div class="box"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#2e7d32"/><polygon points="50.00,15.00 60.25,25.25 74.75,25.25 74.75,39.75 85.00,50.00 74.75,60.25 74.75,74.75 60.25,74.75 50.00,85.00 39.75,74.75 25.25,74.75 25.25,60.25 15.00,50.00 25.25,39.75 25.25,25.25 39.75,25.25" fill="none" stroke="#fff" stroke-width="6.00" stroke-linejoin="round"/><polygon points="56.51,34.29 59.20,40.80 65.71,43.49 63.01,50.00 65.71,56.51 59.20,59.20 56.51,65.71 50.00,63.01 43.49,65.71 40.80,59.20 34.29,56.51 36.99,50.00 34.29,43.49 40.80,40.80 43.49,34.29 50.00,36.99" fill="#b5e36b"/></svg></span><span class="wm">ritmo<b>.</b></span></div>${inner}${langBar()}<p class="ver">${esc(document.querySelector('meta[name=pp-version]')?.content || '')}</p></div></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 }
 function loginScreen() {
-  authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" inputmode="tel" autocomplete="username" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
+  authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" type="tel" inputmode="tel" autocomplete="username" data-phone required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
     try { const r = await api('POST', '/api/auth/login', { phone: f.phone.value, password: f.password.value }); if (r.must_change_password) pwScreen(true); else boot(); } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; b.disabled = false; }
   });
 }
 function setupScreen() {
-  authBox(`<h2>Первичная настройка</h2><p class="mute small">Код настройки — в переменной PP_SETUP_TOKEN на Railway или в журнале запуска сервиса.</p><form class="stack" id="setup"><label class="f">Код настройки<input name="setup_code" required autocomplete="off"></label><label class="f">Ваше имя<input name="name" required></label><label class="f">Телефон для входа<input name="phone" inputmode="tel" required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">Не короче 8 символов</span></label><p class="err" id="serr" hidden></p><button class="btn pri block" type="submit">Создать владельца</button></form>`);
+  authBox(`<h2>Первичная настройка</h2><p class="mute small">Код настройки — в переменной PP_SETUP_TOKEN на Railway или в журнале запуска сервиса.</p><form class="stack" id="setup"><label class="f">Код настройки<input name="setup_code" required autocomplete="off"></label><label class="f">Ваше имя<input name="name" required></label><label class="f">Телефон для входа<input name="phone" type="tel" inputmode="tel" autocomplete="tel" data-phone required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">Не короче 8 символов</span></label><p class="err" id="serr" hidden></p><button class="btn pri block" type="submit">Создать владельца</button></form>`);
   $('#setup').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
     try { await api('POST', '/api/setup', Object.fromEntries(new FormData(f))); boot(); } catch (err) { $('#serr').hidden = false; $('#serr').textContent = err.message; b.disabled = false; }
