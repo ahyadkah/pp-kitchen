@@ -419,3 +419,76 @@
 Прогресс ¦ Natijalar ¦ Progress
 Дни тренировок: от понедельника до воскресенья ¦ Mashg‘ulot kunlari: dushanbadan yakshanbagacha ¦ Training days: Monday to Sunday
 Запишите вес — покажем, как он меняется по неделям. ¦ Vazningizni yozing — haftalar bo‘yicha qanday o‘zgarishini ko‘rsatamiz. ¦ Log your weight and we will show how it changes week by week.
+
+# 1.41.0 — программа тренировок
+Программа под вас ¦ Siz uchun dastur ¦ A program for you
+Составим план по дням ¦ Kunlar bo‘yicha reja tuzamiz ¦ We will plan it day by day
+Ответьте на {1} вопросов: уровень, цель, где тренируетесь, сколько времени и есть ли ограничения. Подберём упражнения, подходы и повторы на каждый день. ¦ {1} ta savolga javob bering: daraja, maqsad, qayerda shug‘ullanasiz, qancha vaqt va cheklovlar bormi. Har bir kun uchun mashqlar, yondashuvlar va takrorlarni tanlaymiz. ¦ Answer {1} questions: level, goal, where you train, how much time and any limitations. We will pick exercises, sets and reps for each day.
+Составить программу ¦ Dastur tuzish ¦ Build my program
+Свободная тренировка ¦ Erkin mashg‘ulot ¦ Free workout
+Сегодня по плану ¦ Bugun reja bo‘yicha ¦ Today’s plan
+Следующая по плану ¦ Reja bo‘yicha keyingisi ¦ Next in the plan
+{1} упр. · около {2} мин ¦ {1} ta mashq · taxminan {2} daq ¦ {1} exercises · about {2} min
+Моя программа ¦ Mening dasturim ¦ My program
+Вся программа ¦ Butun dastur ¦ Full program
+Ваша программа ¦ Sizning dasturingiz ¦ Your program
+Программа готова ¦ Dastur tayyor ¦ Your program is ready
+Программа тренировок ¦ Mashg‘ulot dasturi ¦ Training program
+Дни идут по кругу: пропустили тренировку — следующая начнётся с того дня, на котором остановились. ¦ Kunlar aylana bo‘yicha boradi: mashg‘ulotni o‘tkazib yuborsangiz, keyingisi to‘xtagan kuningizdan boshlanadi. ¦ Days go in a cycle: if you miss a workout, the next one starts where you left off.
+Всё тело — {1} ¦ Butun tana — {1} ¦ Full body — {1}
+Верх тела — {1} ¦ Tananing yuqori qismi — {1} ¦ Upper body — {1}
+Низ тела — {1} ¦ Tananing pastki qismi — {1} ¦ Lower body — {1}
+Жимы — грудь, плечи, трицепс ¦ Itarish — ko‘krak, yelka, tritseps ¦ Push — chest, shoulders, triceps
+Тяги — спина, бицепс ¦ Tortish — orqa, bitseps ¦ Pull — back, biceps
+Ноги и пресс ¦ Oyoqlar va press ¦ Legs and abs
+Уровень подготовки ¦ Tayyorgarlik darajasi ¦ Fitness level
+Новичок ¦ Boshlovchi ¦ Beginner
+Средний ¦ O‘rta ¦ Intermediate
+Опытный ¦ Tajribali ¦ Advanced
+меньше {1} месяцев ¦ {1} oydan kam ¦ less than {1} months
+от {1} месяцев до {2} лет ¦ {1} oydan {2} yilgacha ¦ {1} months to {2} years
+больше {1} лет ¦ {1} yildan ko‘p ¦ more than {1} years
+Цель тренировок ¦ Mashg‘ulot maqsadi ¦ Training goal
+Похудеть и подтянуть тело ¦ Ozish va tanani tarang qilish ¦ Lose fat and tone up
+Набрать мышцы и силу ¦ Mushak va kuch yig‘ish ¦ Build muscle and strength
+Здоровье и тонус ¦ Salomatlik va tonus ¦ Health and tone
+Где тренируетесь ¦ Qayerda shug‘ullanasiz ¦ Where you train
+В зале ¦ Zalda ¦ At the gym
+Дома с гантелями ¦ Uyda gantellar bilan ¦ At home with dumbbells
+Дома без инвентаря ¦ Uyda jihozsiz ¦ At home, no equipment
+В какие дни ¦ Qaysi kunlari ¦ Which days
+Сколько времени на тренировку ¦ Mashg‘ulotga qancha vaqt ¦ Time per workout
+Есть ли ограничения ¦ Cheklovlar bormi ¦ Any limitations
+Колени ¦ Tizzalar ¦ Knees
+Спина, поясница ¦ Orqa, bel ¦ Back, lower back
+Отметьте, если болит или была травма, — уберём упражнения с нагрузкой на эту зону. При боли сначала посоветуйтесь с врачом. ¦ Og‘riq yoki jarohat bo‘lsa, belgilang — shu sohaga yuk tushadigan mashqlarni olib tashlaymiz. Og‘riq bo‘lsa, avval shifokor bilan maslahatlashing. ¦ Mark it if it hurts or you had an injury — we will remove exercises that load this area. If you have pain, check with a doctor first.
+Пересобрать программу ¦ Dasturni qayta tuzish ¦ Rebuild program
+Выберите уровень подготовки ¦ Tayyorgarlik darajasini tanlang ¦ Choose your fitness level
+Выберите цель тренировок ¦ Mashg‘ulot maqsadini tanlang ¦ Choose your training goal
+Где тренируетесь — выберите ¦ Qayerda shug‘ullanishingizni tanlang ¦ Choose where you train
+Отметьте дни тренировок ¦ Mashg‘ulot kunlarini belgilang ¦ Pick your training days
+Ограничения: выберите из списка ¦ Cheklovlar: ro‘yxatdan tanlang ¦ Limitations: choose from the list
+День программы не найден ¦ Dastur kuni topilmadi ¦ Program day not found
+Разминка {1}–{2} минут: лёгкое кардио и {3}–{4} подхода первого упражнения с малым весом. ¦ {1}–{2} daqiqa badan qizdirish: yengil kardio va birinchi mashqdan kichik vazn bilan {3}–{4} yondashuv. ¦ Warm up for {1}–{2} minutes: light cardio and {3}–{4} light sets of the first exercise.
+После силовой — {1}–{2} минут быстрой ходьбы. Худеем за счёт питания, тренировка сохраняет мышцы. ¦ Kuch mashqlaridan keyin {1}–{2} daqiqa tez yurish. Ovqatlanish hisobiga ozamiz, mashg‘ulot mushaklarni saqlaydi. ¦ After strength work, {1}–{2} minutes of brisk walking. Fat loss comes from diet; training keeps your muscle.
+Мышцы растут при профиците калорий и белке {1}–{2} г на кг — следите за кольцами на главной. ¦ Mushaklar kaloriya profitsiti va kg ga {1}–{2} g oqsil bilan o‘sadi — bosh sahifadagi halqalarni kuzating. ¦ Muscles grow with a calorie surplus and {1}–{2} g of protein per kg — watch the rings on the home screen.
+Первые {1} недели берите вес, с которым легко сделать на {2}–{3} повтора больше. Сначала техника. ¦ Dastlabki {1} hafta {2}–{3} takror ko‘proq bemalol qila oladigan vazn oling. Avval texnika. ¦ For the first {1} weeks, use a weight you could easily lift {2}–{3} more reps with. Technique first.
+Упражнения с нагрузкой на больную зону убрали. Если появилась боль — остановитесь и посоветуйтесь с врачом. ¦ Og‘riyotgan sohaga yuk tushadigan mashqlar olib tashlandi. Og‘riq paydo bo‘lsa — to‘xtang va shifokor bilan maslahatlashing. ¦ We removed exercises that load the painful area. If pain appears, stop and check with a doctor.
+Упражнение {1} из {2} ¦ {2} tadan {1}-mashq ¦ Exercise {1} of {2}
+Заменить ¦ Almashtirish ¦ Replace
+План: ¦ Reja: ¦ Plan:
+· отдых {1}:{2} ¦ · dam olish {1}:{2} ¦ · rest {1}:{2}
+Первый раз — подберите вес, с которым сделаете {1} повторов с запасом {2}–{3}. ¦ Birinchi marta — {1} takrorni {2}–{3} takror zaxira bilan bajaradigan vaznni tanlang. ¦ First time: pick a weight you can do {1} reps with, leaving {2}–{3} in reserve.
+Первый раз — сделайте, сколько получится с хорошей техникой. ¦ Birinchi marta — yaxshi texnika bilan qanchasi chiqsa, shuncha bajaring. ¦ First time: do as many as you can with good technique.
+Записать подход {1} из {2} ¦ {2} tadan {1}-yondashuvni yozish ¦ Log set {1} of {2}
+Все подходы сделаны ¦ Barcha yondashuvlar bajarildi ¦ All sets done
+Пропустить ¦ O‘tkazib yuborish ¦ Skip
+пропущено ¦ o‘tkazib yuborildi ¦ skipped
+Все упражнения плана сделаны ¦ Rejadagi barcha mashqlar bajarildi ¦ All planned exercises done
+Можно добавить своё или завершить тренировку. ¦ O‘zingiznikini qo‘shishingiz yoki mashg‘ulotni yakunlashingiz mumkin. ¦ You can add your own or finish the workout.
+Добавить упражнение ¦ Mashq qo‘shish ¦ Add exercise
+Сверх плана ¦ Rejadan tashqari ¦ Extra
+Найти упражнение ¦ Mashqni topish ¦ Find an exercise
+К плану ¦ Rejaga ¦ Back to plan
+Ничего не нашлось — впишите своё ниже. ¦ Hech narsa topilmadi — o‘zingiznikini pastga yozing. ¦ Nothing found — type your own below.
+Назад ¦ Orqaga ¦ Back

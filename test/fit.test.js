@@ -122,6 +122,61 @@ test('дни тренировок: из анкеты и отдельно; про
   assert.equal(st.profile.name, 'Азиз');
 });
 
+test('программа: дни по числу тренировок, место и ограничения, время, без повторов в дне', () => {
+  const ids = (d) => d.ex.map((x) => x.id);
+  const gym = FIT.program({ level: 'mid', goal: 'muscle', place: 'gym', minutes: 60, limits: [] }, 3);
+  assert.deepEqual(gym.days.map((d) => d.key), ['FA', 'FB', 'FC']);
+  assert.ok(gym.days.every((d) => d.ex.length === 6 && new Set(ids(d)).size === d.ex.length));
+  assert.equal(gym.days[0].ex[0].ex, 'Приседания со штангой');
+  assert.deepEqual([gym.days[0].ex[0].sets, gym.days[0].ex[0].lo, gym.days[0].ex[0].hi], [3, 6, 10]);
+  assert.deepEqual(FIT.program({ level: 'mid', goal: 'tone', place: 'gym', minutes: 60 }, 4).days.map((d) => d.key), ['UA', 'LA', 'UB', 'LB']);
+  assert.deepEqual(FIT.program({ level: 'mid', goal: 'tone', place: 'gym', minutes: 60 }, 6).days.map((d) => d.key), ['PU', 'PL', 'LG', 'PU2', 'PL2', 'LG2']);
+  // дома без инвентаря — только упражнения со своим весом; при больных коленях — без приседаний и выпадов
+  const bw = FIT.program({ level: 'new', goal: 'fat', place: 'bw', minutes: 45, limits: ['k'] }, 3);
+  for (const d of bw.days) for (const x of d.ex) { const e = FIT.EX_ID.get(x.id); assert.equal(e.eq, 'bw', x.ex); assert.ok(!e.avoid.includes('k'), x.ex); }
+  assert.ok(bw.days.every((d) => d.ex.length <= 5));
+  assert.equal(bw.days[0].ex.find((x) => x.id.includes('push')).id, 'knee_push'); // новичку дома — отжимания с колен
+  // гантели, больная спина и плечи — ни одного упражнения с нагрузкой на них
+  const db = FIT.program({ level: 'pro', goal: 'muscle', place: 'db', minutes: 90, limits: ['b', 's'] }, 4);
+  for (const d of db.days) for (const x of d.ex) { const e = FIT.EX_ID.get(x.id); assert.ok(['db', 'bw'].includes(e.eq), x.ex); assert.ok(!/[bs]/.test(e.avoid), x.ex); }
+  assert.equal(db.days[0].ex[0].sets, 4); // опытному — 4 подхода на главных
+  // новичку в зале — без становой, первым — тренажёр или гантели вместо штанги
+  const nw = FIT.program({ level: 'new', goal: 'fat', place: 'gym', minutes: 30, limits: [] }, 3);
+  assert.ok(nw.days.every((d) => d.ex.length === 4 && !ids(d).includes('deadlift')));
+  assert.equal(nw.days[0].ex[0].id, 'legpress');
+  assert.ok(nw.tips.length >= 2);
+  // цель «двойной прогрессии» по диапазону из программы
+  assert.deepEqual(FIT.nextTarget('Жим штанги лёжа', [{ kg: 60, reps: 12 }], [8, 12]), { kg: 62.5, reps: 8, up: true });
+  assert.deepEqual(FIT.nextTarget('Жим штанги лёжа', [{ kg: 60, reps: 10 }], [8, 12]), { kg: 60, reps: 11 });
+});
+
+test('программа: опросник сохраняется, дни и число тренировок в неделю обновляются; тренировка помнит день программы', async () => {
+  const st0 = (await fitter('GET', '/api/my/fit')).body;
+  assert.equal(st0.profile.program, null);
+  assert.equal((await fitter('POST', '/api/my/fit/program', { level: 'mid', goal: 'muscle', place: 'gym', minutes: 60, train_days: '' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/program', { level: 'mid', goal: 'muscle', place: 'moon', minutes: 60, train_days: '1,3' })).status, 400);
+  assert.equal((await fitter('POST', '/api/my/fit/program', { level: 'mid', goal: 'muscle', place: 'gym', minutes: 60, limits: 'x', train_days: '1,3' })).status, 400);
+  const r = await fitter('POST', '/api/my/fit/program', { level: 'new', goal: 'fat', place: 'db', minutes: 50, limits: 'k,b', train_days: '1,3,5,6' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.program.minutes, 45); // ближайшее из 30/45/60/90
+  assert.deepEqual(r.body.train_days, [1, 3, 5, 6]);
+  assert.deepEqual(r.body.plan.days.map((d) => d.key), ['UA', 'LA', 'UB', 'LB']);
+  const st = (await fitter('GET', '/api/my/fit')).body;
+  assert.deepEqual(st.profile.program.limits, ['k', 'b']);
+  assert.equal(st.profile.train_week, '3-4');
+  assert.equal(db.get('SELECT activity FROM clients WHERE id = ?', fitId).activity, FIT.actOf('5to8', '3-4'));
+  // тренировка по плану
+  assert.equal((await fitter('POST', '/api/my/fit/workout', { plan_day: 'bad day' })).status, 400);
+  const w = (await fitter('POST', '/api/my/fit/workout', { plan_day: 'LA' })).body.workout;
+  assert.equal(w.plan_day, 'LA');
+  const st2 = (await fitter('GET', '/api/my/fit')).body;
+  assert.equal(st2.live.plan_day, 'LA');
+  assert.equal((await fitter('POST', '/api/my/fit/workout/delete', { workout_id: w.id })).status, 200);
+  // сбросить программу
+  assert.equal((await fitter('POST', '/api/my/fit/program', { reset: true })).status, 200);
+  assert.equal((await fitter('GET', '/api/my/fit')).body.profile.program, null);
+});
+
 test('активность по шагам и тренировкам', () => {
   assert.equal(FIT.actOf('lt5', '0'), 'min');
   assert.equal(FIT.actOf('8to12', '1-2'), 'mid');

@@ -151,10 +151,12 @@ function readDays(b) {
   if (d.length > 6) throw err.validation('Оставьте хотя бы один день отдыха в неделю', { train_days: 'range' });
   return d.sort().join(',');
 }
+/** Ответы опросника программы тренировок (или null). */
+function progOf(s) { try { const o = s ? JSON.parse(s) : null; return o && o.level ? o : null; } catch (_) { return null; } }
 function profileOf(cl) {
   const age = cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null;
   return { done: !!cl.fit_at, sex: cl.sex, age, height_cm: cl.height_cm, weight_kg: cl.weight_kg, target_kg: cl.target_kg, goal: cl.goal, activity: cl.activity,
-    steps: cl.steps, train_week: cl.train_week, train_days: daysOf(cl.train_days), usual_food: cl.usual_food, allergy: cl.allergy, remind: !!cl.fit_remind, name: cl.first_name || cl.name };
+    steps: cl.steps, train_week: cl.train_week, train_days: daysOf(cl.train_days), usual_food: cl.usual_food, allergy: cl.allergy, remind: !!cl.fit_remind, name: cl.first_name || cl.name, program: progOf(cl.fit_prog) };
 }
 /** Всё для вкладки «Трекер». */
 function state(ctx) {
@@ -163,7 +165,7 @@ function state(ctx) {
   const food = foodRows(cl.id, from, T), ritmo = ritmoDays(cl, from, time.addDays(T, 1));
   const weights = db.all('SELECT date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id);
   const body = db.all('SELECT date, waist, chest, hip, biceps, fat_pct, muscle_kg, water_pct, visceral FROM body_logs WHERE client_id = ? ORDER BY date', cl.id);
-  const ws = db.all('SELECT id, date, started_at, ended_at, minutes, volume, fact FROM workouts WHERE client_id = ? ORDER BY started_at DESC LIMIT 40', cl.id)
+  const ws = db.all('SELECT id, date, started_at, ended_at, minutes, volume, fact, plan_day FROM workouts WHERE client_id = ? ORDER BY started_at DESC LIMIT 40', cl.id)
     .map((w) => ({ ...w, sets: setsOf(w.id) }));
   const recent = db.all(`SELECT name, food_id, grams, kcal, p, f, c, src, max(created_at) AS at FROM food_logs WHERE client_id = ?
     GROUP BY name, ifnull(food_id, ''), ifnull(grams, 0) ORDER BY at DESC LIMIT 12`, cl.id);
@@ -228,6 +230,28 @@ function saveProfile(ctx) {
     dom.bump(); auth.audit(null, 'fit_profile', 'client', cl.id, 'ok', { goal, steps, train });
     return { ok: true, norm: normOf(db.get('SELECT * FROM clients WHERE id = ?', cl.id)) };
   });
+}
+/** Программа тренировок: ответы опросника и дни. Сколько дней выбрано — столько тренировок в неделю (и активность для нормы). */
+function saveProgram(ctx) {
+  const cl = clientOf(ctx, ctx.body.cid), b = ctx.body;
+  if (b.reset) { db.run("UPDATE clients SET fit_prog = '' WHERE id = ?", cl.id); return { ok: true, program: null }; }
+  const o = {
+    level: V.oneOf(b, 'level', FIT.LEVELS.map(([k]) => k), { label: 'Уровень' }),
+    goal: V.oneOf(b, 'goal', FIT.PGOALS.map(([k]) => k), { label: 'Цель тренировок' }),
+    place: V.oneOf(b, 'place', FIT.PLACES.map(([k]) => k), { label: 'Где тренируетесь' }),
+    minutes: V.int(b, 'minutes', { min: 20, max: 120, label: 'Время на тренировку' }),
+    limits: [...new Set((Array.isArray(b.limits) ? b.limits : String(b.limits || '').split(',')).map((x) => String(x).trim()).filter(Boolean))],
+  };
+  if (o.limits.some((l) => !FIT.LIMITS.some(([k]) => k === l))) throw err.validation('Ограничения: выберите из списка', { limits: 'range' });
+  if (!FIT.MINUTES.includes(o.minutes)) o.minutes = FIT.MINUTES.reduce((a, m) => (Math.abs(m - o.minutes) < Math.abs(a - o.minutes) ? m : a));
+  const days = readDays(b);
+  if (!days) throw err.validation('Отметьте дни тренировок', { train_days: 'required' });
+  const n = days.split(',').length, train = n <= 2 ? '1-2' : n <= 4 ? '3-4' : '5+';
+  o.at = nowIso();
+  db.run('UPDATE clients SET fit_prog = ?, train_days = ?, train_week = ?, activity = CASE WHEN steps IS NULL OR steps = \'\' THEN activity ELSE ? END, updated_at = ? WHERE id = ?',
+    JSON.stringify(o), days, train, FIT.actOf(cl.steps, train), nowIso(), cl.id);
+  auth.audit(null, 'fit_program', 'client', cl.id, 'ok', { level: o.level, place: o.place, days: n });
+  return { ok: true, program: o, train_days: daysOf(days), plan: FIT.program(o, n) };
 }
 /** Дни тренировок отдельно — с экрана «Тренировки» или главного. */
 function setDays(ctx) {
@@ -351,8 +375,10 @@ function startWorkout(ctx) {
   const cur = liveOf(cl.id);
   if (cur) return { ok: true, workout: { ...cur, sets: setsOf(cur.id) } };
   const id = uuid(), t = nowIso();
-  db.run('INSERT INTO workouts(id, client_id, date, started_at, created_at) VALUES (?,?,?,?,?)', id, cl.id, time.today(), t, t);
-  return { ok: true, workout: { id, date: time.today(), started_at: t, ended_at: null, sets: [] } };
+  const plan = String(ctx.body.plan_day || '').trim();
+  if (plan && !/^[A-Z]{2}2?$/.test(plan)) throw err.validation('День программы не найден', { plan_day: 'range' });
+  db.run('INSERT INTO workouts(id, client_id, date, started_at, created_at, plan_day) VALUES (?,?,?,?,?,?)', id, cl.id, time.today(), t, t, plan);
+  return { ok: true, workout: { id, date: time.today(), started_at: t, ended_at: null, plan_day: plan, sets: [] } };
 }
 function workoutOf(cl, b, { live = false } = {}) {
   const id = V.id(b, 'workout_id', { label: 'Тренировка' });
@@ -511,6 +537,6 @@ function offer(ctx) {
 }
 
 module.exports = {
-  state, day, saveProfile, setDays, setRemind, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
+  state, day, saveProfile, saveProgram, setDays, setRemind, addFood, editFood, delFood, ritmoPart, saveBody, delBody, startWorkout, addSet, delSet, finishWorkout, delWorkout,
   due, tick, users, offer, normOf, ritmoDays, weekOf, weekText, nextGoal, kOf, MEALS,
 };

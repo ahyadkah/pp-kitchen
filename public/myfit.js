@@ -141,12 +141,13 @@
         <form class="stack" data-form="f-days" novalidate>${daysPick([])}<p class="err" hidden></p><button class="btn pri" type="submit">Сохранить</button></form></section>`;
       const today = isoWd(Td), nextIn = [1, 2, 3, 4, 5, 6, 7].find((k) => days.includes(((today - 1 + k) % 7) + 1));
       const nextTxt = nextIn === 1 ? 'завтра' : ON_DAY[((today - 1 + nextIn) % 7)];
-      if (days.includes(today)) return `<section class="tile deep day"><div class="lbl">${ic('fit')} Сегодня тренировка</div><div class="big m">Тренировочный день</div>
-        <p>Разминка 5–10 минут, потом основные упражнения. Перед каждым покажем прошлый результат и цель на сегодня.</p>
-        <div class="row"><button class="btn pri light" type="button" data-act="f-wstart">Начать тренировку</button><button class="btn ghost light sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button></div></section>`;
+      const plan = planOf(), nd = plan && nextPlanDay(plan);
+      if (days.includes(today)) return `<section class="tile deep day"><div class="lbl">${ic('fit')} Сегодня тренировка</div><div class="big m">${nd ? esc(nd.name) : 'Тренировочный день'}</div>
+        ${nd ? `<p class="small">${nd.ex.length} упр. · около ${p.program.minutes} мин</p>${planList(nd)}` : '<p>Разминка 5–10 минут, потом основные упражнения. Перед каждым покажем прошлый результат и цель на сегодня.</p>'}
+        <div class="row"><button class="btn pri light" type="button" data-act="f-wstart"${nd ? ` data-plan="${esc(nd.key)}"` : ''}>Начать тренировку</button>${nd ? '' : '<button class="btn ghost light sm" type="button" data-act="f-prog">Составить программу</button>'}<button class="btn ghost light sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button></div></section>`;
       const tips = ['Мышцы растут, пока вы отдыхаете. Сон 7–9 часов — лучший помощник.', 'Лёгкая прогулка 30–40 минут ускорит восстановление.', 'Пейте воду: около 30 мл на килограмм веса в день.', 'Растяжка 10 минут вечером снимет напряжение после тренировок.'];
       return `<section class="tile lime day"><div class="lbl">${ic('check')} Сегодня выходной</div><div class="big m">Хорошо отдохни</div>
-        <p>${tips[+Td.slice(8) % tips.length]}</p><p class="small">Следующая тренировка — ${nextTxt}.</p>${f.norm ? `<p class="small">Белок всё равно добираем: ${f.norm.protein[0]} г.</p>` : ''}
+        <p>${tips[+Td.slice(8) % tips.length]}</p><p class="small">Следующая тренировка — ${nextTxt}.</p>${nd ? `<p class="small">По плану: ${esc(nd.name)}.</p>` : ''}${f.norm ? `<p class="small">Белок всё равно добираем: ${f.norm.protein[0]} г.</p>` : ''}
         <button class="btn ghost sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button></section>`;
     }
     /** Кольцо прогресса: доля от цели; больше цели — янтарное (для калорий). */
@@ -399,8 +400,20 @@
       }
       return cnt;
     }
+    /* ---------- программа тренировок ---------- */
+    const progDays = () => (S.f.profile.train_days || []).length;
+    const planOf = () => (S.f.profile.program ? R.program(S.f.profile.program, progDays() || 3) : null);
+    const doseTxt = (x) => `${x.sets} × ${x.lo}–${x.hi}`;
+    /** Какой день программы следующий: после последней тренировки по плану — следующий по кругу. */
+    function nextPlanDay(plan) {
+      const keys = plan.days.map((d) => d.key), last = S.f.workouts.find((w) => keys.includes(w.plan_day));
+      return last ? plan.days[(keys.indexOf(last.plan_day) + 1) % keys.length] : plan.days[0];
+    }
+    const planList = (d) => `<ol class="plan">${d.ex.map((x) => `<li><span class="sp">${rawS(exName(x.ex))}</span><b>${doseTxt(x)}</b></li>`).join('')}</ol>`;
+    const OPT = (list, k) => (list.find(([v]) => v === k) || [])[1] || '';
     function vTrain() {
       const f = S.f;
+      if (S.fprog) return vProg();
       if (f.live) return `<div class="mhead"><h1>Тренировка</h1></div>${vLive()}`;
       const tv = ['today', 'hist', 'prog'].includes(S.tv) ? S.tv : 'today';
       const nav = `<div class="seg tnav" role="tablist">${[['today', 'Сегодня'], ['hist', 'История'], ['prog', 'Прогресс']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${tv === k ? ' on' : ''}" aria-selected="${tv === k}" data-act="f-tv" data-v="${k}">${n}</button>`).join('')}</div>`;
@@ -410,7 +423,7 @@
           <span class="small mute">${[...new Set(w.sets.map((s) => s.ex))].map((e) => rawS(exName(e))).join(', ')}</span></span>${ic('right', 's')}</button></li>`).join('')}</ul></section>`
         : '<div class="empty">Здесь будут ваши тренировки: время, объём и прогресс по каждому упражнению.</div>');
       if (tv === 'prog') return head + vEx();
-      const cnt = muscleWeek(), days = f.profile.train_days || [], today = isoWd(T());
+      const cnt = muscleWeek(), days = f.profile.train_days || [], today = isoWd(T()), plan = planOf();
       const mus = `<section class="card"><h2>Мышцы на этой неделе</h2><p class="small mute">Цель — каждую мышцу дважды в неделю.</p>
         <div class="mchips">${Object.entries(R.MUSCLES).map(([k, n]) => `<span class="mchip${(cnt[k] || 0) >= 2 ? ' ok' : cnt[k] ? ' half' : ''}">${n} <b>${cnt[k] || 0}</b>/2</span>`).join('')}</div></section>`;
       const rules = `<details class="card"><summary><b>Как тренироваться с прогрессом</b></summary><ul class="small whys mt">
@@ -418,41 +431,102 @@
         <li>Большинство подходов — с запасом 2–3 повтора, без регулярного отказа.</li>
         <li>Отдых: 2–4 минуты на базовых упражнениях, 1–2 минуты на изоляции.</li>
         <li>Каждая мышца — 2 раза в неделю.</li><li>Техника важнее веса.</li></ul></details>`;
-      const daysL = days.length ? `<button class="btn ghost light sm" type="button" data-act="f-daysedit">Дни: ${days.map((d) => DOW[d - 1]).join(', ')}</button>` : '<button class="btn ghost light sm" type="button" data-act="f-daysedit">Выбрать дни тренировок</button>';
-      return `${head}<section class="tile deep"><div class="lbl">${ic('fit')} ${days.length ? (days.includes(today) ? 'Сегодня тренировка' : 'Сегодня выходной') : 'Тренировка'}</div>
-        <p class="small">Перед каждым упражнением покажем прошлый результат и цель на сегодня, между подходами — таймер отдыха.</p>
-        <div class="row"><button class="btn pri light" type="button" data-act="f-wstart">Начать тренировку</button>${daysL}</div></section>${mus}${rules}`;
+      const daysL = `<button class="btn ghost sm" type="button" data-act="f-daysedit">${days.length ? `Дни: ${days.map((d) => DOW[d - 1]).join(', ')}` : 'Выбрать дни тренировок'}</button>`;
+      if (!plan) {
+        return `${head}<section class="tile deep"><div class="lbl">${ic('fit')} Программа под вас</div><div class="big s">Составим план по дням</div>
+          <p class="small">Ответьте на 6 вопросов: уровень, цель, где тренируетесь, сколько времени и есть ли ограничения. Подберём упражнения, подходы и повторы на каждый день.</p>
+          <div class="row"><button class="btn pri light" type="button" data-act="f-prog">Составить программу</button><button class="btn ghost light sm" type="button" data-act="f-wstart">Свободная тренировка</button></div></section>${mus}${rules}`;
+      }
+      const nd = nextPlanDay(plan), isDay = days.includes(today) && !f.workouts.some((w) => w.date === T()), pr = f.profile.program;
+      return `${head}<section class="tile deep"><div class="lbl">${ic('fit')} ${isDay ? 'Сегодня по плану' : 'Следующая по плану'}</div><div class="big m">${esc(nd.name)}</div>
+          <p class="small">${nd.ex.length} упр. · около ${pr.minutes} мин</p>${planList(nd)}
+          <div class="row"><button class="btn pri light" type="button" data-act="f-wstart" data-plan="${esc(nd.key)}">Начать тренировку</button><button class="btn ghost light sm" type="button" data-act="f-wstart">Свободная тренировка</button></div></section>
+        <section class="card"><div class="row"><h2 class="sp">Моя программа</h2><button class="btn ghost sm" type="button" data-act="f-progall">Вся программа ${ic('right', 's')}</button></div>
+          <p class="small mute">${esc(OPT(R.LEVELS, pr.level))} · ${esc(OPT(R.PLACES, pr.place))} · ${pr.minutes} мин</p>
+          <div class="row mt">${daysL}<button class="btn ghost sm" type="button" data-act="f-prog">Изменить ответы</button></div></section>${mus}${rules}`;
     }
+    /** Опросник: уровень, цель, где, дни, время, ограничения. */
+    function vProg() {
+      const p = S.f.profile, o = p.program || { level: '', goal: { lose: 'fat', gain: 'muscle', keep: 'tone' }[p.goal] || '', place: '', minutes: 60, limits: [] };
+      const radios = (name, list, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${list.map(([v, n, sub]) => `<label class="btn${sub ? ' two' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${String(v) === String(cur) ? ' checked' : ''}><span>${n}${sub ? `<small>${sub}</small>` : ''}</span></label>`).join('')}</div>`;
+      return `<div class="mhead brow"><button class="iconbtn sm" type="button" data-act="f-noprog" aria-label="Назад">${ic('left')}</button><h1>Программа тренировок</h1></div>
+        <section class="card"><form class="form fform" data-form="f-prog" novalidate>
+          <div class="f wide">Уровень подготовки${radios('level', R.LEVELS, o.level, 'col')}</div>
+          <div class="f wide">Цель тренировок${radios('goal', R.PGOALS, o.goal, 'col')}</div>
+          <div class="f wide">Где тренируетесь${radios('place', R.PLACES, o.place, 'col')}</div>
+          <div class="f wide">В какие дни${daysPick(p.train_days || [])}<span class="hint">Между тренировками лучше оставлять день отдыха.</span></div>
+          <div class="f wide">Сколько времени на тренировку${radios('minutes', R.MINUTES.map((m) => [m, `${m} мин`]), o.minutes)}</div>
+          <div class="f wide">Есть ли ограничения<div class="seg wraps" role="group">${R.LIMITS.map(([v, n]) => `<label class="btn"><input type="checkbox" class="vh" name="limits" value="${v}"${(o.limits || []).includes(v) ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+            <span class="hint">Отметьте, если болит или была травма, — уберём упражнения с нагрузкой на эту зону. При боли сначала посоветуйтесь с врачом.</span></div>
+          <p class="err wide" hidden></p>
+          <div class="wide row"><button class="btn pri" type="submit">${p.program ? 'Пересобрать программу' : 'Составить программу'}</button><button class="btn ghost" type="button" data-act="f-noprog">Отмена</button></div>
+        </form></section>`;
+    }
+    function progSheet(title = 'Ваша программа') {
+      const plan = planOf(); if (!plan) return;
+      const days = S.f.profile.train_days || [];
+      sheet(`<div class="sh"><div><h2 id="sh-title">${title}</h2><div class="sub">${days.length ? `Дни: ${days.map((d) => DOW[d - 1]).join(', ')}` : ''}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="small mute mt">Дни идут по кругу: пропустили тренировку — следующая начнётся с того дня, на котором остановились.</p>
+        ${plan.days.map((d) => `<div class="pday"><h3>${esc(d.name)}</h3>${planList(d)}</div>`).join('')}
+        <ul class="small whys mt">${plan.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+        <button class="btn pri block mt" type="button" data-act="close">Понятно</button>`);
+    }
+    /** Идущая тренировка: по плану — упражнение за упражнением; свободная — выбор из списка. */
     function vLive() {
-      const w = S.f.live, cur = S.fx, vol = R.volume(w.sets, S.f.bodyKg);
-      const done = [...new Set(w.sets.map((s) => s.ex))];
-      const head = `<section class="tile deep wlive"><div class="lbl">${ic('fit')} Идёт тренировка</div>
+      const w = S.f.live, vol = R.volume(w.sets, S.f.bodyKg), plan = w.plan_day ? planOf() : null, pday = plan && plan.days.find((d) => d.key === w.plan_day);
+      const doneOf = (ex) => w.sets.filter((s) => s.ex === ex).length;
+      if (pday && !S.fx && !S.fpick) { const nx = pday.ex.find((x) => doneOf(x.ex) < x.sets && !(S.fskip || []).includes(x.ex)); if (nx) S.fx = nx.ex; }
+      const cur = S.fx, item = pday && pday.ex.find((x) => x.ex === cur), idx = item ? pday.ex.indexOf(item) : -1;
+      const head = `<section class="tile deep wlive"><div class="lbl">${ic('fit')} ${pday ? esc(pday.name) : 'Идёт тренировка'}</div>
         <div class="big m" id="wtimer">${mmss(Math.max(0, (Date.now() - Date.parse(w.started_at)) / 1000))}</div>
         <div class="sub">${w.sets.length} подх. · объём ${nf(vol)} кг</div>
         <div id="rest" class="rest"${S.rest ? '' : ' hidden'}>${restHtml()}</div></section>`;
       let panel;
       if (cur) {
-        const last = lastSetsOf(cur), tg = last ? R.nextTarget(cur, last.sets) : null, mine = w.sets.filter((s) => s.ex === cur);
-        const prefill = mine.length ? mine[mine.length - 1] : tg || { kg: '', reps: '' };
-        panel = `<section class="card wcur"><div class="row"><h2 class="sp">${rawS(exName(cur))}</h2><button class="btn ghost sm" type="button" data-act="f-xpick">Другое упражнение</button></div>
-          ${last ? `<p class="small">Прошлый раз, ${esc(fds(last.date))}: <b>${esc(setsTxt(last.sets))}</b></p>` : '<p class="small mute">Первый раз — подберите рабочий вес с запасом 2–3 повтора.</p>'}
+        const last = lastSetsOf(cur), tg = last ? R.nextTarget(cur, last.sets, item ? [item.lo, item.hi] : undefined) : null, mine = w.sets.filter((s) => s.ex === cur);
+        const prefill = mine.length ? mine[mine.length - 1] : tg || { kg: '', reps: '' }, kind = (R.EX.get(cur) || {}).kind;
+        const after = item && pday.ex.slice(idx + 1).concat(pday.ex.slice(0, idx)).find((x) => doneOf(x.ex) < x.sets && !(S.fskip || []).includes(x.ex));
+        const full = item && mine.length >= item.sets;
+        panel = `<section class="card wcur">${item ? `<p class="small mute">Упражнение ${idx + 1} из ${pday.ex.length}</p>` : ''}
+          <div class="row"><h2 class="sp">${rawS(exName(cur))}</h2><button class="btn ghost sm" type="button" data-act="f-xpick"${item ? ` data-repl="${esc(cur)}"` : ''}>${item ? 'Заменить' : 'Другое упражнение'}</button></div>
+          ${item ? `<p class="small">План: <b>${doseTxt(item)}</b> · отдых ${mmss(item.rest)}</p>` : ''}
+          ${last ? `<p class="small">Прошлый раз, ${esc(fds(last.date))}: <b>${esc(setsTxt(last.sets))}</b></p>` : `<p class="small mute">${kind === 'bw' ? 'Первый раз — сделайте, сколько получится с хорошей техникой.' : `Первый раз — подберите вес, с которым сделаете ${item ? item.hi : 10} повторов с запасом 2–3.`}</p>`}
           ${tg ? `<p class="goal">Цель сегодня: <b>${tg.kg ? `${kg1(tg.kg)} × ${tg.reps}` : `${tg.reps} повт.`}</b>${tg.up ? ' — вес вверх!' : ''} <span class="small mute">· запас 2–3 повтора</span></p>` : ''}
-          <form class="form setf" data-form="f-set" novalidate>
-            <label class="f">${(R.EX.get(cur) || {}).kind === 'bw' ? 'Доп. вес, кг' : 'Вес, кг'}<input name="kg" inputmode="decimal" maxlength="5" value="${esc(prefill.kg ? kg1(prefill.kg) : '')}"></label>
+          ${full ? `<p class="okline">${ic('check', 's')} Все подходы сделаны</p>` : `<form class="form setf" data-form="f-set" novalidate>
+            <label class="f">${kind === 'bw' ? 'Доп. вес, кг' : 'Вес, кг'}<input name="kg" inputmode="decimal" maxlength="5" value="${esc(prefill.kg ? kg1(prefill.kg) : '')}"></label>
             <label class="f">Повторы<input name="reps" inputmode="numeric" maxlength="3" value="${esc(prefill.reps || '')}"></label>
-            <p class="err wide" hidden></p><button class="btn pri wide" type="submit">Записать подход</button></form>
-          ${mine.length ? `<ol class="sets">${mine.map((s) => `<li><span class="sp">${+s.kg ? `${kg1(s.kg)} кг × ${s.reps}` : `${s.reps} повт.`}</span><button class="iconbtn sm" type="button" data-act="f-sdel" data-id="${esc(s.id)}" aria-label="Удалить подход">${ic('trash', 's')}</button></li>`).join('')}</ol>` : ''}
+            <p class="err wide" hidden></p><button class="btn pri wide" type="submit">${item ? `Записать подход ${mine.length + 1} из ${item.sets}` : 'Записать подход'}</button></form>`}
+          ${mine.length ? `<ol class="sets">${mine.map((s) => `<li><span class="sp">${+s.kg ? `${kg1(s.kg)} кг × ${s.reps}` : `${s.reps} повт.`}</span><button class="iconbtn sm" type="button" data-act="f-sdel" data-id="${esc(s.id)}" aria-label="Удалить подход">${ic('x', 's')}</button></li>`).join('')}</ol>` : ''}
+          ${item ? `<div class="row mt">${after ? `<button class="btn ${full ? 'pri' : 'ghost'} sm" type="button" data-act="f-xnext" data-ex="${esc(after.ex)}">Дальше: ${rawS(exName(after.ex))} ${ic('right', 's')}</button>` : full ? '<button class="btn pri sm" type="button" data-act="f-wfinish">Завершить тренировку</button>' : ''}${!full && after ? `<button class="btn ghost sm" type="button" data-act="f-xskip">Пропустить</button>` : ''}</div>` : ''}
         </section>`;
-      } else panel = exPicker();
-      const doneL = done.length ? `<section class="card"><h2>Сделано</h2><ul class="list fl">${done.map((e) => { const ss = w.sets.filter((s) => s.ex === e); return `<li><button type="button" class="feb" data-act="f-xset" data-ex="${esc(e)}"><span class="sp"><span class="t">${rawS(exName(e))}</span><br><span class="small mute">${esc(setsTxt(ss))}</span></span>${ic('right', 's')}</button></li>`; }).join('')}</ul></section>` : '';
-      return `${head}${panel}${doneL}<div class="row wend"><button class="btn pri" type="button" data-act="f-wfinish">${ic('check', 's')} Завершить тренировку</button><span class="sp"></span><button class="btn ghost danger sm" type="button" data-act="f-wcancel">Удалить</button></div>`;
+      } else panel = pday && !S.fpick ? `<section class="card"><p class="okline">${ic('check', 's')} Все упражнения плана сделаны</p><p class="small mute">Можно добавить своё или завершить тренировку.</p><button class="btn ghost sm" type="button" data-act="f-xpick">Добавить упражнение</button></section>` : exPicker();
+      const planL = pday ? `<section class="card"><h2>План на сегодня</h2><ol class="plan live">${pday.ex.map((x, i) => {
+        const n = doneOf(x.ex), ok = n >= x.sets, sk = (S.fskip || []).includes(x.ex) && !ok;
+        return `<li class="${x.ex === cur ? 'cur' : ''}${ok ? ' ok' : ''}${sk ? ' sk' : ''}"><button type="button" data-act="f-xset" data-ex="${esc(x.ex)}"><span class="no">${ok ? ic('check', 's') : i + 1}</span><span class="sp">${rawS(exName(x.ex))}<br><span class="small mute">${doseTxt(x)}${sk ? ' · пропущено' : ''}</span></span><b>${n}/${x.sets}</b></button></li>`;
+      }).join('')}</ol></section>` : '';
+      const extra = [...new Set(w.sets.map((s) => s.ex))].filter((e) => !pday || !pday.ex.some((x) => x.ex === e));
+      const doneL = extra.length ? `<section class="card"><h2>${pday ? 'Сверх плана' : 'Сделано'}</h2><ul class="list fl">${extra.map((e) => { const ss = w.sets.filter((s) => s.ex === e); return `<li><button type="button" class="feb" data-act="f-xset" data-ex="${esc(e)}"><span class="sp"><span class="t">${rawS(exName(e))}</span><br><span class="small mute">${esc(setsTxt(ss))}</span></span>${ic('right', 's')}</button></li>`; }).join('')}</ul></section>` : '';
+      return `${head}${panel}${planL}${doneL}<div class="row wend"><button class="btn pri" type="button" data-act="f-wfinish">${ic('check', 's')} Завершить тренировку</button><span class="sp"></span><button class="btn ghost danger sm" type="button" data-act="f-wcancel">Удалить</button></div>`;
     }
+    /** Выбор упражнения: поиск и группы по мышцам (свёрнуты). */
     function exPicker() {
       const used = S.f.ex.map((x) => x.ex).slice(0, 6);
-      const btn = (ex) => `<button type="button" class="btn sm" data-act="f-xset" data-ex="${esc(ex)}">${rawS(exName(ex))}</button>`;
-      return `<section class="card fpk"><h2>Упражнение</h2>${used.length ? `<h3>Недавние</h3><div class="xgrid">${used.map(btn).join('')}</div>` : ''}
-        ${Object.entries(R.MUSCLES).map(([k, n]) => `<h3>${n}</h3><div class="xgrid">${R.EXERCISES.filter((x) => x.muscle === k).map((x) => btn(x.ru)).join('')}</div>`).join('')}
+      const btn = (ex) => { const x = R.EX.get(ex); return `<button type="button" class="btn sm" data-act="f-xset" data-ex="${esc(ex)}" data-h="${esc(fold(x ? [x.ru, x.uz, x.en].join(' ') : ex))}">${rawS(exName(ex))}</button>`; };
+      return `<section class="card fpk"><div class="row"><h2 class="sp">Упражнение</h2>${S.fpick && S.f.live.plan_day ? '<button class="btn ghost sm" type="button" data-act="f-xback">К плану</button>' : ''}</div>
+        <input name="xq" class="mt" placeholder="Найти упражнение" autocomplete="off" aria-label="Найти упражнение">
+        ${used.length ? `<div class="xgrp-r"><h3>Недавние</h3><div class="xgrid">${used.map(btn).join('')}</div></div>` : ''}
+        ${Object.entries(R.MUSCLES).map(([k, n]) => { const xs = R.EXERCISES.filter((x) => x.muscle === k); return `<details class="xgrp"><summary><b>${n}</b> <span class="mute">${xs.length}</span></summary><div class="xgrid">${xs.map((x) => btn(x.ru)).join('')}</div></details>`; }).join('')}
+        <p class="small mute xnone" hidden>Ничего не нашлось — впишите своё ниже.</p>
         <form class="row mt" data-form="f-xcustom" novalidate><input name="ex" maxlength="60" placeholder="Своё упражнение" class="sp"><button class="btn sm" type="submit">Выбрать</button></form></section>`;
+    }
+    function xFilter(q) {
+      const box = $('.fpk'); if (!box) return;
+      const f = fold(q);
+      for (const b of box.querySelectorAll('[data-h]')) b.hidden = !!f && !b.dataset.h.includes(f);
+      let any = false;
+      for (const g of box.querySelectorAll('details.xgrp')) { const vis = [...g.querySelectorAll('[data-h]')].some((b) => !b.hidden); g.hidden = !vis; g.open = !!f && vis; any = any || vis; }
+      const r = box.querySelector('.xgrp-r'); if (r) r.hidden = !!f;
+      box.querySelector('.xnone').hidden = !f || any;
     }
     function restHtml() {
       if (!S.rest) return '';
@@ -542,8 +616,14 @@
       if (a === 'f-g') { const i = $('#sh-body input[name=grams]'); if (i) { i.value = d.g; preview(); } return; }
       if (a === 'f-edit') return editSheet(d.id);
       if (a === 'f-wshow') return pastSheet(d.id);
-      if (a === 'f-xpick') { S.fx = null; return h.redraw(); }
-      if (a === 'f-xset') { S.fx = d.ex; h.redraw(); const i = $('form[data-form=f-set] input[name=reps]'); if (i) i.scrollIntoView({ block: 'center' }); return; }
+      if (a === 'f-xpick') { S.fx = null; S.fpick = true; S.frepl = d.repl || null; h.redraw(); const q = $('input[name=xq]'); if (q) q.scrollIntoView({ block: 'center' }); return; }
+      if (a === 'f-xback') { S.fpick = false; S.fx = null; S.frepl = null; return h.redraw(); }
+      if (a === 'f-xnext') { S.fx = d.ex; S.fpick = false; h.redraw(); window.scrollTo(0, 0); return; }
+      if (a === 'f-xskip') { S.fskip = [...(S.fskip || []), S.fx]; S.fx = null; S.fpick = false; h.redraw(); window.scrollTo(0, 0); return; }
+      if (a === 'f-prog') { S.fprog = true; if (S.tab !== 'train') return h.go('train', true); h.redraw(); window.scrollTo(0, 0); return; }
+      if (a === 'f-noprog') { S.fprog = false; h.redraw(); window.scrollTo(0, 0); return; }
+      if (a === 'f-progall') return progSheet();
+      if (a === 'f-xset') { if (S.fpick && S.frepl && d.ex !== S.frepl) S.fskip = [...(S.fskip || []), S.frepl]; S.frepl = null; S.fx = d.ex; S.fpick = false; h.redraw(); const i = $('form[data-form=f-set] input[name=reps]'); if (i) i.scrollIntoView({ block: 'center' }); return; }
       if (a === 'f-rest') { if (!S.rest) return; if (+d.s === 0) { S.rest = null; const r = $('#rest'); if (r) r.hidden = true; return; } S.rest.until += +d.s * 1000; S.rest.total = Math.max(10, S.rest.total + +d.s); S.rest.done = false; const r = $('#rest'); if (r) { r.innerHTML = restHtml(); paint(r); } return; }
       t.disabled = true;
       try {
@@ -556,17 +636,17 @@
         if (a === 'f-fdel') { const r = await api('POST', '/api/my/fit/food/delete', withCid({ id: d.id })); closeSheet(); await refresh(); saidDay('Удалил запись', r.day); return; }
         if (a === 'f-bdel') { await api('POST', '/api/my/fit/body/delete', withCid({ date: d.date })); await refresh(); toast('Запись удалена'); return; }
         if (a === 'f-remind') { await api('POST', '/api/my/fit/remind', withCid({ on: !S.f.profile.remind })); await refresh(); toast(S.f.profile.remind ? 'Напоминания включены' : 'Напоминания выключены'); return; }
-        if (a === 'f-wstart') { S.fx = null; S.rest = null; await api('POST', '/api/my/fit/workout', withCid({})); await load(); h.go('train'); return; }
+        if (a === 'f-wstart') { S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await api('POST', '/api/my/fit/workout', withCid(d.plan ? { plan_day: d.plan } : {})); await load(); h.go('train'); window.scrollTo(0, 0); return; }
         if (a === 'f-sdel') { await api('POST', '/api/my/fit/set/delete', withCid({ id: d.id })); await refresh(); return; }
         if (a === 'f-wfinish') {
           const r = await api('POST', '/api/my/fit/workout/finish', withCid({ workout_id: S.f.live.id }));
-          S.fx = null; S.rest = null; await refresh();
+          S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await refresh();
           if (r.empty) return toast('Пустая тренировка не сохранена');
           return summarySheet(r.summary);
         }
         if (a === 'f-wcancel') {
           if (!t.dataset.sure) { t.dataset.sure = '1'; t.disabled = false; t.textContent = 'Точно удалить?'; return; }
-          await api('POST', '/api/my/fit/workout/delete', withCid({ workout_id: S.f.live.id })); S.fx = null; S.rest = null; await refresh(); toast('Тренировка удалена'); return;
+          await api('POST', '/api/my/fit/workout/delete', withCid({ workout_id: S.f.live.id })); S.fx = null; S.rest = null; S.fpick = false; S.fskip = []; await refresh(); toast('Тренировка удалена'); return;
         }
         if (a === 'f-wdel') {
           if (!t.dataset.sure) { t.dataset.sure = '1'; t.disabled = false; t.textContent = 'Точно удалить?'; return; }
@@ -611,6 +691,13 @@
           closeSheet(); await refresh(); saidDay('Исправил', r.day); return;
         }
         if (kind === 'f-body') { await api('POST', '/api/my/fit/body', withCid(data)); f.reset(); await refresh(); toast('Записал'); return; }
+        if (kind === 'f-prog') {
+          for (const [k, m] of [['level', 'Выберите уровень подготовки'], ['goal', 'Выберите цель тренировок'], ['place', 'Где тренируетесь — выберите']]) if (!data[k]) throw new Error(m);
+          const fd = new FormData(f), days = fd.getAll('train_days').join(',');
+          if (!days) throw new Error('Отметьте дни тренировок');
+          await api('POST', '/api/my/fit/program', withCid({ ...data, train_days: days, limits: fd.getAll('limits').join(',') }));
+          S.fprog = false; S.tv = 'today'; await refresh(); window.scrollTo(0, 0); progSheet('Программа готова'); return;
+        }
         if (kind === 'f-wquick') {
           if (num(data.kg) === null) throw new Error('Впишите вес, например 72,5');
           await api('POST', '/api/my/fit/body', withCid({ date: T(), kg: data.kg })); await refresh(); toast(`Записал: ${kg1(num(data.kg))} кг`); return;
@@ -620,14 +707,15 @@
           if (!days) throw new Error('Отметьте хотя бы один день');
           await api('POST', '/api/my/fit/days', withCid({ train_days: days })); closeSheet(); await refresh(); toast('Дни тренировок сохранены'); return;
         }
-        if (kind === 'f-xcustom') { const ex = String(data.ex || '').trim(); if (ex.length < 2) throw new Error('Напишите название упражнения'); S.fx = ex; h.redraw(); return; }
+        if (kind === 'f-xcustom') { const ex = String(data.ex || '').trim(); if (ex.length < 2) throw new Error('Напишите название упражнения'); if (S.frepl) S.fskip = [...(S.fskip || []), S.frepl]; S.frepl = null; S.fx = ex; S.fpick = false; h.redraw(); return; }
         if (kind === 'f-set') {
           const ex = S.fx;
           const r = await api('POST', '/api/my/fit/set', withCid({ workout_id: S.f.live.id, ex, kg: data.kg || 0, reps: data.reps }));
           S.f.live.sets.push(r.set);
-          const rest = R.restOf(ex); S.rest = { until: Date.now() + rest * 1000, total: rest, done: false };
+          const pl = S.f.live.plan_day && planOf(), pd = pl && pl.days.find((x) => x.key === S.f.live.plan_day), it = pd && pd.ex.find((x) => x.ex === ex);
+          const rest = it ? it.rest : R.restOf(ex); S.rest = { until: Date.now() + rest * 1000, total: rest, done: false };
           h.redraw();
-          const last = lastSetsOf(ex), tg = last ? R.nextTarget(ex, last.sets) : null;
+          const last = lastSetsOf(ex), tg = last ? R.nextTarget(ex, last.sets, it ? [it.lo, it.hi] : undefined) : null;
           toast(`Записал: ${+r.set.kg ? `${kg1(r.set.kg)} кг × ${r.set.reps}` : `${r.set.reps} повт`}.${tg && +r.set.kg >= tg.kg && r.set.reps >= tg.reps ? ' Цель выполнена!' : ''} Отдых — ${Math.round(rest / 60 * 10) / 10 === Math.round(rest / 60) ? Math.round(rest / 60) : String(rest / 60).replace('.', ',')} мин.`);
           return;
         }
@@ -637,6 +725,7 @@
       } finally { if (btn && document.contains(btn)) btn.disabled = false; }
     }
     function input(t) {
+      if (t.name === 'xq') { xFilter(t.value); return true; }
       if (t.name === 'fq' && S.fadd) { S.fadd.q = t.value; const l = $('#flist'); if (l) l.innerHTML = foodList(t.value); return true; }
       if (t.form && (t.form.dataset.form === 'f-food' || t.form.dataset.form === 'f-food-edit')) { preview(); return true; }
       return false;

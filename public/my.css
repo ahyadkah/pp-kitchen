@@ -284,3 +284,32 @@ form.fitonly .addrf{display:none}
 .seg.days{gap:6px;flex-wrap:nowrap}
 .seg.days .btn{flex:1 1 0;min-width:0;padding:0;min-height:44px}
 .fform:has(input[name=train_week][value="0"]:checked) .tdays,.fform:not(:has(input[name=train_week]:checked)) .tdays{display:none}
+
+/* ---------- программа тренировок (1.41.0) ---------- */
+.plan{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:6px;counter-reset:pl}
+.plan>li{display:flex;align-items:center;gap:10px;counter-increment:pl;font-size:15px}
+.plan>li::before{content:counter(pl);flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:rgba(255,255,255,.14)}
+.card .plan>li::before,#sheet .plan>li::before{background:var(--soft);color:var(--mute)}
+.plan>li b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.plan.live>li::before{display:none}
+.plan.live>li{display:block}
+.plan.live button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:16px;background:var(--soft);border:2px solid transparent;font:inherit;color:inherit;cursor:pointer}
+.plan.live .no{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--surface);color:var(--mute)}
+.plan.live li.cur button{border-color:var(--brand);background:var(--brand-soft)}
+.plan.live li.ok .no{background:var(--brand);color:#fff}
+.plan.live li.ok .no svg{stroke:#fff}
+.plan.live li.sk{opacity:.6}
+.pday{margin-top:14px}.pday h3{margin:0 0 2px;font-size:16px}
+.okline{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--brand);margin:10px 0}
+.seg.col{flex-direction:column;align-items:stretch}
+.seg.col .btn{justify-content:flex-start;text-align:left}
+.seg .btn.two span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;padding:4px 0}
+.seg .btn.two small{font-size:12.5px;font-weight:500;color:var(--mute)}
+.fpk input[name=xq]{width:100%}
+.xgrp{border-top:1px solid var(--line);padding:2px 0}
+.xgrp summary{padding:12px 2px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.xgrp summary::-webkit-details-marker{display:none}
+.xgrp summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);opacity:.5}
+.xgrp[open] summary::after{transform:rotate(-135deg)}
+.xgrp .xgrid{padding-bottom:12px}
+.xgrp-r h3{margin:14px 0 8px}

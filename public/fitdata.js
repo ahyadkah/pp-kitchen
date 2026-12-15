@@ -231,8 +231,36 @@
     ['pushdown', 'Разгибание рук на блоке', 'Blokda qo‘l yozish', 'Triceps pushdown', 'iso', 'arms'],
     ['crunch', 'Скручивания', 'Qorin pressi', 'Crunches', 'bw', 'core', 0.3],
     ['legraise', 'Подъём ног в висе', 'Osilib oyoq ko‘tarish', 'Hanging leg raise', 'bw', 'core', 0.35],
+    // 1.41.0 — для дома и при ограничениях
+    ['goblet', 'Гоблет-присед с гантелью', 'Gantel bilan goblet-o‘tirish', 'Goblet squat', 'base', 'legs'],
+    ['db_rdl', 'Румынская тяга с гантелями', 'Gantel bilan rumincha tortish', 'Dumbbell Romanian deadlift', 'base', 'legs'],
+    ['split', 'Болгарские выпады', 'Bolgarcha hamla', 'Bulgarian split squat', 'base', 'legs'],
+    ['bridge', 'Ягодичный мост', 'Dumba ko‘prigi', 'Glute bridge', 'bw', 'legs', 0.5],
+    ['rev_lunge', 'Выпады назад', 'Orqaga hamla', 'Reverse lunges', 'bw', 'legs', 0.6],
+    ['knee_push', 'Отжимания с колен', 'Tizzadan otjimaniya', 'Knee push-ups', 'bw', 'chest', 0.5],
+    ['inv_row', 'Австралийские подтягивания', 'Avstraliyacha tortilish', 'Inverted row', 'bw', 'back', 0.6],
+    ['superman', 'Супермен', 'Supermen', 'Superman', 'bw', 'back', 0.3],
+    ['pike', 'Отжимания пайк', 'Payk otjimaniya', 'Pike push-ups', 'bw', 'shoulders', 0.5],
+    ['rev_fly', 'Разведение гантелей в наклоне', 'Egilib gantellarni yoyish', 'Bent-over reverse fly', 'iso', 'shoulders'],
+    ['bench_dip', 'Обратные отжимания от скамьи', 'Skameykadan teskari otjimaniya', 'Bench dips', 'bw', 'arms', 0.5],
+    ['db_ext', 'Разгибание руки с гантелью из-за головы', 'Boshning orqasidan gantel bilan qo‘l yozish', 'Overhead dumbbell extension', 'iso', 'arms'],
+    ['deadbug', 'Мёртвый жук', 'Dead bug mashqi', 'Dead bug', 'bw', 'core', 0.2],
   ];
-  const EXERCISES = E.map(([id, ru, uz, en, kind, muscle, bw]) => ({ id, ru, uz, en, kind, muscle, bw: bw || 0 }));
+  /* Для программы: движение, что нужно (bar — штанга, mach — тренажёр или блок, pull — турник или брусья, db — гантели,
+     bw — ничего) и чего избегать при ограничениях (k — колени, b — спина, s — плечи). */
+  const META = {
+    bench: ['hpush', 'bar', 's'], db_bench: ['hpush', 'db', ''], incline: ['ipush', 'bar', 's'], fly: ['chest_iso', 'db', 's'], pushup: ['hpush', 'bw', ''],
+    knee_push: ['hpush', 'bw', ''], dips: ['dip', 'pull', 's'], pullup: ['vpull', 'pull', ''], latpull: ['vpull', 'mach', ''], row: ['hpull', 'bar', 'b'],
+    db_row: ['hpull', 'db', ''], cable_row: ['hpull', 'mach', ''], inv_row: ['hpull', 'bw', ''], deadlift: ['hinge', 'bar', 'b'], hyper: ['backext', 'mach', 'b'],
+    superman: ['backext', 'bw', ''], squat: ['squat', 'bar', 'kb'], legpress: ['squat', 'mach', 'k'], goblet: ['squat', 'db', 'k'], bw_squat: ['squat', 'bw', 'k'],
+    lunge: ['lunge', 'db', 'k'], split: ['lunge', 'db', 'k'], rev_lunge: ['lunge', 'bw', 'k'], rdl: ['hinge', 'bar', 'b'], db_rdl: ['hinge', 'db', 'b'],
+    hipthrust: ['glute', 'bar', ''], bridge: ['glute', 'bw', ''], legext: ['quad', 'mach', 'k'], legcurl: ['ham', 'mach', ''], calf: ['calf', 'bw', ''],
+    ohp: ['vpush', 'bar', 'sb'], db_press: ['vpush', 'db', 's'], pike: ['vpush', 'bw', 's'], lateral: ['side', 'db', ''], facepull: ['rear', 'mach', ''],
+    rev_fly: ['rear', 'db', ''], curl: ['bi', 'bar', ''], db_curl: ['bi', 'db', ''], hammer: ['bi', 'db', ''], french: ['tri', 'bar', ''], pushdown: ['tri', 'mach', ''],
+    db_ext: ['tri', 'db', 's'], bench_dip: ['tri', 'bw', 's'], crunch: ['core', 'bw', 'b'], legraise: ['core', 'pull', 'b'], deadbug: ['core', 'bw', ''],
+  };
+  const EXERCISES = E.map(([id, ru, uz, en, kind, muscle, bw]) => { const [pat, eq, avoid] = META[id] || ['', 'bw', '']; return { id, ru, uz, en, kind, muscle, bw: bw || 0, pat, eq, avoid }; });
+  const EX_ID = new Map(EXERCISES.map((x) => [x.id, x]));
   const EX = new Map(EXERCISES.map((x) => [x.ru, x]));
 
   /* Забавный факт про поднятый объём: с чем сравнить. Каждая тренировка — новая тема. kg — вес одной штуки, примерно. */
@@ -291,13 +319,13 @@
   function restOf(ex) { const x = EX.get(ex); if (!x) return 120; return x.kind === 'base' ? 180 : x.kind === 'iso' ? 90 : x.muscle === 'core' ? 60 : 120; }
   /** Цель на сегодня по прошлой тренировке (двойная прогрессия): добрал верх диапазона повторов — +вес и низ диапазона, иначе +1 повтор.
       last — подходы этого упражнения в прошлый раз [{kg, reps}]. */
-  function nextTarget(ex, last) {
+  function nextTarget(ex, last, range) {
     if (!last || !last.length) return null;
     const x = EX.get(ex) || { kind: 'base' };
     const top = Math.max(...last.map((s) => +s.kg || 0));
     const reps = Math.max(...last.filter((s) => (+s.kg || 0) === top).map((s) => +s.reps));
     if (x.kind === 'bw' && !top) return { kg: 0, reps: reps + 1 };
-    const [lo, hi] = x.kind === 'iso' ? [10, 15] : x.kind === 'bw' ? [6, 12] : [6, 10];
+    const [lo, hi] = range || (x.kind === 'iso' ? [10, 15] : x.kind === 'bw' ? [6, 12] : [6, 10]);
     const step = x.kind === 'iso' ? 1 : 2.5;
     if (reps >= hi) return { kg: r1(top + step), reps: lo, up: true };
     return { kg: top, reps: reps + 1 };
@@ -311,7 +339,83 @@
     return pool.find((f) => vol / f.kg >= 1 && vol / f.kg <= 300) || pool[0];
   }
 
-  const api = { UNITS, LIQUID, CATS, FOODS, FOOD, MUSCLES, EXERCISES, EX, FACTS, STEPS, TRAIN, ACT_K, actOf, protein, ofFood, e1rm, loadOf, volume, restOf, nextTarget, pickFact };
+  /* ---------- программа тренировок по опроснику ---------- */
+  const LEVELS = [['new', 'Новичок', 'меньше 6 месяцев'], ['mid', 'Средний', 'от 6 месяцев до 2 лет'], ['pro', 'Опытный', 'больше 2 лет']];
+  const PGOALS = [['fat', 'Похудеть и подтянуть тело'], ['muscle', 'Набрать мышцы и силу'], ['tone', 'Здоровье и тонус']];
+  const PLACES = [['gym', 'В зале'], ['db', 'Дома с гантелями'], ['bw', 'Дома без инвентаря']];
+  const MINUTES = [30, 45, 60, 90];
+  const LIMITS = [['k', 'Колени'], ['b', 'Спина, поясница'], ['s', 'Плечи']];
+  const EQ_OK = { gym: ['bar', 'mach', 'pull', 'db', 'bw'], db: ['db', 'bw'], bw: ['bw'] };
+  /** Если движения нет в этом месте — чем заменить. */
+  const FALLBACK = { vpull: ['hpull'], ipush: ['hpush'], dip: ['tri'], quad: ['squat', 'ham'], ham: ['glute'], chest_iso: ['hpush'], backext: ['glute'], rear: ['hpull'],
+    bi: ['hpull'], side: ['vpush'], hinge: ['glute', 'ham'], squat: ['hinge', 'glute', 'ham'], lunge: ['glute', 'ham'], tri: ['hpush'] };
+  const EQ_RANK = ['bar', 'mach', 'pull', 'db', 'bw'], EQ_RANK_NEW = ['mach', 'db', 'bar', 'pull', 'bw'];
+  /** Дни: движение·вариант. Порядок — по важности: при коротком времени берём первые. */
+  const TPL = {
+    FA: ['Всё тело — 1', 'squat.0 hpush.0 vpull.0 glute.0 side.0 bi.0 core.0'],
+    FB: ['Всё тело — 2', 'hinge.0 vpush.0 hpull.0 lunge.0 rear.0 tri.0 core.1'],
+    FC: ['Всё тело — 3', 'squat.1 hpush.1 hpull.1 hinge.1 side.0 bi.1 calf.0'],
+    UA: ['Верх тела — 1', 'hpush.0 hpull.0 vpush.0 vpull.0 side.0 bi.0 tri.0'],
+    LA: ['Низ тела — 1', 'squat.0 hinge.0 lunge.0 ham.0 calf.0 core.0'],
+    UB: ['Верх тела — 2', 'ipush.0 vpull.0 hpush.1 hpull.1 rear.0 tri.1 bi.1'],
+    LB: ['Низ тела — 2', 'hinge.1 squat.1 glute.0 quad.0 calf.0 core.1'],
+    PU: ['Жимы — грудь, плечи, трицепс', 'hpush.0 vpush.0 ipush.0 side.0 tri.0 chest_iso.0'],
+    PL: ['Тяги — спина, бицепс', 'vpull.0 hpull.0 hpull.1 rear.0 bi.0 bi.1'],
+    LG: ['Ноги и пресс', 'squat.0 hinge.0 lunge.0 ham.0 calf.0 core.0'],
+  };
+  const SPLIT = { 1: ['FA'], 2: ['FA', 'FB'], 3: ['FA', 'FB', 'FC'], 4: ['UA', 'LA', 'UB', 'LB'], 5: ['UA', 'LA', 'PU', 'PL', 'LG'], 6: ['PU', 'PL', 'LG', 'PU', 'PL', 'LG'] };
+  const MAX_EX = { 30: 4, 45: 5, 60: 6, 90: 7 };
+  /** Подходящие упражнения для движения: по месту и ограничениям; новичку — сначала тренажёры и гантели вместо штанги. */
+  function candidates(pat, o) {
+    const ok = EQ_OK[o.place] || EQ_OK.gym, lim = o.limits || [];
+    let xs = EXERCISES.filter((x) => x.pat === pat && ok.includes(x.eq) && !lim.some((l) => x.avoid.includes(l)));
+    const rank = o.level === 'new' && ['squat', 'hinge', 'hpull', 'vpull'].includes(pat) ? EQ_RANK_NEW : EQ_RANK;
+    xs = xs.map((x, i) => [x, i]).sort((a, b) => rank.indexOf(a[0].eq) - rank.indexOf(b[0].eq) || a[1] - b[1]).map(([x]) => x); // сначала штанга и тренажёры, потом гантели и свой вес
+    if (o.level === 'new') xs = xs.filter((x) => x.id !== 'deadlift'); // становая — после того, как поставлена техника румынской тяги
+    if (pat === 'hpush') xs = o.level === 'new' && o.place === 'bw' ? [...xs.filter((x) => x.id === 'knee_push'), ...xs.filter((x) => x.id !== 'knee_push')] : xs.filter((x) => x.id !== 'knee_push');
+    return xs;
+  }
+  /** Подходы и повторы: по уровню, цели и типу упражнения. */
+  function dose(x, main, o) {
+    const sets = o.level === 'new' ? (main ? 3 : 2) : o.level === 'pro' ? (main ? 4 : 3) : 3;
+    const [lo, hi] = x.kind === 'iso' ? [10, 15] : x.eq === 'pull' ? [5, 12] : x.kind === 'bw' ? (o.level === 'new' ? [6, 12] : [8, 15]) : o.goal === 'muscle' ? [6, 10] : [8, 12];
+    return { ex: x.ru, id: x.id, sets, lo, hi, rest: x.kind === 'base' ? (main ? 150 : 120) : x.kind === 'iso' ? 75 : x.muscle === 'core' ? 45 : 90 };
+  }
+  /**
+   * Программа по ответам: o = { level, goal, place, minutes, limits: ['k','b','s'] }, n — тренировок в неделю (1–6).
+   * Возвращает дни по порядку: [{ key, name, ex: [{ ex, id, sets, lo, hi, rest }] }] и советы.
+   */
+  function program(o, n) {
+    n = Math.max(1, Math.min(6, n || 3));
+    const max = MAX_EX[o.minutes] || 6, keys = SPLIT[n];
+    const days = keys.map((k, i) => {
+      const [name, spec] = TPL[k], used = new Set(), pats = {}, ex = [];
+      const shift = (n === 6 && i >= 3) || (n === 5 && i >= 2) ? 1 : 0; // повтор тех же мышц на неделе — другие варианты упражнений
+      for (const slot of spec.split(' ')) {
+        if (ex.length >= max) break;
+        const [pat, v0] = slot.split('.'), v = +v0 + shift;
+        // нет подходящего (место, ограничения) — замена по цепочке; замена не повторяет движение, которое уже есть в этом дне
+        for (const p of [pat, ...(FALLBACK[pat] || [])]) {
+          if (p === pat ? pats[p] === 'f' : pats[p]) continue;
+          const xs = candidates(p, o).filter((x) => !used.has(x.id));
+          if (!xs.length) continue;
+          const x = xs[v % xs.length]; used.add(x.id); pats[p] = p === pat ? 'x' : 'f';
+          ex.push(dose(x, ex.length < 2 && x.kind === 'base', o));
+          break;
+        }
+      }
+      return { key: keys.length > 3 && n === 6 ? k + (i >= 3 ? '2' : '') : k, name, ex };
+    });
+    const tips = ['Разминка 5–10 минут: лёгкое кардио и 1–2 подхода первого упражнения с малым весом.'];
+    if (o.goal === 'fat') tips.push('После силовой — 10–20 минут быстрой ходьбы. Худеем за счёт питания, тренировка сохраняет мышцы.');
+    if (o.goal === 'muscle') tips.push('Мышцы растут при профиците калорий и белке 1,8–2 г на кг — следите за кольцами на главной.');
+    if (o.level === 'new') tips.push('Первые 2 недели берите вес, с которым легко сделать на 3–4 повтора больше. Сначала техника.');
+    if ((o.limits || []).length) tips.push('Упражнения с нагрузкой на больную зону убрали. Если появилась боль — остановитесь и посоветуйтесь с врачом.');
+    return { days, tips };
+  }
+
+  const api = { UNITS, LIQUID, CATS, FOODS, FOOD, MUSCLES, EXERCISES, EX, EX_ID, FACTS, STEPS, TRAIN, ACT_K, actOf, protein, ofFood, e1rm, loadOf, volume, restOf, nextTarget, pickFact,
+    LEVELS, PGOALS, PLACES, MINUTES, LIMITS, program };
   root.RtFit = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

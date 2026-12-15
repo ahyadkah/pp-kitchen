@@ -327,7 +327,7 @@ function after() {
 }
 function go(tab, keepEdit) {
   S.tab = tab; lsSet('rt_tab', tab);
-  if (!keepEdit) S.fedit = false; // анкета «Мои данные» открыта поверх экрана — ушли в другой раздел, закрываем
+  if (!keepEdit) { S.fedit = false; S.fprog = false; } // анкета или опросник открыты поверх экрана — ушли в другой раздел, закрываем
   for (const b of $$('.mnav button')) { if (b.dataset.tab === navOf(tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   redraw(); window.scrollTo(0, 0);
 }
