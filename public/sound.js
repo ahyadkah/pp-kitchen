@@ -42,9 +42,10 @@
     return true;
   }
   if (root.document) {
-    const wake = () => { if (unlock() && ctx.state === 'running') { root.document.removeEventListener('pointerdown', wake, true); root.document.removeEventListener('keydown', wake, true); } };
-    root.document.addEventListener('pointerdown', wake, true);
-    root.document.addEventListener('keydown', wake, true);
+    // iPhone разрешает звук только по завершённому касанию (touchend, click) — слушаем и их; слушатели пассивные и нажатиям не мешают
+    const EV = ['pointerdown', 'touchend', 'click', 'keydown'];
+    const wake = () => { if (unlock() && ctx.state === 'running') for (const e of EV) root.document.removeEventListener(e, wake, true); };
+    for (const e of EV) root.document.addEventListener(e, wake, { capture: true, passive: true });
   }
   root.RtSound = { play, get on() { return get(); }, set, toggle() { set(!get()); return get(); }, NAMES: Object.keys(S) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

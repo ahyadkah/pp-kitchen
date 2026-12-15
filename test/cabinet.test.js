@@ -402,8 +402,19 @@ test('push: подписка браузера, шифрование и подп�
   // подписка устарела (410) — удаляется
   ps.removeAllListeners('request');
   ps.on('request', (rq, rs) => { rq.resume(); rq.on('end', () => { rs.writeHead(410); rs.end(); }); });
-  assert.deepEqual((await nig('POST', '/api/my/push/test')).body, { sent: 0, total: 1 });
+  assert.deepEqual((await nig('POST', '/api/my/push/test')).body, { sent: 0, total: 1, status: 410, reason: '' });
   assert.equal(db.get('SELECT count(*) AS n FROM push_subs').n, 0);
+  // проверка с этого телефона: сервер «забыл» подписку — запоминает снова и шлёт только на неё
+  ps.removeAllListeners('request');
+  ps.on('request', (rq, rs) => { const ch = []; rq.on('data', (c) => ch.push(c)); rq.on('end', () => { got.push({ url: rq.url, headers: rq.headers }); rs.writeHead(201); rs.end(); }); });
+  const n0 = got.length;
+  const t2 = await nig('POST', '/api/my/push/test', { sub: { endpoint, keys: { p256dh: ua.getPublicKey().toString('base64url'), auth: authKey.toString('base64url') } } });
+  assert.deepEqual(t2.body, { sent: 1, total: 1 });
+  assert.equal(got.length, n0 + 1);
+  assert.equal(got[n0].headers.urgency, 'high');
+  // подпись не меняется чаще раза в час (так просит Apple)
+  assert.equal(got[n0].headers.authorization, req.headers.authorization);
+  assert.equal(db.get('SELECT count(*) AS n FROM push_subs').n, 1);
   ps.close();
 });
 

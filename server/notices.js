@@ -19,19 +19,25 @@ function add(clientId, { kind, ref = '', title, body = '' }) {
   return { id, client_id: clientId, kind, ref, title, body };
 }
 
-/** Push на все телефоны, где клиент включил уведомления. Ненужные подписки (404/410) удаляются. */
-async function pushTo(phone, data) {
-  const subs = phone ? db.all('SELECT * FROM push_subs WHERE phone = ?', phone) : [];
-  let ok = 0;
+/** Push на все телефоны, где клиент включил уведомления (или только на один — opts.endpoint). Ненужные подписки (404/410) удаляются.
+    Возвращает { sent, total }, при ошибке — ещё { status, reason } последней неудачи. */
+async function pushTo(phone, data, opts = {}) {
+  let subs = phone ? db.all('SELECT * FROM push_subs WHERE phone = ?', phone) : [];
+  if (opts.endpoint) subs = subs.filter((s) => s.endpoint === opts.endpoint);
+  let ok = 0, bad = null;
   for (const s of subs) {
-    let st = 0;
-    try { st = await push.send(s, data); } catch (e) { log('Push: ' + (e && e.message)); }
-    if (st >= 200 && st < 300) { ok++; db.run('UPDATE push_subs SET last_ok_at = ?, fails = 0 WHERE id = ?', time.nowIso(), s.id); }
-    else if (st === 404 || st === 410 || st === 400) db.run('DELETE FROM push_subs WHERE id = ?', s.id);
+    let r = { status: 0, reason: '' };
+    try { r = await push.sendX(s, data, opts); } catch (e) { r.reason = (e && (e.name === 'TimeoutError' ? 'timeout' : e.message)) || 'error'; }
+    const st = r.status;
+    if (st >= 200 && st < 300) { ok++; db.run('UPDATE push_subs SET last_ok_at = ?, fails = 0 WHERE id = ?', time.nowIso(), s.id); continue; }
+    bad = { status: st, reason: r.reason };
+    let host = ''; try { host = new URL(s.endpoint).hostname; } catch (_) { /* неверный адрес */ }
+    log(`Push: ${host} ответил ${st || 'нет ответа'}${r.reason ? ' ' + r.reason : ''}`);
+    if (st === 404 || st === 410 || st === 400) db.run('DELETE FROM push_subs WHERE id = ?', s.id);
     else if (s.fails >= 9) db.run('DELETE FROM push_subs WHERE id = ?', s.id);
     else db.run('UPDATE push_subs SET fails = fails + 1 WHERE id = ?', s.id);
   }
-  return { sent: ok, total: subs.length };
+  return bad && !ok ? { sent: ok, total: subs.length, ...bad } : { sent: ok, total: subs.length };
 }
 
 /** Отправить push по уже записанному уведомлению и отметить результат. */

@@ -352,9 +352,20 @@ const ROLE = { owner: 'владелец', cook: 'повар', courier: 'курь
 const navFor = () => NAV[S.me.role] || NAV.cook;
 const DATED = ['today', 'kitchen', 'delivery', 'pool'];
 let lastKey = '';
+/* Нажатие с первого раза: пока палец на экране и чуть после (iPhone досылает «клик» не сразу), экран не перерисовываем сам по себе
+   (обновление с сервера, уход фокуса) — иначе кнопка под пальцем заменяется новой и нажатие теряется. Отложенное — сразу после. */
+const TAP = { down: false, pend: false, at: 0, wait: false, t: null };
+const tapBusy = () => TAP.down || (TAP.pend && Date.now() - TAP.at < 450);
+const tapFlush = (ms) => { clearTimeout(TAP.t); TAP.t = setTimeout(() => { if (TAP.wait && !tapBusy()) { TAP.wait = false; render(); } }, ms); };
+document.addEventListener('pointerdown', () => { TAP.down = true; clearTimeout(TAP.t); }, true);
+document.addEventListener('pointerup', () => { TAP.down = false; TAP.pend = true; TAP.at = Date.now(); tapFlush(460); }, true);
+document.addEventListener('pointercancel', () => { TAP.down = false; TAP.pend = false; tapFlush(0); }, true); // прокрутка — клика не будет
+document.addEventListener('click', () => { TAP.pend = false; tapFlush(0); }, true); // нажатие дошло — дальше перерисовывать можно
 function render(force) {
   const app = $('#app');
   if (!S.data) return;
+  if (!force && tapBusy()) { TAP.wait = true; return; }
+  TAP.wait = false;
   if (!$('.shell', app)) buildShell();
   const nav = navFor();
   if (!nav.some(([k]) => k === S.view)) S.view = nav[0][0];
@@ -392,10 +403,27 @@ function render(force) {
   // замена разметки снимает фокус с поля поиска (focusout); без флага это запускало бы перерисовку по кругу
   S.painting = true;
   try {
-    view.innerHTML = (VIEWS[S.view] || VIEWS.today)();
+    const html = (VIEWS[S.view] || VIEWS.today)();
+    // поиск: поле ввода не пересоздаём — иначе на iPhone после каждой цифры прячется клавиатура; меняем всё вокруг него
+    const tools = searchFocused && a.closest('.tools');
+    if (tools && tools.parentElement === view && !keepTools(view, tools, html)) { view.innerHTML = html; }
+    else if (!tools || tools.parentElement !== view) view.innerHTML = html;
     paint(view);
-    if (searchFocused) { const el = $('#' + searchFocused); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ } } }
+    if (searchFocused && document.activeElement !== a) { const el = $('#' + searchFocused); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { /* поле без курсора */ } } }
   } finally { S.painting = false; }
+}
+/** Перерисовать экран, оставив на месте живую строку поиска (с фокусом и клавиатурой): новые узлы — до и после неё. */
+function keepTools(view, tools, html) {
+  const tpl = document.createElement('div'); tpl.innerHTML = html;
+  const nt = [...tpl.children].find((x) => x.classList.contains('tools'));
+  if (!nt) return false;
+  const before = [], after = []; let seen = false;
+  for (const n of [...tpl.childNodes]) { if (n === nt) { seen = true; continue; } (seen ? after : before).push(n); }
+  while (tools.previousSibling) tools.previousSibling.remove();
+  while (tools.nextSibling) tools.nextSibling.remove();
+  tools.before(...before); tools.after(...after);
+  const seg = $('.seg', tools), ns = $('.seg', nt); if (seg && ns && seg.innerHTML !== ns.innerHTML) seg.innerHTML = ns.innerHTML;
+  return true;
 }
 /** CSP запрещает инлайн-стили: ширины полос выставляем из data-атрибутов. */
 /** Типографика: тире не начинает строку — неразрывный пробел перед « — » в тексте экрана (поля ввода не трогаем). */
@@ -685,7 +713,7 @@ function subRow(r, T) {
   const { s, st, cl } = r;
   const stc = st.k === 'on' ? (st.left <= 3 ? 'warn' : 'ok') : st.k === 'soon' ? 'info' : '';
   const pz = st.k === 'on' && (s.pauses || []).includes(T) ? '<span class="pill">пауза сегодня</span>' : '';
-  const pay = s.price <= 0 ? (s.prev_id ? '<span class="pill ok">оплачено в прежней подписке</span>' : '<span class="pill">бесплатно</span>') : s.paid && s.collect ? `<span class="pill ok">оплачено</span><span class="pill warn">доплата курьеру ${esc(nf(s.collect))}</span>` : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
+  const pay = s.price <= 0 ? (s.pay_method === 'баланс' ? '<span class="pill ok">оплачено с баланса</span>' : s.prev_id ? '<span class="pill ok">оплачено в прежней подписке</span>' : '<span class="pill">бесплатно</span>') : s.paid && s.collect ? `<span class="pill ok">оплачено</span><span class="pill warn">доплата курьеру ${esc(nf(s.collect))}</span>` : s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ' · ' + esc(s.pay_method) : ''}${r.pay ? ' · ' + esc(fds(r.pay.date)) : ''}</span>` : s.collect ? `<span class="pill warn">курьеру наличными</span>` : '<span class="pill bad">не оплачено</span>';
   const span = st.first ? `${fds(st.first)} – ${fds(st.last)}` : fds(s.start);
   const renew = r.latest && (st.k === 'end' || (st.k === 'on' && st.left <= 3));
   // доставки по подписке: сколько дней питания уже отвезли и сколько ещё везти
@@ -704,6 +732,17 @@ function subPayForm(sid, back) {
   <form class="form" data-form="subpay" data-id="${sid}"${back ? ' data-back="1"' : ''}><p class="wide"><b class="num">${money(s.price)}</b> — запишется в «Деньги» сегодняшним днём.</p>
     <div class="f wide">Способ оплаты${methodSeg(s.paid ? s.pay_method : '')}</div>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Оплачено</button></div></form>`);
+}
+/** Поправить баланс клиента: пополнить (например, деньги пришли переводом) или списать (зачли в подписку, долг). */
+function balForm(id) {
+  const c = S.clients.get(id); if (!c) return;
+  sheet(`<div class="sh"><div><h2 id="sh-title">Баланс клиента</h2><div class="sub">${esc(c.name)} · сейчас ${c.credit < 0 ? '−' + money(-c.credit) : money(c.credit || 0)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <form class="form" data-form="bal" data-id="${id}">
+    <div class="f wide">Что сделать<div class="seg" role="radiogroup"><label class="btn on"><input type="radio" class="vh" name="dir" value="1" checked>Пополнить</label><label class="btn"><input type="radio" class="vh" name="dir" value="-1">Списать</label></div></div>
+    <label class="f">Сумма, сум<input name="amount" inputmode="numeric" required placeholder="100 000"></label>
+    <label class="f wide">Пояснение<input name="note" maxlength="200" placeholder="Например: перевод на карту, зачли в подписку"></label>
+    <p class="wide hint">Клиент увидит изменение в кабинете, в разделе Баланс, и получит уведомление. В раздел Деньги сумма не записывается — если клиент принёс оплату, запишите её там отдельно.</p>
+    <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
 }
 function orderPayForm(oid) {
   const o = S.orders.get(oid); if (!o) return;
@@ -863,7 +902,7 @@ function openClient(id, quiet) {
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
     <dt>Точка</dt><dd>${hasGeo(c) ? `<a class="num" href="${esc(yPoint(c))}" target="_blank" rel="noopener">${llStr(c)}</a> · <a href="${esc(gPoint(c))}" target="_blank" rel="noopener">Google</a>` : `<span class="mute">не указана</span> · <button class="linkbtn" data-act="client" data-id="${id}">указать</button>`}</dd>
-    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}${c.credit > 0 ? `<dt>Баланс</dt><dd><b class="num">${money(c.credit)}</b> <span class="small mute">после смены рациона на дешёвый — зачтётся сам при покупке в кабинете. Оформляете здесь — уменьшите цену и нажмите</span> <button class="btn sm" data-act="credclear" data-id="${c.id}">Зачтено</button></dd>` : ''}${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.fit_at ? `<dt>Трекер</dt><dd>с ${esc(fds(c.fit_at.slice(0, 10)))}${c.allergy ? ` · <span class="pill warn">аллергии и запреты: ${esc(c.allergy)}</span>` : ''}${c.usual_food ? `<br><span class="small mute">обычно ест: ${esc(c.usual_food)}</span>` : ''}${c.allergy && !c.excl ? '<br><span class="small">Если закажет питание — перенесите запреты в «Исключить из блюд», чтобы их увидел повар.</span>' : ''}</dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
+    ${c.mark ? `<dt>Ориентир</dt><dd>${esc(c.mark)}</dd>` : ''}<dt>Баланс</dt><dd><b class="num${c.credit < 0 ? ' neg' : ''}">${c.credit < 0 ? '−' + money(-c.credit) : money(c.credit || 0)}</b> <button class="btn sm" data-act="baledit" data-id="${c.id}">${ic('edit', 's')}Изменить</button>${c.credit ? `<br><span class="small mute">${c.credit > 0 ? 'Зачтётся сам при покупке в кабинете. Оформляете подписку здесь — уменьшите цену и спишите эту сумму с баланса.' : 'В минусе: в кабинете клиент сначала пополнит баланс, потом сможет купить подписку.'}</span>` : ''}</dd>${c.excl ? `<dt>Исключить</dt><dd><span class="pill warn">${esc(c.excl)}</span></dd>` : ''}${c.note ? `<dt>Заметка</dt><dd>${esc(c.note)}</dd>` : ''}${c.sms_off ? '<dt>SMS</dt><dd><span class="pill">не отправлять</span></dd>' : ''}${c.lang && c.lang !== 'ru' && window.RtI18n ? `<dt>Язык</dt><dd data-raw>${esc(RtI18n.LANGS[c.lang] || c.lang)}</dd>` : ''}${c.pref_meals ? `<dt>Анкета</dt><dd>${esc({ full: 'весь день', ou: 'обед и ужин', brk: 'завтрак и перекус' }[c.pref_meals] || '')}${GOAL[c.goal] ? ' · ' + esc(GOAL[c.goal].toLowerCase()) : ''} <span class="small mute">— из кабинета</span></dd>` : ''}${c.fit_at ? `<dt>Трекер</dt><dd>с ${esc(fds(c.fit_at.slice(0, 10)))}${c.allergy ? ` · <span class="pill warn">аллергии и запреты: ${esc(c.allergy)}</span>` : ''}${c.usual_food ? `<br><span class="small mute">обычно ест: ${esc(c.usual_food)}</span>` : ''}${c.allergy && !c.excl ? '<br><span class="small">Если закажет питание — перенесите запреты в «Исключить из блюд», чтобы их увидел повар.</span>' : ''}</dd>` : ''}${c.cab ? `<dt>Кабинет</dt><dd>заходил${c.sex === 'f' ? 'а' : ''} ${esc(fds(new Date(Date.parse(c.cab.seen) + 5 * 3600000).toISOString().slice(0, 10)))}${c.cab.push ? ' · <span class="pill ok">push включён</span>' : ''}</dd>` : ''}</dl>
   ${kcSection(c)}
   ${weightSection(c)}
   ${swapSection(c)}
@@ -871,7 +910,7 @@ function openClient(id, quiet) {
   ${ss.length > 1 ? dlvBox(ss.map(dlvOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Дни питания по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span>${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</div>
-    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price)}</b>${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>${s.collect ? `<span class="pill warn">доплата курьеру ${money(s.collect)}</span>` : ''}` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}${chgPill(s)}</div>
+    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price <= 0 && s.carry > 0 ? s.carry : s.price)}</b>${s.price <= 0 && s.carry > 0 ? `<span class="pill ok">${s.pay_method === 'баланс' ? 'оплачено с баланса' : 'оплачено в прежней подписке'}</span>` : ''}${s.price > 0 && s.carry > 0 ? `<span class="pill info">+${money(s.carry)} с баланса</span>` : ''}${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>${s.collect ? `<span class="pill warn">доплата курьеру ${money(s.collect)}</span>` : ''}` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}${chgPill(s)}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
@@ -1882,7 +1921,7 @@ document.addEventListener('click', async (e) => {
     case 'cf': S.ui.cf = k; render(true); break;
     case 'sf': S.ui.sf = k; render(true); break;
     case 'subpay': subPayForm(id); break;
-    case 'credclear': { const c = S.clients.get(id); if (!c || !(await ask('Баланс зачтён?', `Обнулить баланс клиента: ${nf(c.credit)} сум. Сделайте это, когда уже уменьшили цену новой подписки на эту сумму.`, { okText: 'Обнулить' }))) break; await act('POST', `/api/clients/${id}/credit/clear`, {}, 'Баланс обнулён'); break; }
+    case 'baledit': balForm(id); break;
     case 'paynote': { const s = S.subs.get(id); if (!s) break; await share(payNoteText(id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'pay', ref_id: id }); break; }
     case 'subcsv': subsCsv(); break;
     case 'omode': S.ui.omode = k; render(true); break;
@@ -2065,6 +2104,12 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'subpay' || kind === 'orderpay') {
       if (!fdat.method) { toast('Выберите способ оплаты'); return; }
+    }
+    if (kind === 'bal') {
+      const n = num(fdat.amount);
+      if (!(n > 0)) { toast('Укажите сумму'); return; }
+      const r = await act('POST', `/api/clients/${id}/balance`, { amount: n * (fdat.dir === '-1' ? -1 : 1), note: fdat.note || '' }, fdat.dir === '-1' ? 'Списано с баланса' : 'Баланс пополнен');
+      if (r) openClient(id);
     }
     if (kind === 'orderpay') { if (await act('POST', `/api/orders/${id}/pay`, { paid: true, method: fdat.method }, 'Оплата записана')) closeSheet(); }
     if (kind === 'subpay') {

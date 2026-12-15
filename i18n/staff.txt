@@ -818,3 +818,24 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 Кому напомнили за последние {1} дня — ниже, ждём оплату. ¦ Oxirgi {1} kunda eslatilganlar — pastda, to‘lovni kutyapmiz. ¦ Those reminded in the last {1} days are lower down — waiting for payment.
 Курьер привезёт наличными ещё {1} сум. ¦ Kuryer yana {1} so‘m naqd olib keladi. ¦ The courier will bring another {1} sum in cash.
 Все оплатили — долгов нет. ¦ Hamma to‘ladi — qarz yo‘q. ¦ Everyone has paid — no debts.
+
+# 1.46.0 — баланс клиента, смена рациона
+Баланс клиента ¦ Mijoz balansi ¦ Client balance
+сейчас {1} сум ¦ hozir {1} so‘m ¦ now {1} UZS
+сейчас −{1} сум ¦ hozir −{1} so‘m ¦ now −{1} UZS
+Что сделать ¦ Nima qilish kerak ¦ Action
+Списать ¦ Yechib olish ¦ Deduct
+Пояснение ¦ Izoh ¦ Note
+Например: перевод на карту, зачли в подписку ¦ Masalan: kartaga o‘tkazma, obunaga hisoblandi ¦ E.g.: card transfer, applied to a subscription
+Клиент увидит изменение в кабинете, в разделе Баланс, и получит уведомление. В раздел Деньги сумма не записывается — если клиент принёс оплату, запишите её там отдельно. ¦ Mijoz o‘zgarishni kabinetdagi Balans bo‘limida ko‘radi va bildirishnoma oladi. Summa Pul bo‘limiga yozilmaydi — agar mijoz to‘lov olib kelgan bo‘lsa, uni u yerda alohida yozing. ¦ The client will see the change in the Balance section of their cabinet and get a notification. The amount isn’t recorded in Money — if the client brought a payment, record it there separately.
+Списано с баланса ¦ Balansdan yechildi ¦ Deducted from balance
+Укажите сумму ¦ Summani kiriting ¦ Enter the amount
+Зачтётся сам при покупке в кабинете. Оформляете подписку здесь — уменьшите цену и спишите эту сумму с баланса. ¦ Kabinetda sotib olishda o‘zi hisobga olinadi. Obunani shu yerda rasmiylashtirsangiz — narxni kamaytiring va bu summani balansdan yechib oling. ¦ Applied automatically on a cabinet purchase. If you create the subscription here, lower the price and deduct this amount from the balance.
+В минусе: в кабинете клиент сначала пополнит баланс, потом сможет купить подписку. ¦ Minusda: kabinetda mijoz avval balansni to‘ldiradi, keyin obuna sotib olishi mumkin. ¦ Negative: in the cabinet the client will top up first, then can buy a subscription.
+оплачено с баланса ¦ balansdan to‘langan ¦ paid from balance
++{1} сум с баланса ¦ +{1} so‘m balansdan ¦ +{1} UZS from balance
+оплачено в прежней подписке ¦ oldingi obunada to‘langan ¦ paid in the previous subscription
+смена рациона ¦ ratsion almashuvi ¦ plan change
+рацион сменили ¦ ratsion almashtirildi ¦ plan changed
+доплата курьеру {1} сум ¦ kuryerga qo‘shimcha to‘lov {1} so‘m ¦ extra to courier {1} UZS
+Сумма: не ноль ¦ Summa: noldan farqli bo‘lsin ¦ Amount: must not be zero

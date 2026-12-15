@@ -470,3 +470,63 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Оплата {1} сум пришла, когда ближайшая доставка уже готовилась. Деньги на вашем балансе — смените рацион ещё раз, и мы их зачтём, или напишите нам. ¦ {1} so‘m to‘lov yaqin yetkazish tayyorlanayotganda keldi. Pul balansingizda — ratsionni yana almashtiring, biz uni hisobga olamiz, yoki bizga yozing. ¦ The payment of {1} UZS arrived when the next delivery was already being prepared. The money is on your balance — change the plan again and we’ll apply it, or message us.
 Доплата получена, рацион изменён: с {1} — {2} ¦ Qo‘shimcha to‘lov qabul qilindi, ratsion o‘zgartirildi: {1} dan — {2} ¦ Extra payment received, plan changed: from {1} — {2}
 завтра ¦ ertaga ¦ tomorrow
+
+# 1.46.0 — баланс, уведомления
+Баланс ¦ Balans ¦ Balance
+На балансе ¦ Balansda ¦ On balance
+На балансе: ¦ Balansda: ¦ On balance:
+Деньги с баланса зачитываются при покупке подписки и смене рациона. ¦ Balansdagi pul obuna sotib olishda va ratsionni almashtirishda hisobga olinadi. ¦ Your balance is applied when you buy a subscription or change your plan.
+Баланс в минусе — пополните его, потом можно купить подписку. ¦ Balans minusda — uni to‘ldiring, keyin obuna sotib olish mumkin. ¦ Your balance is negative — top it up, then you can buy a subscription.
+Зачтём сами при следующей подписке или смене рациона. ¦ Keyingi obunada yoki ratsionni almashtirishda o‘zimiz hisobga olamiz. ¦ We’ll apply it automatically to your next subscription or plan change.
+Пополнить можно в любое время. ¦ Istalgan vaqtda to‘ldirish mumkin. ¦ You can top up at any time.
+Пополнить ¦ To‘ldirish ¦ Top up
+Пополнить баланс ¦ Balansni to‘ldirish ¦ Top up balance
+Пополнить через Payme ¦ Payme orqali to‘ldirish ¦ Top up via Payme
+Пополнить через Click ¦ Click orqali to‘ldirish ¦ Top up via Click
+Пополнить на {1} сум через Payme ¦ Payme orqali {1} so‘m to‘ldirish ¦ Top up {1} UZS via Payme
+Пополнить на {1} сум через Click ¦ Click orqali {1} so‘m to‘ldirish ¦ Top up {1} UZS via Click
+Откроется страница платёжной системы. После оплаты вернётесь сюда — деньги сразу появятся на балансе. ¦ To‘lov tizimi sahifasi ochiladi. To‘lovdan so‘ng shu yerga qaytasiz — pul darhol balansda paydo bo‘ladi. ¦ The payment page will open. After paying you’ll come back here — the money will appear on your balance right away.
+Онлайн-пополнение скоро появится. Пока напишите или позвоните нам — поможем. ¦ Onlayn to‘ldirish tez orada paydo bo‘ladi. Hozircha bizga yozing yoki qo‘ng‘iroq qiling — yordam beramiz. ¦ Online top-up is coming soon. For now, message or call us — we’ll help.
+Пока движений не было. ¦ Hozircha harakatlar bo‘lmagan. ¦ No transactions yet.
+Пополнение ¦ To‘ldirish ¦ Top-up
+Смена рациона ¦ Ratsionni almashtirish ¦ Plan change
+Изменение от Ritmo ¦ Ritmo tomonidan o‘zgartirish ¦ Adjustment by Ritmo
+Сумма — от {1} сум ¦ Summa — kamida {1} so‘m ¦ Amount — at least {1} UZS
++{1} сум ¦ +{1} so‘m ¦ +{1} UZS
+−{1} сум ¦ −{1} so‘m ¦ −{1} UZS
+С баланса: ¦ Balansdan: ¦ From balance:
+К оплате: ¦ To‘lanadi: ¦ To pay:
+Доплата с баланса: ¦ Balansdan qo‘shimcha to‘lov: ¦ Extra charge from balance:
+Останется на балансе: ¦ Balansda qoladi: ¦ Left on balance:
+Не хватает: ¦ Yetmaydi: ¦ Short by:
+— пополните баланс, и рацион сменится сам. ¦ — balansni to‘ldiring, ratsion o‘zi almashadi. ¦ — top up your balance and the plan will change automatically.
+Онлайн-оплата пока недоступна. Напишите нам — поможем сменить рацион. ¦ Onlayn to‘lov hozircha mavjud emas. Bizga yozing — ratsionni almashtirishga yordam beramiz. ¦ Online payment isn’t available yet. Message us — we’ll help you change the plan.
+Сначала пополните баланс — потом можно оформить подписку. ¦ Avval balansni to‘ldiring — keyin obunani rasmiylashtirish mumkin. ¦ Top up your balance first — then you can place a subscription.
+Оформить — оплатить с баланса ¦ Rasmiylashtirish — balansdan to‘lash ¦ Order — pay from balance
+С баланса спишем: ¦ Balansdan yechamiz: ¦ We’ll deduct from balance:
+Оплачено с баланса. ¦ Balansdan to‘landi. ¦ Paid from balance.
+Курьеру при доставке: ¦ Yetkazishda kuryerga: ¦ To the courier on delivery:
+С баланса: {1} сум. ¦ Balansdan: {1} so‘m. ¦ From balance: {1} UZS.
+Баланс пополнен ¦ Balans to‘ldirildi ¦ Balance topped up
+Баланс изменён ¦ Balans o‘zgartirildi ¦ Balance changed
+Пополнение: ¦ To‘ldirish: ¦ Top-up:
+Баланс пополнен, рацион изменён: с {1} — {2} ¦ Balans to‘ldirildi, ratsion o‘zgartirildi: {1} dan — {2} ¦ Balance topped up, plan changed: from {1} — {2}
+Но рацион уже не успели поменять: ближайшая доставка готовится. ¦ Ammo ratsionni almashtirishga ulgurmadik: yaqin yetkazish tayyorlanmoqda. ¦ But we couldn’t change the plan in time: the next delivery is already being prepared.
+Смените рацион ещё раз — зачтём эти деньги, или напишите нам. ¦ Ratsionni yana almashtiring — bu pulni hisobga olamiz, yoki bizga yozing. ¦ Change the plan again — we’ll apply this money, or message us.
+На балансе — {1} сум. ¦ Balansda — {1} so‘m. ¦ On balance — {1} UZS.
+На балансе — −{1} сум. ¦ Balansda — −{1} so‘m. ¦ On balance — −{1} UZS.
+На балансе −{1} сум. Сначала пополните баланс в разделе Баланс. ¦ Balansda −{1} so‘m. Avval Balans bo‘limida balansni to‘ldiring. ¦ Your balance is −{1} UZS. Top it up first in the Balance section.
+На балансе не хватает {1} сум — пополните баланс ¦ Balansda {1} so‘m yetmaydi — balansni to‘ldiring ¦ Your balance is {1} UZS short — top it up
+Пополнить можно только онлайн — через Payme или Click ¦ Faqat onlayn to‘ldirish mumkin — Payme yoki Click orqali ¦ Top-up is online only — via Payme or Click
+Включаем… ¦ Yoqilmoqda… ¦ Turning on…
+Отправляем… ¦ Yuborilmoqda… ¦ Sending…
+Готово! Проверьте кнопкой выше — уведомление придёт через несколько секунд. ¦ Tayyor! Yuqoridagi tugma bilan tekshiring — bildirishnoma bir necha soniyada keladi. ¦ Done! Check with the button above — the notification will arrive in a few seconds.
+Отправили — уведомление придёт через несколько секунд. Если его нет: Настройки телефона → Уведомления → Ritmo — разрешите уведомления и проверьте, что выключен режим Не беспокоить. ¦ Yubordik — bildirishnoma bir necha soniyada keladi. Agar kelmasa: Telefon sozlamalari → Bildirishnomalar → Ritmo — bildirishnomalarga ruxsat bering va Bezovta qilinmasin rejimi o‘chiqligini tekshiring. ¦ Sent — the notification will arrive in a few seconds. If it doesn’t: phone Settings → Notifications → Ritmo — allow notifications and make sure Do Not Disturb is off.
+Подписка этого телефона устарела. Включите уведомления ещё раз. ¦ Bu telefonning obunasi eskirgan. Bildirishnomalarni qayta yoqing. ¦ This phone’s subscription has expired. Turn notifications on again.
+Сервис уведомлений не принял сообщение. Выключите и включите уведомления ещё раз; не поможет — напишите нам. ¦ Bildirishnoma xizmati xabarni qabul qilmadi. Bildirishnomalarni o‘chirib, qayta yoqing; yordam bermasa — bizga yozing. ¦ The notification service rejected the message. Turn notifications off and on again; if that doesn’t help, message us.
+Уведомления запрещены. Разрешите их: Настройки телефона → Уведомления → Ritmo. ¦ Bildirishnomalar taqiqlangan. Ruxsat bering: Telefon sozlamalari → Bildirishnomalar → Ritmo. ¦ Notifications are blocked. Allow them: phone Settings → Notifications → Ritmo.
+Уведомления не разрешены — в запросе нажмите Разрешить. ¦ Bildirishnomalarga ruxsat berilmadi — so‘rovda Ruxsat berish tugmasini bosing. ¦ Notifications weren’t allowed — tap Allow in the prompt.
+Не получилось включить уведомления ¦ Bildirishnomalarni yoqib bo‘lmadi ¦ Couldn’t turn on notifications
+Не запустился фоновый обработчик уведомлений. Закройте кабинет полностью и откройте снова. ¦ Bildirishnomalar fon xizmati ishga tushmadi. Kabinetni to‘liq yoping va qayta oching. ¦ The notification background service didn’t start. Close the cabinet completely and open it again.
+Отправили ¦ Yubordik ¦ Sent
+Новый рацион {1} — с {2}. Первая доставка — {3} с {4}:{5} до {6}:{7}. С баланса: {8} сум. ¦ Yangi ratsion {1} — {2} dan. Birinchi yetkazish — {3}, {4}:{5} dan {6}:{7} gacha. Balansdan: {8} so‘m. ¦ New plan {1} from {2}. First delivery: {3}, {4}:{5}–{6}:{7}. From balance: {8} UZS.

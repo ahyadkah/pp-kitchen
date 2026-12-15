@@ -31,7 +31,9 @@
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ea89f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1a11' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+/* касание = нажатие с первого раза: без ожидания двойного касания (зум) у кнопок и ссылок */
+a,button,label,input,select,textarea,summary,[data-act],[data-tab]{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance}
 h1{font-size:clamp(28px,3.4vw,40px);font-weight:800;letter-spacing:-.035em}
@@ -169,6 +171,7 @@ a.kpi:hover{box-shadow:0 0 0 2px var(--brand)}
 .item{display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;cursor:pointer;text-decoration:none;color:inherit}
 @media (hover:hover){.item:hover{background:var(--soft)}}
 .item+.item{margin-top:2px}
+.item>.ava{align-self:flex-start}
 .ava{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#b5e36b;color:#163a1a;flex:none;font-size:15px}
 .item .body{flex:1;display:grid;gap:2px}
 .item .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -183,7 +186,7 @@ a.kpi:hover{box-shadow:0 0 0 2px var(--brand)}
 
 .btn{position:relative;font:inherit;font-size:15px;font-weight:600;line-height:1.2;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;transition:border-color .15s,background-color .15s,filter .15s}
 .btn:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--line))}
-.btn:active{transform:translateY(1px)}
+.btn:active{filter:brightness(.92)}
 .btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
 .btn.pri:hover{filter:brightness(1.08)}
 .btn.sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:999px;gap:6px}
@@ -639,3 +642,6 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 .ok-t{color:var(--brand)}
 .langs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.auth .langs{justify-content:center;margin-top:18px}
 .langs .btn{min-height:34px;padding:0 12px;font-size:13.5px}
+
+/* 1.46.0: баланс клиента в минусе */
+.num.neg{color:var(--red)}

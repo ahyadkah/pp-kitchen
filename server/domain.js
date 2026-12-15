@@ -167,7 +167,7 @@ function state(me) {
   }
   const subs = subRows.map((s) => {
     const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [] };
-    if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, note: s.note, created_at: s.created_at, demo: !!s.demo, prev_id: s.prev_id || null, next_id: s.next_id || null, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
+    if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, carry: s.carry || 0, note: s.note, created_at: s.created_at, demo: !!s.demo, prev_id: s.prev_id || null, next_id: s.next_id || null, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
     else if (me.role === 'courier' && s.collect > 0) o.collect = s.collect; // в том числе доплата за смену рациона в оплаченной подписке
     return o;
   });
@@ -274,16 +274,6 @@ function addNote(me, id, body) {
   });
 }
 
-/** Баланс клиента (разница после смены рациона на дешёвый): владелец зачёл его сам — обнуляет. */
-function clearCredit(me, id) {
-  owner(me); const c = client(id);
-  if (!(c.credit > 0)) return { ok: true };
-  return db.tx(() => {
-    db.run('UPDATE clients SET credit = 0, updated_at = ? WHERE id = ?', now(), id);
-    db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), `Баланс ${c.credit} сум зачтён владельцем`, me.id, now());
-    bump(); auth.audit(me.id, 'credit_clear', 'client', id, 'ok', { credit: c.credit }); return { ok: true };
-  });
-}
 /** Еженедельный опрос: вес и (или) самочувствие одной записью в заметках клиента. */
 function checkin(me, id, body) {
   owner(me);
@@ -1140,7 +1130,7 @@ function exportJson(me) {
   return { exported_at: now(), app: 'pp-kitchen', data: Object.fromEntries(tables.map((t) => [t, db.all(`SELECT * FROM ${t}`)])) };
 }
 
-module.exports = { clearCredit,
+module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,

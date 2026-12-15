@@ -30,15 +30,21 @@ function vapid() {
   return keys;
 }
 const publicKey = () => vapid().pub;
-function reset() { keys = null; }
+function reset() { keys = null; jwts.clear(); }
 
 /** Адрес для связи в подписи VAPID: push-сервисы (особенно Apple) требуют https или mailto. */
 const subject = () => process.env.PP_PUSH_SUBJECT || `https://${process.env.PP_CANONICAL_HOST || 'ritmo-app.uz'}`;
+// Apple просит не обновлять подпись чаще раза в час: держим её 50 минут для каждого push-сервиса (срок жизни — 12 часов)
+const jwts = new Map();
 function jwt(aud) {
+  const now = Math.floor(Date.now() / 1000), c = jwts.get(aud);
+  if (c && c.until > now && c.sub === subject()) return c.t;
   const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
-  const p = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject() }));
+  const p = b64u(JSON.stringify({ aud, exp: now + 12 * 3600, sub: subject() }));
   const sig = crypto.sign('sha256', Buffer.from(`${h}.${p}`), { key: vapid().priv, dsaEncoding: 'ieee-p1363' });
-  return `${h}.${p}.${b64u(sig)}`;
+  const t = `${h}.${p}.${b64u(sig)}`;
+  jwts.set(aud, { t, until: now + 50 * 60, sub: subject() });
+  return t;
 }
 
 /** Шифрование по RFC 8291 (Content-Encoding: aes128gcm), одна запись. */
@@ -73,9 +79,10 @@ function validKeys(p256dh, auth) {
   return typeof p256dh === 'string' && typeof auth === 'string' && unb64u(p256dh).length === 65 && unb64u(p256dh)[0] === 4 && unb64u(auth).length === 16;
 }
 
-/** Отправить одно уведомление. Возвращает HTTP-статус push-сервиса: 201 — принято, 404/410 — подписки больше нет. */
-async function send(sub, data, { ttl = 86400, urgency = 'normal' } = {}) {
-  if (!allowedEndpoint(sub.endpoint)) return 400;
+/** Отправить одно уведомление. { status, reason }: 201 — принято, 404/410 — подписки больше нет; reason — пояснение push-сервиса.
+    urgency high — доставить сразу (иначе Apple может придержать до «удобного» момента для батареи). */
+async function sendX(sub, data, { ttl = 86400, urgency = 'high' } = {}) {
+  if (!allowedEndpoint(sub.endpoint)) return { status: 400, reason: 'endpoint' };
   const body = encrypt(JSON.stringify(data), sub.p256dh, sub.auth);
   const r = await fetch(sub.endpoint, {
     method: 'POST',
@@ -83,8 +90,11 @@ async function send(sub, data, { ttl = 86400, urgency = 'normal' } = {}) {
       Authorization: `vapid t=${jwt(new URL(sub.endpoint).origin)}, k=${publicKey()}` },
     body, signal: AbortSignal.timeout(TIMEOUT),
   });
-  try { await r.arrayBuffer(); } catch (_) { /* тело ответа не нужно */ }
-  return r.status;
+  let text = ''; try { text = await r.text(); } catch (_) { /* тело ответа не нужно */ }
+  let reason = '';
+  if (r.status < 200 || r.status >= 300) { try { reason = String(JSON.parse(text).reason || ''); } catch (_) { reason = text.slice(0, 80); } }
+  return { status: r.status, reason };
 }
+const send = async (sub, data, opts) => (await sendX(sub, data, opts)).status;
 
-module.exports = { publicKey, send, encrypt, allowedEndpoint, validKeys, jwt, reset };
+module.exports = { publicKey, send, sendX, encrypt, allowedEndpoint, validKeys, jwt, reset };

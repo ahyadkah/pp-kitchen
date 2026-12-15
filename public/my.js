@@ -295,9 +295,9 @@ function renderRegister() {
 /* Меню: Главная · Питание · Тренировки · Подписка · Новости. «Купить» — вторая вкладка «Подписки», «Вес и замеры» — с главной. */
 const TABS = FIT ? [['home', 'Главная', 'home'], ['food', 'Питание', 'food'], ['train', 'Тренировки', 'fit'], ['sub', 'Подписка', 'sub'], ['inbox', 'Новости', 'bell']]
   : [['sub', 'Подписка', 'sub'], ['buy', 'Купить', 'buy'], ['inbox', 'Новости', 'bell']];
-const ROUTES = new Set([...TABS.map(([k]) => k), 'sub', 'buy', 'inbox', ...(FIT ? ['body', 'rem'] : [])]);
-const NAV_OF = { buy: 'sub', body: 'home', rem: 'home' }; // какой пункт меню подсвечивать
-const navOf = (t) => (FIT ? NAV_OF[t] || t : t);
+const ROUTES = new Set([...TABS.map(([k]) => k), 'sub', 'buy', 'bal', 'inbox', ...(FIT ? ['body', 'rem'] : [])]);
+const NAV_OF = { buy: 'sub', bal: 'sub', body: 'home', rem: 'home' }; // какой пункт меню подсвечивать
+const navOf = (t) => (FIT ? NAV_OF[t] || t : t === 'bal' ? 'sub' : t);
 function render() {
   const d = S.d;
   document.documentElement.classList.remove('sheet-open'); // окно пересоздаётся закрытым
@@ -316,10 +316,14 @@ function render() {
   </div>`;
   after();
 }
-/** Над «Подпиской» и «Купить» — переключатель между ними. */
-const subNav = () => (FIT ? `<div class="seg tnav subnav" role="tablist">${[['sub', 'Моя подписка'], ['buy', 'Купить']].map(([k, n]) => `<button type="button" role="tab" class="btn sm${S.tab === k ? ' on' : ''}" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('')}</div>` : '');
+/** Над «Подпиской», «Купить» и «Балансом» — переключатель между ними (без трекера «Купить» — в нижнем меню). */
+function subNav() {
+  const it = FIT ? [['sub', 'Моя подписка'], ['buy', 'Купить'], ['bal', 'Баланс']] : [['sub', 'Моя подписка'], ['bal', 'Баланс']];
+  if (!it.some(([k]) => k === S.tab)) return '';
+  return `<div class="seg tnav subnav" role="tablist">${it.map(([k, n]) => `<button type="button" role="tab" class="btn sm${S.tab === k ? ' on' : ''}" aria-selected="${S.tab === k}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+}
 function view() {
-  return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), rem: () => FIT.rem(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), inbox: vInbox })[S.tab]();
+  return ({ home: () => FIT.home(), food: () => FIT.food(), train: () => FIT.train(), body: () => FIT.body(), rem: () => FIT.rem(), sub: () => subNav() + vSub(), buy: () => subNav() + vBuy(), bal: () => subNav() + vBal(), inbox: vInbox })[S.tab]();
 }
 function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML = view(); after(); }
 let lastTab = null;
@@ -456,7 +460,7 @@ function vBuy() {
       <label class="f"><span class="vh-t">Первый день</span><select name="start">${sh.starts.map((x) => `<option value="${x.d}"${x.d === B.start ? ' selected' : ''}>${esc(`${WD[wd(x.d)]}, ${fdl(x.d)}`)}</option>`).join('')}</select></label>
       <p class="hint" id="eve-hint">${esc(eveHint(B))}</p></section>
     <section class="tile deep total" id="buy-sum">${buySum(B)}</section>
-    <section class="card"><h2>4. Оплата</h2>${payBtns()}</section>
+    <section class="card"><h2>4. Оплата</h2><div id="buy-pay">${payBtns(B)}</div></section>
   </form>${contactCard()}`;
 }
 /* ---------- подбор рациона: анкета и рекомендация ---------- */
@@ -503,16 +507,48 @@ function terms(B) {
 function buySum(B) {
   const sh = S.d.shop, p = sh.plans.find((x) => x.k === B.plan), t = sh.terms.find((x) => x.k === B.term), st = sh.starts.find((x) => x.d === B.start);
   if (!p || !t) return '';
-  const total = p.price[t.k];
+  const total = p.price[t.k], cr = Math.max(0, Math.min(sh.credit || 0, total));
   return `<div class="lbl">Итого</div><div class="big m">${nf(total)}<small> сум</small></div>
     <div class="sub">«${esc(p.name)}» · ${t.trial ? 'пробные 2 дня' : dn(t.days)} · ≈${sum(Math.round(total / t.days / 100) * 100)} в день</div>
+    ${cr ? `<div class="sub balline"><span>С баланса:</span> <b>−${sum(cr)}</b><br><span>К оплате:</span> <b>${sum(total - cr)}</b></div>` : ''}
     ${st ? `<div class="sub">Первый день — ${esc(fdl(st.d))}, первая доставка — ${esc(st.eve === S.d.today ? 'сегодня' : fdl(st.eve))} с 19:00 до 22:00</div>` : ''}`;
 }
-function payBtns() {
-  const pr = S.d.shop.providers;
+/** Хватает ли баланса на подписку целиком / в минусе ли он. */
+function buyBal(B) {
+  const sh = S.d.shop, p = sh.plans.find((x) => x.k === B.plan), t = sh.terms.find((x) => x.k === B.term), cr = sh.credit || 0;
+  const total = p && t ? p.price[t.k] : 0;
+  return { cr, total, full: cr > 0 && total > 0 && cr >= total, neg: cr < 0 };
+}
+function payBtns(B) {
+  const pr = S.d.shop.providers, bb = buyBal(B || buyState());
+  if (bb.neg) return `<p class="warnbox"><span>На балансе:</span> <b>${sum(bb.cr)}</b><br><span>Сначала пополните баланс — потом можно оформить подписку.</span></p><button class="btn pri block" type="button" data-tab="bal">Пополнить баланс</button>`;
+  if (bb.full) return `<div class="paybtns"><button class="btn pri block" type="submit">Оформить — оплатить с баланса</button></div><p class="hint"><span>С баланса спишем:</span> ${sum(bb.total)}<br><span>Останется на балансе:</span> ${sum(bb.cr - bb.total)}</p>`;
   if (!pr.length) return `<p class="warnbox">Онлайн-оплата скоро появится. Чтобы оформить подписку сейчас, позвоните или напишите нам: <a href="${esc(telHref(S.d.contact))}">${esc(S.d.contact)}</a></p>`;
   return `<div class="paybtns">${pr.map((p) => `<button class="btn ${p.online ? 'pri' : ''} block pay-${esc(p.id)}" type="submit" name="provider" value="${esc(p.id)}">${p.online ? `Оплатить через ${esc(p.name)}` : 'Оформить, оплачу курьеру наличными'}${p.test ? ' (тест)' : ''}</button>`).join('')}</div>
     <p class="hint">${pr.some((p) => p.online) ? 'Откроется страница платёжной системы. После оплаты вернётесь сюда — подписка появится сразу.' : ''}</p>`;
+}
+
+/* ---------- баланс ---------- */
+const OPK = { topup: 'Пополнение', change: 'Смена рациона', buy: 'Оплата подписки', owner: 'Изменение от Ritmo' };
+const amtOf = (v) => +String(v || '').replace(/\D/g, '') || 0;
+function vBal() {
+  const b = S.d.balance || { credit: 0, ops: [], providers: [] }, cr = b.credit || 0;
+  const pr = b.providers || [];
+  return `<div class="mhead"><h1>Баланс</h1><p class="mute">Деньги с баланса зачитываются при покупке подписки и смене рациона.</p></div>
+  <section class="tile ${cr < 0 ? 'red' : 'green'} hero bal">
+    <div class="lbl">На балансе</div>
+    <div class="big">${nf(cr)}<small> сум</small></div>
+    <div class="sub">${cr < 0 ? 'Баланс в минусе — пополните его, потом можно купить подписку.' : cr > 0 ? 'Зачтём сами при следующей подписке или смене рациона.' : 'Пополнить можно в любое время.'}</div>
+  </section>
+  <section class="card"><h2>Пополнить</h2>${pr.length ? `<form class="stack" data-form="topup" novalidate>
+      <label class="f">Сумма, сум<input name="amount" inputmode="numeric" autocomplete="off" placeholder="100 000" value="${cr < 0 ? esc(nf(-cr)) : ''}"></label>
+      <div class="chips">${[50000, 100000, 200000, 500000].map((v) => `<button class="btn sm" type="button" data-act="topamt" data-v="${v}">${nf(v)}</button>`).join('')}</div>
+      <p class="err" id="err" hidden></p>
+      <div class="paybtns">${pr.map((p) => `<button class="btn pri block pay-${esc(p.id)}" type="submit" name="provider" value="${esc(p.id)}">Пополнить через ${esc(p.name)}${p.test ? ' (тест)' : ''}</button>`).join('')}</div>
+      <p class="hint">Откроется страница платёжной системы. После оплаты вернётесь сюда — деньги сразу появятся на балансе.</p></form>`
+    : `<p class="warnbox">Онлайн-пополнение скоро появится. Пока напишите или позвоните нам — поможем.</p>`}</section>
+  <section class="card"><h2>История</h2>${b.ops.length ? `<ul class="list balops">${b.ops.map((o) => `<li><span class="sp"><span class="t">${esc(OPK[o.kind] || 'Изменение')}</span>${o.kind === 'owner' && o.note ? `<br><span class="small mute" data-raw>${esc(o.note)}</span>` : ''}<br><span class="small mute">${esc(when(o.created_at))}</span></span><b class="nw ${o.amount < 0 ? 'neg' : 'pos'}">${o.amount > 0 ? '+' : ''}${sum(o.amount)}</b></li>`).join('')}</ul>` : '<p class="mute">Пока движений не было.</p>'}</section>
+  ${contactCard()}`;
 }
 
 /* ---------- смена рациона по ходу подписки ---------- */
@@ -540,10 +576,16 @@ function chgPaint() {
     <span class="sp"><b>${esc(p.name)}</b><span class="small mute">${p.kcal ? `~${nf(p.kcal)} ккал · ` : ''}${esc(mealsOf(p.k))}</span></span>${m ? `<span class="chgm ${cls}">${esc(m)}</span>` : ''}</label>`; };
   let foot = '';
   if (x) {
-    const line = o.pay === 'paid' ? (x.diff > 0 ? `<span>Доплата:</span> <b>${sum(x.diff)}</b>` : x.diff < 0 ? `<span>На баланс:</span> <b>${sum(-x.diff)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : 'Без доплаты.')
+    // оплаченная подписка: дороже — доплата с баланса; не хватает — пополнить онлайн на разницу, после оплаты рацион сменится сам
+    const cr = o.credit || 0, need = o.pay === 'paid' && x.diff > 0 ? Math.max(0, x.diff - cr) : 0;
+    const balTxt = `<br><span class="small mute"><span>На балансе:</span> ${esc(sum(cr))}</span>`;
+    const line = o.pay === 'paid' ? (x.diff > 0 ? (need ? `<span>Доплата:</span> <b>${sum(x.diff)}</b>${balTxt}<br><span>Не хватает:</span> <b>${sum(need)}</b> <span class="small mute">— пополните баланс, и рацион сменится сам.</span>`
+      : `<span>Доплата с баланса:</span> <b>${sum(x.diff)}</b><br><span class="small mute"><span>Останется на балансе:</span> ${esc(sum(cr - x.diff))}</span>`)
+      : x.diff < 0 ? `<span>На баланс:</span> <b>${sum(-x.diff)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : 'Без доплаты.')
       : o.pay === 'courier' || o.pay === 'debt' ? `<span>${o.pay === 'courier' ? 'К оплате курьеру за оставшиеся дни:' : 'К оплате за оставшиеся дни:'}</span> <b>${sum(x.newRem)}</b><br><span class="small mute">Было ${sum(o.oldRem)}</span>` : '';
-    const payBtns = o.pay === 'paid' && x.diff > 0
-      ? `<div class="paybtns">${o.providers.map((p) => `<button class="btn ${p.online ? 'pri' : ''} block" type="submit" name="provider" value="${esc(p.id)}">${p.online ? `Доплатить через ${esc(p.name)}` : 'Сменить, доплачу курьеру'}</button>`).join('')}</div>`
+    const payBtns = need
+      ? (o.providers.length ? `<div class="paybtns">${o.providers.map((p) => `<button class="btn pri block" type="submit" name="provider" value="${esc(p.id)}">Пополнить на ${esc(sum(need))} через ${esc(p.name)}</button>`).join('')}</div>`
+        : `<p class="warnbox">Онлайн-оплата пока недоступна. Напишите нам — поможем сменить рацион.</p>`)
       : `<button class="btn pri block" type="submit">Сменить на ${esc(x.name)}</button>`;
     foot = `<div class="chgsum">${line}</div><p class="err" hidden></p>${payBtns}`;
   }
@@ -556,7 +598,7 @@ function chgPaint() {
 function vInbox() {
   const ns = S.d.notices;
   return `<div class="mhead"><h1>Новости</h1><p class="mute">Доставка, оплата, окончание подписки.</p></div>
-  <section class="card ncard" id="push" data-push>${notifCard()}</section>
+  ${(() => { const h = notifCard(); return `<section class="card ncard" id="push" data-push data-h="${hsh(h)}">${h}</section>`; })()}
   ${ns.length ? `<section class="card"><ul class="list nl">${ns.map((n) => `<li class="${n.read ? '' : 'new'}"><div class="nh"><span class="t">${esc(n.title)}</span><span class="small mute">${esc(when(n.created_at))}</span></div>${n.body ? `<p class="small">${esc(n.body)}</p>` : ''}</li>`).join('')}</ul></section>`
     : '<div class="empty">Пока новостей нет. Здесь появятся сообщения о доставке и оплате.</div>'}`;
 }
@@ -567,9 +609,9 @@ const when = (iso) => {
 const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-let pushSub = null;
+let pushSub = null, pushBusy = false, pushMsg = '', pushSynced = false, swReg = null;
 /** Переключатель «вкл/выкл». */
-const sw = (on, act, label) => `<button class="switch" type="button" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"><i></i></button>`;
+const sw = (on, act, label, busy) => `<button class="switch${busy ? ' busy' : ''}" type="button" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"${busy ? ' aria-busy="true"' : ''}><i></i></button>`;
 /** Уведомления — управление только здесь, в «Новостях»: этот телефон и автонапоминания трекера. */
 function notifCard() {
   const c = S.d.client;
@@ -583,34 +625,79 @@ function notifCard() {
   } else if (Notification.permission === 'denied') {
     phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">Уведомления запрещены в настройках браузера. Разрешите их для ritmo-app.uz и обновите страницу.</span></span></div>`;
   } else {
-    phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">Доставка, оплата, окончание подписки и ваши напоминания</span></span>${sw(pushSub, pushSub ? 'push-off' : 'push-on', 'Уведомления на этот телефон')}</div>`;
+    phone = `<div class="prow"><span class="pic">${ic('bell')}</span><span class="sp"><b>На этот телефон</b><span class="small mute">${pushBusy ? 'Включаем…' : 'Доставка, оплата, окончание подписки и ваши напоминания'}</span></span>${sw(pushSub || pushBusy, pushSub ? 'push-off' : 'push-on', 'Уведомления на этот телефон', pushBusy)}</div>`;
   }
   const auto = FIT && c.fit_at ? `<div class="prow"><span class="pic">${ic('fit')}</span><span class="sp"><b>Автонапоминания трекера</b><span class="small mute">В обед — план дня, вечером — добран ли белок, в воскресенье — итоги недели.</span></span>${sw(c.fit_remind, 'fremind', 'Автонапоминания трекера')}</div>` : '';
-  return `<h2>Уведомления</h2><div class="plist">${phone}${auto}</div>${pushOK && pushSub ? `<button class="btn ghost sm ntest" type="button" data-act="push-test">${ic('send', 's')} Отправить проверочное уведомление</button>` : ''}`;
+  const test = pushOK && pushSub && !pushBusy ? `<button class="btn ghost sm ntest" type="button" data-act="push-test">${ic('send', 's')} Отправить проверочное уведомление</button>` : '';
+  return `<h2>Уведомления</h2><div class="plist">${phone}${auto}</div>${test}${pushMsg ? `<p class="small pmsg">${pushMsg}</p>` : ''}`;
 }
-async function pushPaint() {
-  if (!pushOK) { for (const el of $$('[data-push]')) el.innerHTML = notifCard(); return; }
-  try { const reg = await navigator.serviceWorker.ready; pushSub = await reg.pushManager.getSubscription(); } catch (_) { pushSub = null; }
-  for (const el of $$('[data-push]')) el.innerHTML = notifCard();
+/** Фоновый обработчик (нужен для push). Ждём не дольше 8 секунд: если он не запустился, говорим об этом, а не молчим. */
+function swReady() {
+  if (swReg) return Promise.resolve(swReg);
+  const wait = new Promise((ok, no) => setTimeout(() => no(new Error('Не запустился фоновый обработчик уведомлений. Закройте кабинет полностью и откройте снова.')), 8000));
+  return Promise.race([navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready), wait]).then((r) => (swReg = r));
+}
+let pushT = null;
+/** Короткий отпечаток разметки: перерисовываем карточку, только если она правда изменилась. */
+const hsh = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = (h * 33 + str.charCodeAt(i)) | 0; return String(h >>> 0); };
+async function pushPaint(force) {
+  if (pushOK && !pushBusy) {
+    try { const reg = await swReady(); pushSub = await reg.pushManager.getSubscription(); } catch (_) { pushSub = null; }
+    if (pushSub && Notification.permission !== 'granted') pushSub = null; // запретили в настройках телефона
+    // подписка есть в телефоне — напоминаем серверу о ней (раз за запуск): вдруг он её потерял
+    if (pushSub && !pushSynced) { pushSynced = true; api('POST', '/api/my/push', { sub: pushSub.toJSON(), ua: navigator.userAgent.slice(0, 160) }).catch(() => { pushSynced = false; }); }
+  }
+  // палец на экране — не меняем кнопки под ним (иначе нажатие теряется), перерисуем чуть позже
+  if (!force && tapBusy()) { clearTimeout(pushT); pushT = setTimeout(pushPaint, 500); return; }
+  const html = notifCard(), h = hsh(html);
+  for (const el of $$('[data-push]')) if (el.dataset.h !== h) { el.innerHTML = html; el.dataset.h = h; }
   for (const el of $$('[data-pushhint]')) el.innerHTML = pushSub ? '' : `<section class="card row"><span class="sp small">Чтобы напоминания приходили на телефон, включите уведомления в разделе Новости.</span><button class="btn sm" type="button" data-tab="inbox">Открыть</button></section>`;
 }
 const keyBytes = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const sameKey = (sub, key) => { try { const k = new Uint8Array(sub.options.applicationServerKey); return k.length === key.length && k.every((v, i) => v === key[i]); } catch (_) { return true; } };
+/** Включить: разрешение спрашиваем сразу в обработчике нажатия (iPhone иначе может не показать запрос), переключатель сразу «вкл» с «Включаем…». */
 async function pushOn() {
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { toast('Уведомления не разрешены'); return pushPaint(); }
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(S.d.push.key) };
-  try { if (!sub) sub = await reg.pushManager.subscribe(opts); } catch (_) { if (sub) await sub.unsubscribe(); sub = await reg.pushManager.subscribe(opts); }
-  await api('POST', '/api/my/push', { sub: sub.toJSON(), ua: navigator.userAgent.slice(0, 160) });
-  toast('Уведомления включены');
-  pushPaint();
+  if (pushBusy) return;
+  const perm0 = Notification.permission;
+  const permP = perm0 === 'default' ? Notification.requestPermission() : Promise.resolve(perm0);
+  pushBusy = true; pushMsg = ''; pushPaint(true);
+  try {
+    const perm = await permP;
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Уведомления запрещены. Разрешите их: Настройки телефона → Уведомления → Ritmo.' : 'Уведомления не разрешены — в запросе нажмите Разрешить.');
+    const reg = await swReady(), key = keyBytes(S.d.push.key);
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub, key)) { await sub.unsubscribe().catch(() => {}); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api('POST', '/api/my/push', { sub: sub.toJSON(), ua: navigator.userAgent.slice(0, 160) });
+    pushSub = sub; pushSynced = true;
+    pushMsg = 'Готово! Проверьте кнопкой выше — уведомление придёт через несколько секунд.';
+    toast('Уведомления включены');
+  } catch (e) {
+    pushMsg = esc(e && e.name === 'NotAllowedError' ? 'Уведомления запрещены. Разрешите их: Настройки телефона → Уведомления → Ritmo.' : (e && e.message) || 'Не получилось включить уведомления');
+    toast('Не получилось включить уведомления');
+  } finally { pushBusy = false; pushPaint(true); }
 }
 async function pushOff() {
-  const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-  if (sub) { await api('POST', '/api/my/push/off', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
-  toast('Уведомления выключены');
-  pushPaint();
+  if (pushBusy) return;
+  pushBusy = true; pushMsg = '';
+  try {
+    const reg = await swReady(), sub = await reg.pushManager.getSubscription();
+    if (sub) { await api('POST', '/api/my/push/off', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    pushSub = null; toast('Уведомления выключены');
+  } catch (e) { toast((e && e.message) || 'Не получилось'); } finally { pushBusy = false; pushPaint(true); }
+}
+/** Проверка: шлём на этот телефон и честно говорим, что ответил сервис уведомлений. */
+async function pushTest() {
+  pushMsg = 'Отправляем…'; pushPaint(true);
+  let r;
+  try { r = await api('POST', '/api/my/push/test', { sub: pushSub ? pushSub.toJSON() : undefined }); } catch (e) { pushMsg = esc(e.message); return pushPaint(true); }
+  if (r.sent) { pushMsg = 'Отправили — уведомление придёт через несколько секунд. Если его нет: Настройки телефона → Уведомления → Ritmo — разрешите уведомления и проверьте, что выключен режим Не беспокоить.'; toast('Отправили'); }
+  else if (r.status === 404 || r.status === 410 || r.status === 400 || !r.total) {
+    // подписка этого телефона больше не действует — снимаем её, чтобы включить заново
+    try { if (pushSub) await pushSub.unsubscribe(); } catch (_) { /* уже нет */ }
+    pushSub = null; pushMsg = 'Подписка этого телефона устарела. Включите уведомления ещё раз.';
+  } else pushMsg = `<span>Сервис уведомлений не принял сообщение. Выключите и включите уведомления ещё раз; не поможет — напишите нам.</span>${r.reason || r.status ? `<br><span class="mute" data-raw>${esc(r.reason || 'HTTP ' + r.status)}</span>` : ''}`;
+  pushPaint(true);
 }
 let reading = false;
 async function markRead() {
@@ -663,10 +750,13 @@ async function paidFlow(no) {
     try { r = await api('GET', '/api/my/checkout/' + encodeURIComponent(no)); } catch (e) { if (e.status === 404) break; }
     if (r && (r.status === 'paid' || r.status === 'cash')) {
       if (r.cid) { S.cid = r.cid; lsSet('rt_cid', r.cid); }
-      S.tab = 'sub'; S.buy = null; await load();
-      return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-        <p class="mt">${r.kind === 'change' ? `Доплата получена, рацион изменён: с ${fdl(r.start)} — ${esc(r.name)}.</p><p>` : ''}${r.kind === 'change' ? '' : `Подписка «${esc(r.name)}» на ${dn(r.days)} оформлена. `}Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p>
-        <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      S.tab = r.kind === 'topup' || r.late ? 'bal' : 'sub'; S.buy = null; await load();
+      const x = `<button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button>`, ok = '<button class="btn pri block mt" type="button" data-act="close">Отлично</button>';
+      if (r.kind === 'topup') return sheet(`<div class="sh"><div><h2 id="sh-title">Баланс пополнен</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div><p class="mt"><span>Пополнение:</span> <b>${sum(r.amount)}</b><br><span>На балансе:</span> <b>${sum(r.balance || 0)}</b></p>${ok}`);
+      if (r.late) return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div><p class="mt">Но рацион уже не успели поменять: ближайшая доставка готовится.</p><p><span>На балансе:</span> <b>${sum(r.balance || 0)}</b><br><span>Смените рацион ещё раз — зачтём эти деньги, или напишите нам.</span></p>${ok}`);
+      return sheet(`<div class="sh"><div><h2 id="sh-title">Оплата прошла</h2><div class="sub">Заказ №${esc(no)}</div></div>${x}</div>
+        <p class="mt">${r.kind === 'change' ? `Баланс пополнен, рацион изменён: с ${fdl(r.start)} — ${esc(r.name)}.</p><p>` : ''}${r.kind === 'change' ? '' : `Подписка «${esc(r.name)}» на ${dn(r.days)} оформлена. `}Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p>
+        ${ok}`);
     }
     if (r && r.status === 'cancelled') break;
     await new Promise((ok) => setTimeout(ok, 2000));
@@ -676,6 +766,14 @@ async function paidFlow(no) {
 }
 
 /* ================= события ================= */
+/* Нажатие с первого раза: пока палец на экране и чуть после (iPhone досылает «клик» не сразу), экран сам себя не перерисовывает —
+   иначе кнопка под пальцем заменяется новой и нажатие теряется. */
+let tapDown = false, tapPend = false, tapAt = 0;
+document.addEventListener('pointerdown', () => { tapDown = true; }, true);
+document.addEventListener('pointerup', () => { tapDown = false; tapPend = true; tapAt = Date.now(); }, true);
+document.addEventListener('pointercancel', () => { tapDown = false; tapPend = false; }, true); // прокрутка — клика не будет
+document.addEventListener('click', () => { tapPend = false; }, true); // нажатие дошло
+function tapBusy() { return tapDown || (tapPend && Date.now() - tapAt < 450); }
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab],[data-act]'); if (!t) return;
   if (t.dataset.tab) { e.preventDefault(); closeSheet(); return go(t.dataset.tab); }
@@ -686,6 +784,7 @@ document.addEventListener('click', async (e) => {
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
   if (a === 'chg') return changeSheet(t.dataset.id);
+  if (a === 'topamt') { const i = $('[data-form=topup] input[name=amount]'); if (i) { i.value = nf(+t.dataset.v); showErr(''); } return; }
   if (a === 'langmenu') return langOpen(t);
   if (a === 'retry') return load();
   if (a === 'phone') { S.login.step = 'phone'; return renderLogin(); }
@@ -700,15 +799,15 @@ document.addEventListener('click', async (e) => {
   if (a === 'rec-pick') { buyState().plan = t.dataset.k; redraw(); const x = $('#terms'); if (x) x.scrollIntoView({ block: 'center' }); return; }
   if (a === 'renew') { S.buy = null; buyState(); S.buy.plan = t.dataset.plan; return go('buy'); }
   try {
-    if (a === 'push-on') { t.disabled = true; await pushOn(); }
-    if (a === 'push-off') { t.disabled = true; await pushOff(); }
+    if (a === 'push-on') return pushOn();
+    if (a === 'push-off') return pushOff();
     if (a === 'fremind') {
       const on = !S.d.client.fit_remind; t.disabled = true;
       await api('POST', '/api/my/fit/remind', { cid: S.cid, on });
       S.d.client.fit_remind = on; if (S.f && S.f.profile) S.f.profile.remind = on;
-      toast(on ? 'Автонапоминания включены' : 'Автонапоминания выключены'); pushPaint();
+      toast(on ? 'Автонапоминания включены' : 'Автонапоминания выключены'); pushPaint(true);
     }
-    if (a === 'push-test') { const r = await api('POST', '/api/my/push/test'); toast(r.sent ? 'Отправили — уведомление сейчас придёт' : 'Не получилось — выключите и включите уведомления'); }
+    if (a === 'push-test') { t.disabled = true; return pushTest(); }
   } catch (err) { toast(err.message); t.disabled = false; }
 });
 document.addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
@@ -729,6 +828,7 @@ document.addEventListener('change', async (e) => {
   if (t.name === 'term') { B.term = t.value; for (const l of $$('#terms label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
   if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
   $('#buy-sum').innerHTML = buySum(B);
+  const bp = $('#buy-pay'); if (bp) bp.innerHTML = payBtns(B);
 });
 /** Пустое поле телефона при фокусе — сразу «+998 », курсор в конце; без цифр номера при уходе — снова пустое (видна подсказка). */
 function phoneFocus(t) { if (!phoneMask(t.value).n) { t.value = '+998 '; try { t.setSelectionRange(5, 5); } catch (_) {} } }
@@ -738,6 +838,7 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (FIT && FIT.input(t)) return;
   if (t.name === 'phone' && t.form && t.form.dataset.form === 'phone') return phoneInput(t);
+  if (t.name === 'amount' && t.form && t.form.dataset.form === 'topup') { const n = amtOf(t.value); t.value = n ? nf(Math.min(n, 20000000)) : ''; return; }
   if (t.name === 'code' && t.form && t.form.dataset.form === 'code') { t.value = t.value.replace(/\D/g, '').slice(0, 6); if (t.value.length === 6) { if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } }
 });
 document.addEventListener('submit', async (e) => {
@@ -754,10 +855,17 @@ document.addEventListener('submit', async (e) => {
       const r = await api('POST', '/api/my/change', { cid: S.d.cid, sub_id: S.chg.id, plan, provider: btn && btn.value ? btn.value : undefined });
       if (r.url) { location.href = r.url; return; }
       S.chg = null; await load(); go('sub');
-      const money = r.extra ? (r.courier ? `<span>Доплата курьеру при доставке:</span> <b>${sum(r.extra)}</b>` : `<span>Доплата получена:</span> <b>${sum(r.extra)}</b>`) : r.credit ? `<span>На баланс:</span> <b>${sum(r.credit)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : '';
+      const money = r.extra ? `<span>С баланса:</span> <b>${sum(r.extra)}</b><br><span class="small mute"><span>На балансе:</span> ${esc(sum(r.balance || 0))}</span>` : r.credit ? `<span>На баланс:</span> <b>${sum(r.credit)}</b><br><span class="small mute">Зачтём при следующей подписке.</span>` : '';
       sheet(`<div class="sh"><div><h2 id="sh-title">Рацион изменён</h2><div class="sub">${esc(r.name)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
         <p class="mt"><b>Новый рацион — с ${esc(fdl(r.from))}</b><br><span>Первая доставка — <span>${r.eve === S.d.today ? 'сегодня' : r.eve === addD(S.d.today, 1) ? 'завтра' : esc(fdl(r.eve))}</span> с 19:00 до 22:00.</span></p>${money ? `<p>${money}</p>` : ''}
         <button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      return;
+    }
+    if (kind === 'topup') {
+      const n = amtOf(data.amount);
+      if (n < 1000) throw new Error('Сумма — от 1 000 сум');
+      const r = await api('POST', '/api/my/balance/topup', { cid: S.d.cid, amount: n, provider: btn && btn.value });
+      if (r.url) { location.href = r.url; return; }
       return;
     }
     if (kind === 'code') { await api('POST', '/api/my/login', { phone: S.login.phone, code: data.code, lang: I18.lang }); S.login.step = 'phone'; await load(); return; }
@@ -781,8 +889,9 @@ document.addEventListener('submit', async (e) => {
       const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, provider: btn && btn.value, ...where });
       if (r.url) { location.href = r.url; return; }
       S.buy = null; await load(); go('sub');
-      sheet(`<div class="sh"><div><h2 id="sh-title">Подписка оформлена</h2><div class="sub">Заказ №${esc(r.no)}</div></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-        <p class="mt">Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00. Оплата — курьеру при доставке.</p><button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
+      const payTxt = r.due > 0 ? `${r.credit ? `С баланса: ${sum(r.credit)}. ` : ''}<span>Курьеру при доставке:</span> ${sum(r.due)}.` : 'Оплачено с баланса.';
+      sheet(`<div class="sh"><div><h2 id="sh-title">Подписка оформлена</h2>${r.no ? `<div class="sub">Заказ №${esc(r.no)}</div>` : ''}</div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+        <p class="mt">Первый день — ${fdl(r.start)}, первая доставка — ${r.eve === S.d.today ? 'сегодня' : fdl(r.eve)} с 19:00 до 22:00.</p><p>${payTxt}</p><button class="btn pri block mt" type="button" data-act="close">Отлично</button>`);
       return;
     }
   } catch (err) {
@@ -791,7 +900,7 @@ document.addEventListener('submit', async (e) => {
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }
 });
 /** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и не в трекере. */
-const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && !(FIT && FIT.TABS_F.has(S.tab));
+const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'bal' && !(FIT && FIT.TABS_F.has(S.tab)) && !tapBusy();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (quiet()) load();
@@ -800,7 +909,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ================= запуск ================= */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then((r) => { swReg = r; }).catch(() => {});
 I18.ready().then(load);
 setInterval(() => { if (document.visibilityState === 'visible' && quiet()) load(); }, 120000);
 })();
