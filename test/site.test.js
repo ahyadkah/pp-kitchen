@@ -50,7 +50,7 @@ test('главная страница по-русски: рационы, цен�
   assert.match(r.body, /<html lang="ru"/);
   assert.match(r.body, /<h1 id="h1">Правильное питание с доставкой в Намангане<\/h1>/);
   for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra', 'Ritmo Duo', 'Ritmo Morning']) assert.ok(r.body.includes(n), n);
-  assert.ok(r.body.includes('от 65 000 сум в день'), 'самая низкая цена дня');
+  assert.ok(r.body.includes('от 69 000 сум в день'), 'самая низкая цена дня');
   assert.ok(r.body.includes('href="https://app.test/my?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
   assert.ok(r.body.includes('href="https://app.test/my?lang=ru"'), 'вход в кабинет');
   assert.ok(r.body.includes('href="https://app.test/my?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/my?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
@@ -75,9 +75,9 @@ test('узбекская и английская версии переведен
     assert.deepEqual(ru, [], `${l}: остался русский текст`);
     assert.ok(r.body.includes(`href="https://app.test/my?plan=bal&lang=${l}"`));
   }
-  assert.ok((await get('/en')).body.includes('from 65,000 UZS a day'));
-  assert.ok((await get('/en')).body.includes('<b>89,000</b>'), 'цены в списке — по-английски');
-  assert.ok((await get('/uz')).body.includes('kuniga 65 000 so‘mdan'));
+  assert.ok((await get('/en')).body.includes('from 69,000 UZS a day'));
+  assert.ok((await get('/en')).body.includes('<b>95,000</b>'), 'цены в списке — по-английски');
+  assert.ok((await get('/uz')).body.includes('kuniga 69 000 so‘mdan'));
 });
 
 test('цены и калории — из настроек программы', async () => {
@@ -86,7 +86,7 @@ test('цены и калории — из настроек программы', 
   const r = await get('/');
   assert.ok(r.body.includes('<b>91 000</b>'), 'новая цена Balance');
   assert.ok(!r.body.includes('Ritmo Start'), 'рацион без цены не продаём');
-  assert.ok(r.body.includes('от 75 000 сум в день'), 'самая низкая цена — теперь у Lite');
+  assert.ok(r.body.includes('от 79 000 сум в день'), 'самая низкая цена — теперь у Lite');
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
 });
 

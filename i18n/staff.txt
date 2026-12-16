@@ -851,3 +851,12 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 Оплачено с баланса: {1} сум ¦ Balansdan to‘landi: {1} so‘m ¦ Paid from balance: {1} UZS
 С баланса — {1} сум. Осталось оплатить {2} сум ¦ Balansdan — {1} so‘m. To‘lash qoldi: {2} so‘m ¦ From balance — {1} UZS. Left to pay: {2} UZS
 На балансе клиента нет денег ¦ Mijoz balansida pul yo‘q ¦ The client has no money on balance
+
+# 1.49.0 — питание и в воскресенье
+Питание в воскресенье ¦ Yakshanba kuni ovqat ¦ Sunday meals
+Нет, {1}–{2} ¦ Yo‘q, {1}–{2} ¦ No, {1}–{2}
+Да, и в воскресенье ¦ Ha, yakshanba ham ¦ Yes, Sundays too
+и в воскресенье ¦ yakshanba ham ¦ Sundays too
+Подписка уже идёт — воскресенья не меняются. Нужно иначе — пауза или новая подписка. ¦ Obuna allaqachon boshlangan — yakshanbalar o‘zgarmaydi. Boshqacha kerak bo‘lsa — pauza yoki yangi obuna. ¦ The subscription has started — Sundays can’t be changed. For something else, use a pause or a new subscription.
+Еду на воскресенье привозим в субботу вечером вместе с понедельником; блюда — из другой недели меню. Цена дня та же. ¦ Yakshanba ovqatini shanba kuni kechqurun dushanba bilan birga olib kelamiz; taomlar — menyuning boshqa haftasidan. Kunlik narx o‘sha. ¦ Sunday’s food is delivered on Saturday evening with Monday’s; dishes come from the other week of the menu. The daily price is the same.
+Питание в воскресенье можно поменять только до первого дня подписки ¦ Yakshanba ovqatini faqat obunaning birinchi kunigacha o‘zgartirish mumkin ¦ Sunday meals can only be changed before the subscription’s first day

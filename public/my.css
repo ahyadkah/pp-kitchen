@@ -477,3 +477,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden;overscroll-behavior:none}
 .sheet.has-head #sh-body{padding-top:8px}
 .sheet:focus{outline:none}
 @media (max-width:640px){#sh-head{padding:18px 16px 10px}.sheet.has-head #sh-body{padding-top:6px}}
+/* 1.49.0: питание и в воскресенье — два варианта рядом, как сроки */
+.seg.sunseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sunseg .btn{flex-direction:column;gap:2px;white-space:normal;text-align:center;min-height:60px;padding:8px 10px;line-height:1.25;border-radius:18px}
+.sunseg .btn .hint{font-size:12.5px}

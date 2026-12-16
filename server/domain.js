@@ -23,7 +23,7 @@ const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 const ROLLS = ['plain', 'band', 'window'];
 const DEF_CFG = {
   brand: 'Ritmo',
-  prices: { mini: 65000, lite: 75000, bal: 89000, bal2: 99000, sport: 109000, max: 125000, mass: 145000, ou: 49000, brk: 32000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
+  prices: { mini: 69000, lite: 79000, bal: 95000, bal2: 109000, sport: 125000, max: 139000, mass: 155000, ou: 52000, brk: 35000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 7, 24: 12 },
   trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
   // Ritmo Start, Lite, Balance, Standard, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
@@ -166,7 +166,7 @@ function state(me) {
     got.set(r.ref_id, g);
   }
   const subs = subRows.map((s) => {
-    const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [] };
+    const o = { id: s.id, client_id: s.client_id, plan: s.plan, days: s.days, start: s.start, trial: !!s.trial, stop_at: s.stop_at, fe: s.first_eve || null, pauses: pz.get(s.id) || [], sun: !!s.sun }; // sun — кухне и курьеру тоже: дни питания с воскресеньями
     if (isO) Object.assign(o, { src: s.src || '', goal: s.goal, price: s.price, paid: !!s.paid, pay_method: s.pay_method, collect: s.collect, carry: s.carry || 0, note: s.note, created_at: s.created_at, demo: !!s.demo, prev_id: s.prev_id || null, next_id: s.next_id || null, got: got.get(s.id) || { ok: 0, okDays: 0, fail: 0, failDays: 0 } });
     else if (me.role === 'courier' && s.collect > 0) o.collect = s.collect; // в том числе доплата за смену рациона в оплаченной подписке
     return o;
@@ -435,6 +435,7 @@ function subFields(body) {
     note: str(body, 'note', 'Заметка', 500),
     trial: V.bool(body, 'trial', false),
     goal: V.oneOf(body, 'goal', SUB_GOALS, { label: 'Направление', def: '' }),
+    sun: V.bool(body, 'sun', false) ? 1 : 0, // питание и в воскресенье (везём в субботу вечером)
   };
 }
 function createSub(me, body) {
@@ -446,9 +447,9 @@ function createSub(me, body) {
   return db.tx(() => {
     const id = uuid(); const t = now();
     const paid = pay === 'now' && f.price > 0;
-    const fe = firstEveOf({ start: f.start, days: f.days, stop_at: null }, cfg());
-    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], fe, t, t);
+    const fe = firstEveOf({ start: f.start, days: f.days, stop_at: null, sun: f.sun }, cfg());
+    db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, first_eve, sun, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      id, c.id, f.plan, f.days, f.start, b(f.trial), f.price, b(paid), pay === 'courier' ? 'наличные' : method, pay === 'courier' ? f.price : 0, f.note, f.goal || GOAL_PLAN[f.plan], fe, f.sun, t, t);
     if (paid) syncPayment(me, 'sub', id, true, f.price, method, c.name);
     // с баланса клиента: сколько есть на балансе; не хватит — остаток будет долгом
     const bal = pay === 'balance' && f.price > 0 ? require('./balance').paySub(id, { staffId: me.id }) : null;
@@ -460,11 +461,13 @@ function updateSub(me, id, body) {
   owner(me);
   const s = sub(id);
   const f = subFields(body);
-  // перенесли первый день — первая доставка считается заново, как при оформлении
-  const fe = f.start === s.start ? s.first_eve : firstEveOf({ id, start: f.start, days: f.days, stop_at: s.stop_at }, cfg());
+  if (body.sun === undefined) f.sun = s.sun ? 1 : 0; // старые формы без этого поля — как было
+  // воскресенья меняют все дни питания с первого: у начавшейся подписки прошлые дни сдвинулись бы — только до начала
+  if (f.sun !== (s.sun ? 1 : 0) && s.start <= time.today()) throw err.validation('Питание в воскресенье можно поменять только до первого дня подписки', { sun: 'started' });
+  const fe = f.start === s.start && f.sun === (s.sun ? 1 : 0) ? s.first_eve : firstEveOf({ id, start: f.start, days: f.days, stop_at: s.stop_at, sun: f.sun }, cfg());
   return db.tx(() => {
-    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, first_eve=?, updated_at=? WHERE id=?',
-      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, fe, now(), id);
+    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, first_eve=?, sun=?, updated_at=? WHERE id=?',
+      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, fe, f.sun, now(), id);
     if (s.paid) syncPayment(me, 'sub', id, true, f.price, s.pay_method || 'наличные', client(s.client_id).name, null, 'цена подписки изменена');
     bump(); return { id };
   });
@@ -625,15 +628,24 @@ function eveDatesOf(E, c) {
   if (!r) return [];
   return r.days.map((w) => { let d = time.addDays(E, 1); for (let i = 0; i < 7 && wdOf(d) !== w; i++) d = time.addDays(d, 1); return d; }).sort();
 }
-/** Дни питания подписки — как в программе: рабочие дни с начала, без пауз, до остановки. */
+/** День питания для подписки: рабочий день кухни, а у тех, кто выбрал «и в воскресенье» (s.sun), — ещё и воскресенье. */
+const eatsOn = (s, d, c) => c.workdays.includes(wdOf(d)) || (!!(s && s.sun) && wdOf(d) === 0);
+/** Дни питания подписки — как в программе: рабочие дни (и воскресенья, если выбраны) с начала, без пауз, до остановки. */
 function eatDaysOf(s, c) {
-  const pz = new Set(db.all('SELECT date FROM sub_pauses WHERE sub_id = ?', s.id).map((p) => p.date));
+  const pz = new Set(db.all('SELECT date FROM sub_pauses WHERE sub_id = ?', s.id || '').map((p) => p.date));
   const out = []; let d = s.start, g = 0;
-  while (out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (c.workdays.includes(wdOf(d)) && !pz.has(d)) out.push(d); d = time.addDays(d, 1); }
+  while (out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (eatsOn(s, d, c) && !pz.has(d)) out.push(d); d = time.addDays(d, 1); }
   return out;
 }
-/** Вечер, когда по графику везут день питания d: ближайший за 1–7 дней до него. */
-function schedEveOf(d, c) { for (let i = 1; i <= 7; i++) { const e = time.addDays(d, -i); if (eveDatesOf(e, c).includes(d)) return e; } return null; }
+/** Вечер, когда по графику везут день питания d: ближайший за 1–7 дней до него.
+    Воскресенье (кухня в этот день не работает) везём вместе со следующим рабочим днём — в субботу вечером; если тот вечер не раньше воскресенья — накануне. */
+function schedEveOf(d, c) {
+  for (let i = 1; i <= 7; i++) { const e = time.addDays(d, -i); if (eveDatesOf(e, c).includes(d)) return e; }
+  if (c.workdays.includes(wdOf(d))) return null;
+  let n = time.addDays(d, 1); for (let i = 0; i < 7 && !c.workdays.includes(wdOf(n)); i++) n = time.addDays(n, 1);
+  for (let i = 1; i <= 7; i++) { const e = time.addDays(n, -i); if (eveDatesOf(e, c).includes(n)) return e < d ? e : time.addDays(d, -1); }
+  return time.addDays(d, -1);
+}
 /** Вечер доставки дня питания подписки: если по графику он раньше первой доставки (first_eve) — везём в first_eve. */
 function eveOfSub(s, d, c) { const E = schedEveOf(d, c); return s.first_eve && d > s.first_eve && (!E || E < s.first_eve) ? s.first_eve : E; }
 /** Первая доставка новой подписки: если вечер, когда по графику везут её первый день, уже прошёл, везём сегодня вечером. */

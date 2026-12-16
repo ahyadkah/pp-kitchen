@@ -166,7 +166,7 @@ test('рацион дешевле — разница на баланс; бала
   assert.equal(shop.credit, credit);
   const b = await a2('POST', '/api/my/buy', { plan: 'bal', days: 12, start: '2027-03-01', provider: 'cash' });
   assert.equal(b.status, 200, JSON.stringify(b.body));
-  const list = Math.round(89000 * 12 * 0.93 / 100) * 100;
+  const list = Math.round(95000 * 12 * 0.93 / 100) * 100;
   assert.equal(b.body.credit, credit); assert.equal(b.body.due, list - credit);
   const ns = subOf(b.body.sub_id);
   assert.equal(ns.price, list - credit); assert.equal(ns.collect, list - credit);
@@ -311,4 +311,51 @@ test('оплата подписки с баланса: владелец (пол�
   assert.deepEqual([s.price, s.carry, s.pay_method], [0, 180000, 'баланс']);
   assert.equal((await a5('GET', '/api/my')).body.subs.find((x) => x.id === c3.body.id).pay, 'paid');
   assert.deepEqual(db.all("SELECT amount FROM balance_ops WHERE client_id = ? AND kind = 'buy' ORDER BY created_at, rowid", id).map((x) => x.amount), [-300000, -200000, -100000, -80000]);
+});
+
+test('питание и в воскресенье: дни подряд, еда на воскресенье — в субботу вечером, блюда из другой недели меню', async () => {
+  const c = dom.cfg(), site = require('../server/site');
+  const id = (await owner('POST', '/api/clients', { first_name: 'Мадина', phone: '+998 90 777 88 99', addr: 'ул. Гулистон, 9' })).body.id;
+  // понедельник 8 февраля 2027; 12 дней: без воскресений — до субботы 20-го, с воскресеньями — до пятницы 19-го
+  const a = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 12, start: '2027-02-08', price: 1000000, pay: 'later' })).body.id;
+  const b = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 12, start: '2027-02-08', price: 1000000, pay: 'later', sun: true })).body.id;
+  const da = dom.eatDaysOf(subOf(a), c), db2 = dom.eatDaysOf(subOf(b), c);
+  assert.ok(!da.includes('2027-02-14')); assert.equal(da[11], '2027-02-20');
+  assert.ok(db2.includes('2027-02-14')); assert.equal(db2[11], '2027-02-19');
+  assert.equal(subOf(b).sun, 1);
+  // воскресенье везём в субботу вечером вместе с понедельником
+  assert.equal(dom.schedEveOf('2027-02-14', c), '2027-02-13');
+  assert.equal(dom.eveOfSub(subOf(b), '2027-02-14', c), '2027-02-13');
+  assert.deepEqual(dom.bagOf(subOf(b), '2027-02-13', c), { days: 2, meals: 10 });
+  assert.deepEqual(dom.bagOf(subOf(a), '2027-02-13', c), { days: 1, meals: 5 });
+  // блюда воскресенья — из другой недели меню: день на 7 дальше, чем у понедельника
+  assert.equal(site.menuIdx('2027-02-14', c), (site.menuIdx('2027-02-15', c) + 7) % 14);
+  // в программе и кухне подписка видна с воскресеньями
+  assert.equal((await owner('GET', '/api/state')).body.subs.find((x) => x.id === b).sun, true);
+  // у начавшейся подписки воскресенья не меняются; до начала — можно
+  const pastSub = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 6, start: '2027-02-01', price: 500000, pay: 'later' })).body.id;
+  const u1 = await owner('PUT', `/api/subs/${pastSub}`, { plan: 'bal', days: 6, start: '2027-02-01', price: 500000, sun: true });
+  assert.equal(u1.status, 400); assert.match(u1.body.error.message, /до первого дня/);
+  assert.equal((await owner('PUT', `/api/subs/${a}`, { plan: 'bal', days: 12, start: '2027-02-08', price: 1000000, sun: true })).status, 200);
+  assert.equal(subOf(a).sun, 1);
+  assert.equal((await owner('PUT', `/api/subs/${a}`, { plan: 'bal', days: 12, start: '2027-02-08', price: 1000000 })).status, 200); // поле не прислали — как было
+  assert.equal(subOf(a).sun, 1);
+  // кабинет: клиент выбирает «и в воскресенье» при покупке; смена рациона сохраняет выбор
+  const a6 = agent();
+  await signIn(a6, '+998 90 777 88 99');
+  const shop = (await a6('GET', '/api/my')).body.shop;
+  assert.equal(shop.sunOff, true);
+  await owner('POST', `/api/clients/${id}/balance`, { amount: 5000000 });
+  const r = await a6('POST', '/api/my/buy', { plan: 'max', days: 12, start: '2027-03-01', sun: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const s3 = subOf(r.body.sub_id);
+  assert.equal(s3.sun, 1);
+  assert.ok(dom.eatDaysOf(s3, c).includes('2027-03-07'));
+  assert.equal((await a6('GET', '/api/my')).body.subs.find((x) => x.id === s3.id).sun, true);
+  assert.equal((await a6('GET', '/api/my')).body.shop.sun, true); // продление — как в прошлой подписке
+  const s0 = db.get('SELECT * FROM subs WHERE id = ?', b), ch = change.changeable(s0, c);
+  assert.ok(ch);
+  db.tx(() => change.apply(s0, 'max', c));
+  const nx = subOf(subOf(b).next_id || b);
+  assert.equal(nx.sun, 1);
 });

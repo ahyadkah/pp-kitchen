@@ -180,7 +180,7 @@ test('первый день: до 15:00 — завтра, позже — бли�
   assert.equal(cabinet.minStart(c, '2027-02-01', 10), '2027-02-02'); // пн утром → вт (везём сегодня вечером)
   assert.equal(cabinet.minStart(c, '2027-02-01', 16), '2027-02-04'); // пн после 15:00 → чт (везём в среду)
   assert.equal(cabinet.minStart(c, '2027-02-02', 16), '2027-02-04'); // вт вечером → чт, его везут в среду
-  assert.equal(cabinet.priceOf(c, 'bal', 12, false), Math.round(89000 * 12 * 0.93 / 100) * 100);
+  assert.equal(cabinet.priceOf(c, 'bal', 12, false), Math.round(95000 * 12 * 0.93 / 100) * 100);
 });
 
 test('подбор рациона: по цели, по норме калорий и для части дня', async () => {

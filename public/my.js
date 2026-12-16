@@ -382,7 +382,7 @@ function vSub() {
   return `${head}
   <section class="tile green hero">
     <div class="lbl">${esc(cur.name)}</div>
-    <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>
+    <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>${cur.sun ? `<div class="sub">${ic('check', 's')} Питание и в воскресенье — привозим в субботу вечером</div>` : ''}
     <div class="big"><span data-count="${cur.left}">${cur.left}</span><small> ${plural(cur.left, 'день', 'дня', 'дней')}</small></div>
     <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
     <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
@@ -421,7 +421,7 @@ function contactCard() {
 function buyState() {
   const sh = S.d.shop;
   const has = (k) => k && sh.plans.some((p) => p.k === k);
-  if (!S.buy) S.buy = { plan: [sh.rec && sh.rec.k, sh.currentPlan, 'bal'].find(has) || (sh.plans[0] || {}).k, term: '12', start: sh.start };
+  if (!S.buy) S.buy = { plan: [sh.rec && sh.rec.k, sh.currentPlan, 'bal'].find(has) || (sh.plans[0] || {}).k, term: '12', start: sh.start, sun: !!sh.sun };
   // рацион, выбранный на сайте: анкету подбора не навязываем — её можно открыть кнопкой «Подобрать»
   if (wantPlan) { if (has(wantPlan)) { S.buy.plan = wantPlan; S.showPlan = true; if (!sh.rec && !S.adv) S.adv = 'skip'; } wantPlan = null; }
   const B = S.buy;
@@ -451,7 +451,9 @@ function vBuy() {
     <section class="card"><h2>1. Рацион на весь день</h2><div class="plans">${full.map(pcard).join('')}</div>
       ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
     <section class="card"><h2>2. Сколько дней</h2><div class="seg terms" id="terms">${terms(B)}</div>
-      <p class="hint">Дни питания — с понедельника по субботу. Чем дольше, тем выгоднее.</p></section>
+      <p class="hint">Чем дольше, тем выгоднее.</p>
+      ${sh.sunOff ? `<h3>Питание и в воскресенье?</h3>${seg('sun', [['0', 'Без воскресений', 'с понедельника по субботу'], ['1', 'С воскресеньями', 'каждый день']], B.sun ? '1' : '0', 'sunseg')}
+      <p class="hint">Еду на воскресенье привезём в субботу вечером вместе с понедельником, блюда — из другой недели меню. Цена дня та же: подписка просто пойдёт без перерыва.</p>` : ''}</section>
     ${S.d.client.addr ? '' : `<section class="card"><h2>Куда привозить</h2><div class="form">
       <div class="f wide geo" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
         <div class="geo-box"><div class="geo-st" data-geo-st>${geoStTxt(null)}</div>
@@ -516,7 +518,8 @@ function buySum(B) {
   return `<div class="lbl">Итого</div><div class="big m">${nf(total)}<small> сум</small></div>
     <div class="sub">«${esc(p.name)}» · ${t.trial ? 'пробные 2 дня' : dn(t.days)} · ≈${sum(Math.round(total / t.days / 100) * 100)} в день</div>
     ${cr ? `<div class="sub balline"><span>С баланса:</span> <b>−${sum(cr)}</b><br><span>К оплате:</span> <b>${sum(total - cr)}</b></div>` : ''}
-    ${st ? `<div class="sub">Первый день — ${esc(fdl(st.d))}, первая доставка — ${esc(st.eve === S.d.today ? 'сегодня' : fdl(st.eve))} с 19:00 до 22:00</div>` : ''}`;
+    ${st ? `<div class="sub">Первый день — ${esc(fdl(st.d))}, первая доставка — ${esc(st.eve === S.d.today ? 'сегодня' : fdl(st.eve))} с 19:00 до 22:00</div>` : ''}
+    ${sh.sunOff ? `<div class="sub">${B.sun ? 'Каждый день, и в воскресенье' : 'С понедельника по субботу'}</div>` : ''}`;
 }
 /** Хватает ли баланса на подписку целиком / в минусе ли он. */
 function buyBal(B) {
@@ -864,6 +867,7 @@ document.addEventListener('change', async (e) => {
     const rec = $('.tile.rec'); if (rec) rec.outerHTML = advice();
   }
   if (t.name === 'term') { B.term = t.value; for (const l of $$('#terms label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
+  if (t.name === 'sun') { B.sun = t.value === '1'; for (const l of $$('.sunseg label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
   if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
   $('#buy-sum').innerHTML = buySum(B);
   const bp = $('#buy-pay'); if (bp) bp.innerHTML = payBtns(B);
@@ -925,7 +929,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'buy') {
       const B = buyState(), tm = S.d.shop.terms.find((x) => x.k === B.term);
       const where = S.d.client.addr ? {} : { district: data.district, addr: data.addr, mark: data.mark, lat: data.lat, lng: data.lng }; // из трекера — адреса ещё нет
-      const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, provider: btn && btn.value, ...where });
+      const r = await api('POST', '/api/my/buy', { cid: S.d.cid, plan: B.plan, days: tm.days, trial: tm.trial, start: B.start, sun: !!B.sun, provider: btn && btn.value, ...where });
       if (r.url) { location.href = r.url; return; }
       S.buy = null; await load(); go('sub');
       const payTxt = r.due > 0 ? `${r.credit ? `С баланса: ${sum(r.credit)}. ` : ''}<span>Курьеру при доставке:</span> ${sum(r.due)}.` : 'Оплачено с баланса.';

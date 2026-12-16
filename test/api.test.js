@@ -232,8 +232,8 @@ test('рационы, скидки за срок и пробные дни', asyn
   const c = (await owner('GET', '/api/state')).body.cfg;
   assert.deepEqual(c.disc, { 6: 3, 12: 7, 24: 12 });
   assert.equal(c.trialPct, 22);
-  assert.equal(c.prices.max, 125000); assert.equal(c.prices.ou, 49000); assert.equal(c.prices.brk, 32000);
-  assert.equal(c.prices.mini, 65000); assert.equal(c.prices.bal2, 99000); assert.equal(c.prices.mass, 145000);
+  assert.equal(c.prices.max, 139000); assert.equal(c.prices.ou, 52000); assert.equal(c.prices.brk, 35000);
+  assert.equal(c.prices.mini, 69000); assert.equal(c.prices.bal2, 109000); assert.equal(c.prices.mass, 155000);
   for (const plan of ['mini', 'bal2', 'max', 'mass', 'ou', 'brk']) {
     const r = await owner('POST', '/api/subs', { client_id: clientId, plan, days: 2, start: '2027-03-01', price: 100000, trial: true });
     assert.equal(r.status, 200, plan);

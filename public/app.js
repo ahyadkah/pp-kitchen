@@ -213,6 +213,7 @@ function menuIdx(D) {
   if (idxCache.has(key)) return idxCache.get(key);
   let n = 0;
   if (D >= c.menuStart) { for (let x = c.menuStart; x < D; x = addD(x, 1)) if (isWork(x)) n++; } else { for (let x = D; x < c.menuStart; x = addD(x, 1)) if (isWork(x)) n--; }
+  if (!isWork(D)) n += 7; // воскресенье (у тех, кто ест и в него) — блюда из другой недели меню
   const r = ((n % 14) + 14) % 14; idxCache.set(key, r); return r;
 }
 function eveDates(E) {
@@ -220,7 +221,16 @@ function eveDates(E) {
   if (!r) return [];
   return r.days.map((w) => { let d = addD(E, 1); for (let i = 0; i < 7 && wd(d) !== w; i++) d = addD(d, 1); return d; }).sort();
 }
-function deliveredOn(D) { for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (eveDates(E).includes(D)) return E; } return null; }
+/** Вечер, когда везут день питания D (как schedEveOf на сервере). Воскресенье — вместе со следующим рабочим днём, в субботу вечером. */
+function deliveredOn(D) {
+  for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (eveDates(E).includes(D)) return E; }
+  if (isWork(D)) return null;
+  const n = nextWork(D);
+  for (let i = 1; i <= 7; i++) { const E = addD(n, -i); if (eveDates(E).includes(n)) return E < D ? E : addD(D, -1); }
+  return addD(D, -1);
+}
+/** День питания подписки: рабочий день кухни, а с «и в воскресенье» — ещё воскресенье. */
+const eatsOn = (s, d) => isWork(d) || (!!s.sun && wd(d) === 0);
 /** Вечер доставки дня питания подписки. Новую подписку на завтра, если её день по графику уже отвезли,
     везём в вечер оформления (s.fe — первая доставка, её считает сервер). */
 function evOf(s, d) { const E = deliveredOn(d); return s.fe && d > s.fe && (!E || E < s.fe) ? s.fe : E; }
@@ -229,10 +239,10 @@ function nextWork(D) { let d = addD(D, 1); for (let i = 0; i < 7 && !isWork(d); 
 function nextStart(from) { for (let i = 0; i < 14; i++) { const E = addD(from, i); const ds = eveDates(E); if (ds.length) return { E, D: ds[0] }; } return { E: from, D: addD(from, 1) }; }
 const daysCache = new Map();
 function eatDays(s) {
-  const key = [s.start, s.days, (s.pauses || []).join(','), s.stop_at || '', C().workdays.join('')].join('|');
+  const key = [s.start, s.days, (s.pauses || []).join(','), s.stop_at || '', C().workdays.join(''), s.sun ? 1 : 0].join('|');
   if (daysCache.has(key)) return daysCache.get(key);
   const out = []; let d = s.start, g = 0; const pz = new Set(s.pauses || []);
-  while (d && out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (isWork(d) && !pz.has(d)) out.push(d); d = addD(d, 1); }
+  while (d && out.length < s.days && g++ < 500) { if (s.stop_at && d >= s.stop_at) break; if (eatsOn(s, d) && !pz.has(d)) out.push(d); d = addD(d, 1); }
   daysCache.set(key, out); return out;
 }
 const live = () => [...S.subs.values()];
@@ -719,7 +729,7 @@ function subRow(r, T) {
   // доставки по подписке: сколько дней питания уже отвезли и сколько ещё везти
   const dv = dlvOf(s), dx = dlvExtra(dv);
   const dlv = dv.total ? `<span class="pill">доставлено ${nf(dv.ok)} из ${nf(dv.total)} · ещё ${nf(dv.left)}</span>${dx ? `<span class="pill warn">${esc(dx)}</span>` : ''}` : '';
-  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}${chgPill(s)}${s.src === 'cabinet' && !s.prev_id ? '<span class="pill info">из кабинета</span>' : ''}</span>
+  return `<li><span class="sp"><button class="linkbtn t" data-act="openclient" data-id="${cl.id}">${esc(cl.name)}</button> <span class="mute small">· ${esc(subName(s))}${s.trial ? ' · пробные' : ''} · ${s.days} ${plural(s.days, 'день', 'дня', 'дней')} · ${esc(span)}</span><br><span class="pill ${stc}">${esc(st.t)}</span>${pz}${dlv}${pay}${chgPill(s)}${s.sun ? '<span class="pill info">и в воскресенье</span>' : ''}${s.src === 'cabinet' && !s.prev_id ? '<span class="pill info">из кабинета</span>' : ''}</span>
     <span class="row nw"><b class="num">${money(s.price)}</b>${!s.paid && s.price > 0 ? `<button class="btn sm" data-act="paynote" data-id="${s.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${s.id}">Оплачено</button>` : ''}${renew ? `<button class="btn sm" data-act="renew" data-id="${s.id}">${s.trial ? 'Подписка' : 'Продлить'}</button>` : ''}</span></li>`;
 }
 /** Кнопки «Способ оплаты» — одинаковые в оформлении подписки и при оплате долга. */
@@ -913,7 +923,7 @@ function openClient(id, quiet) {
   ${ss.length > 1 ? dlvBox(ss.map(dlvOf).reduce((a, m) => ({ total: a.total + m.total, ok: a.ok + m.ok, fail: a.fail + m.fail, nomark: a.nomark + m.nomark, left: a.left + m.left }), { total: 0, ok: 0, fail: 0, nomark: 0, left: 0 }), 'Дни питания по всем подпискам') : ''}
   ${ss.length ? `<ul class="list">${ss.map((s) => { const st = subState(s, T); return `<li class="stack">
     <div class="row"><b>${esc(subName(s))}${s.trial ? ' · пробные' : ''}, ${s.days} ${plural(s.days, 'день', 'дня', 'дней')}</b><span class="pill ${st.k === 'on' ? 'ok' : st.k === 'soon' ? 'info' : ''}">${esc(st.t)}</span>${s.src === 'cabinet' ? '<span class="pill info">из кабинета</span>' : ''}</div>
-    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price <= 0 && s.carry > 0 ? s.carry : s.price)}</b>${s.price <= 0 && s.carry > 0 ? `<span class="pill ok">${s.pay_method === 'баланс' ? 'оплачено с баланса' : 'оплачено в прежней подписке'}</span>` : ''}${s.price > 0 && s.carry > 0 ? `<span class="pill info">+${money(s.carry)} с баланса</span>` : ''}${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>${s.collect ? `<span class="pill warn">доплата курьеру ${money(s.collect)}</span>` : ''}` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}${chgPill(s)}</div>
+    ${dlvBox(dlvOf(s))}${renewNote(s, T)}<div class="row"><b class="num">${money(s.price <= 0 && s.carry > 0 ? s.carry : s.price)}</b>${s.price <= 0 && s.carry > 0 ? `<span class="pill ok">${s.pay_method === 'баланс' ? 'оплачено с баланса' : 'оплачено в прежней подписке'}</span>` : ''}${s.price > 0 && s.carry > 0 ? `<span class="pill info">+${money(s.carry)} с баланса</span>` : ''}${s.paid ? `<span class="pill ok">оплачено${s.pay_method ? ', ' + esc(s.pay_method) : ''}</span>${s.collect ? `<span class="pill warn">доплата курьеру ${money(s.collect)}</span>` : ''}` : s.collect ? '<span class="pill warn">наличными курьеру</span>' : s.price > 0 ? '<span class="pill bad">не оплачено</span>' : ''}${chgPill(s)}${s.sun ? '<span class="pill info">и в воскресенье</span>' : ''}</div>
     ${(s.pauses || []).length ? `<div class="small mute">Паузы: ${esc(s.pauses.map(fds).join(', '))}</div>` : ''}${s.note ? `<div class="small mute">${esc(s.note)}</div>` : ''}
     <div class="row">${s.price > 0 ? `<button class="btn sm${s.paid ? '' : ' pri'}" data-act="paysub" data-id="${s.id}">${s.paid ? 'Снять оплату' : 'Отметить оплату'}</button>` : ''}<button class="btn sm" data-act="renew" data-id="${s.id}">Продлить</button><button class="btn sm" data-act="pause" data-id="${s.id}">Пауза</button><button class="btn sm" data-act="sub" data-cid="${id}" data-id="${s.id}">Изменить</button><button class="btn sm danger" data-act="delsub" data-id="${s.id}">Удалить</button></div></li>`; }).join('')}</ul>` : '<p class="mute">Подписок ещё не было.</p>'}</section>
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
@@ -1004,7 +1014,9 @@ function subForm(cid, sid, renewFrom, planPref) {
   const dir = s ? dirOf(s) : renewFrom ? dirOf(renewFrom) : PL[planPref] && !GOAL[cl.goal] && !DIR[dd].plans.includes(planPref) ? GOAL_PLAN[planPref] : dd;
   let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextWork(S.data.today), trial: false };
   const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
-  if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false }; }
+  if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false, sun: !!renewFrom.sun }; }
+  // питание и в воскресенье: спрашиваем, если кухня в воскресенье не работает; у начавшейся подписки поменять нельзя
+  const sunAsk = !isWork('2027-01-03'), sunLock = !!s && s.start <= S.data.today;
   const hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
   const dayOpts = [['t', 'Пробные 2 дня'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
   const isStd = dayOpts.some(([d]) => d === sel0(v));
@@ -1018,6 +1030,7 @@ function subForm(cid, sid, renewFrom, planPref) {
     <label class="f" data-other${isStd ? ' hidden' : ''}>Сколько дней<input name="days_other" inputmode="numeric" value="${isStd ? '' : esc(v.days)}"></label>
     <label class="f">Первый день питания<input type="date" name="start" value="${esc(v.start)}" required></label>
     <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint" id="p-hint"></span></label>
+    ${sunAsk ? `<div class="f wide">Питание в воскресенье<div class="seg" role="radiogroup">${[['0', 'Нет, пн–сб'], ['1', 'Да, и в воскресенье']].map(([k, n]) => `<label class="btn${(v.sun ? '1' : '0') === k ? ' on' : ''}${sunLock ? ' dim' : ''}"><input type="radio" class="vh" name="sun" value="${k}"${(v.sun ? '1' : '0') === k ? ' checked' : ''}${sunLock ? ' disabled' : ''}>${n}</label>`).join('')}</div><span class="hint">${sunLock ? 'Подписка уже идёт — воскресенья не меняются. Нужно иначе — пауза или новая подписка.' : 'Еду на воскресенье привозим в субботу вечером вместе с понедельником; блюда — из другой недели меню. Цена дня та же.'}</span></div>` : ''}
     <div class="wide sub-hint" id="s-hint" data-pauses="${esc((s && s.pauses || []).join(','))}"></div>${hadTrial ? '<p class="wide hint">У клиента уже были пробные дни: второй раз по цене пробных не даём.</p>' : ''}
     ${sid ? '' : `<div class="f wide">Оплата<div class="seg" role="radiogroup">${[['now', 'Оплачено сейчас'], ['courier', 'Наличными курьеру'], ['later', 'Позже'], ...((S.clients.get(cid) || {}).credit > 0 ? [['balance', 'С баланса']] : [])].map(([k, n], i) => `<label class="btn${i === 0 ? ' on' : ''}"><input type="radio" name="pay" value="${k}"${i === 0 ? ' checked' : ''} class="vh">${n}</label>`).join('')}</div></div>
     <div class="f wide" data-paymethod>Способ оплаты${methodSeg('')}</div><p class="wide hint" data-paylater hidden></p>`}
@@ -1058,7 +1071,8 @@ function subHint() {
   const { days } = subDays(f);
   priceHint(f);
   if (!start || !(days > 0)) { el.innerHTML = `<p class="hint">Ближайшая доставка — ${esc(fd(ns.E))} вечером, первый день питания ${esc(fd(ns.D))}.</p>`; return; }
-  const ds = eatDays({ start, days, pauses: (el.dataset.pauses || '').split(',').filter(Boolean), stop_at: null });
+  const sun = !!(f.sun && f.sun.value === '1');
+  const ds = eatDays({ start, days, pauses: (el.dataset.pauses || '').split(',').filter(Boolean), stop_at: null, sun });
   if (!ds.length) { el.innerHTML = '<p class="hint warn-t">Не нашлось рабочих дней — проверьте дату.</p>'; return; }
   const D = ds[0], L = [];
   if (D !== start) L.push(`<p class="hint">${esc(fd(start))} — не рабочий день, питание начнётся ${esc(fd(D))}.</p>`);
@@ -2076,7 +2090,7 @@ document.addEventListener('input', (e) => {
   }
   if (f && t.name === 'price') priceHint(f);
   if (f && t.name === 'pay') payMode(f);
-  if (f && ['days', 'days_other', 'start'].includes(t.name)) subHint();
+  if (f && ['days', 'days_other', 'start', 'sun'].includes(t.name)) subHint();
   if (t.closest('[data-form=body]')) bodyLive();
   if (t.type === 'radio' && t.closest('form')) { for (const r of t.closest('form').querySelectorAll(`input[name="${t.name}"]`)) r.closest('label').classList.toggle('on', r.checked); }
   if (t.name === 'method' && t.form && t.form.dataset.form === 'subpay') { const b = t.value === 'баланс'; for (const x of t.form.querySelectorAll('[data-isbal]')) x.hidden = !b; for (const x of t.form.querySelectorAll('[data-nobal]')) x.hidden = b; }
@@ -2103,6 +2117,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'sub') {
       const d = subDays(f), cid = f.dataset.cid, old = id ? S.subs.get(id) : null;
       const body = { client_id: cid, plan: fdat.plan, goal: fdat.goal || '', days: d.days, start: fdat.start, price: num(fdat.price), note: fdat.note || '', trial: d.trial || (d.other && !!(old && old.trial)) };
+      if (fdat.sun !== undefined) body.sun = fdat.sun === '1'; // у начавшейся подписки поле заблокировано — не шлём
       if (!id) {
         if (fdat.pay === 'now' && body.price > 0 && !fdat.method) { toast('Выберите способ оплаты'); return; }
         body.pay = fdat.pay; if (fdat.pay === 'now') body.method = fdat.method;

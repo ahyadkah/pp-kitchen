@@ -118,3 +118,7 @@ Telegram-канал ¦ Telegram-kanal ¦ Telegram channel
 Ritmo: правильное питание с доставкой в Намангане ¦ Ritmo: Namanganda to‘g‘ri ovqat yetkazib berish ¦ Ritmo: healthy meal delivery in Namangan
 Готовые рационы от {1} до {2} ккал: меню на {3} дней, доставка по Намангану вечером накануне. От {4} сум в день. ¦ {1} dan {2} kkal gacha tayyor ratsionlar: {3} kunlik menyu, Namangan bo‘ylab bir kun oldin kechqurun yetkazib berish. Kuniga {4} so‘mdan. ¦ Ready-made meal plans from {1} to {2} kcal: a {3}-day menu and delivery across Namangan the evening before. From {4} UZS a day.
 Правильное питание ¦ To‘g‘ri ovqatlanish ¦ Healthy eating
+
+# 1.49.0 — питание и в воскресенье
+А в воскресенье? ¦ Yakshanba kuni-chi? ¦ What about Sundays?
+Можно и с воскресеньем — выберите это при оформлении подписки. Еду на воскресенье привезём в субботу вечером вместе с понедельником, блюда — из другой недели меню. Цена дня та же. ¦ Yakshanba bilan ham mumkin — obunani rasmiylashtirishda tanlang. Yakshanba ovqatini shanba kuni kechqurun dushanba bilan birga olib kelamiz, taomlar — menyuning boshqa haftasidan. Kunlik narx o‘sha. ¦ You can include Sundays too — just choose it when you order. We bring Sunday’s food on Saturday evening together with Monday’s, with dishes from the other week of the menu. The daily price is the same.

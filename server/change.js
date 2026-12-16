@@ -125,9 +125,9 @@ function apply(s0, plan, c) {
     }
     const price = paid ? 0 : q.newRem, carry = paid ? q.newRem : 0, method = paid && extra ? 'баланс' : s.pay_method;
     const note = `${line} ${money}${paid ? ` Оплачено: ${fmt(q.oldRem - credit)} сум в подписке «${was}»${extra ? ` и ${fmt(extra)} сум с баланса` : ''}.` : ''}`;
-    db.run(`INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, carry, note, goal, first_eve, src, prev_id, created_at, updated_at)
-      VALUES (?,?,?,?,?,0,?,0,?,?,?,?,?,?,'cabinet',?,?,?)`,
-    sid, s.client_id, plan, q.r, q.D, price, method, !paid && courier ? price : 0, carry, note, dom.GOAL_PLAN[plan] || s.goal, dom.firstEveOf({ start: q.D, days: q.r, stop_at: null }, c), s.id, t, t);
+    db.run(`INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, carry, note, goal, first_eve, src, prev_id, sun, created_at, updated_at)
+      VALUES (?,?,?,?,?,0,?,0,?,?,?,?,?,?,'cabinet',?,?,?,?)`,
+    sid, s.client_id, plan, q.r, q.D, price, method, !paid && courier ? price : 0, carry, note, dom.GOAL_PLAN[plan] || s.goal, dom.firstEveOf({ start: q.D, days: q.r, stop_at: null, sun: s.sun }, c), s.id, s.sun ? 1 : 0, t, t);
     db.run('UPDATE sub_pauses SET sub_id = ? WHERE sub_id = ? AND date >= ?', sid, s.id, q.D);
   }
   const bal = require('./balance');
