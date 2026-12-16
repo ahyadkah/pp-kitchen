@@ -652,3 +652,34 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 .balrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:22px}
 .balrow .btn.mini{margin:-4px 0}
 .seg.balseg{margin-bottom:8px}.seg.balseg .btn{flex:1 1 100%}
+
+/* 1.50.0: шапка программы как в кабинете клиента — язык (глобус и RU/UZ/EN со своим меню), колокольчик, кружок профиля */
+.lsel{font:inherit;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 11px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);flex:none;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;transition:box-shadow .15s}
+.lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;color:var(--mute);transition:transform .18s}
+.lsel:focus-visible,.lsel[aria-expanded=true]{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
+@media (hover:hover){.lsel:hover{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}}
+.lsel[aria-expanded=true] .dn{transform:rotate(180deg);color:var(--brand)}
+.lmenu{width:244px;max-width:calc(100vw - 16px)}
+.lmenu .lm-h{padding:8px 12px 6px;font-size:12.5px;line-height:1.35;color:var(--mute)}
+.lmenu .dd-opt{gap:12px}.lmenu .dd-opt:focus{outline:none;background:color-mix(in srgb,var(--brand) 11%,var(--surface))}
+.lmenu .dd-opt small{font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--mute)}
+.lmenu .dd-opt.sel small{color:inherit}
+.lmenu .dd-opt .i,.lmenu .dd-opt .ck{width:18px;height:18px;flex:none}
+.lmenu.busy{opacity:.6;pointer-events:none}
+.top .topsp{display:none}
+.top .bell{position:relative;flex:none}
+.top .bell .badge{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;font-size:11.5px;padding:0 5px}
+@media (max-width:900px){
+  .top .topsp{display:block;flex:1}
+  .top .me{display:grid;width:40px;height:40px;font-size:14px}
+  .top .lsel{height:40px}
+  .top .bell{width:40px;height:40px}
+}
+/* 1.50.0: вкладки-фильтры как в кабинете — на телефоне одной строкой с прокруткой вбок, а не в три ряда */
+@media (max-width:900px){
+  .tools input[type=search]{flex:1 1 100%;max-width:none}
+  .tools>.seg{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -14px;padding:2px 14px 4px;scroll-padding:0 14px}
+  .tools>.seg::-webkit-scrollbar{display:none}
+  .tools>.seg .btn{flex:none}
+  .head h1{font-size:clamp(26px,7vw,34px)}
+}

@@ -69,6 +69,9 @@ const P = {
   subs: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 15l2.4 2.4 4.6-4.6"/>',
   money: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
+  down: '<path d="M7 10l5 5 5-5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>',
   more: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',
@@ -389,6 +392,10 @@ function render(force) {
     + `<a href="#more" data-act="more"${bk.includes(S.view) ? '' : ' aria-current="page"'}>${ic('more')}<span>Ещё</span></a>`;
   $('.brand .wm').innerHTML = brandWm();
   const me = $('.me'); me.textContent = initials(S.me.name); me.setAttribute('aria-label', `${S.me.name}, ${ROLE[S.me.role]}: меню`);
+  // шапка как в кабинете клиента: язык, колокольчик «нужно внимание» (владельцу: продления и опросы), кружок профиля
+  const lc = $('.top .lsel .lc'); if (lc) lc.textContent = LCODE[I18.lang] || I18.lang.toUpperCase();
+  const bell = $('.top .bell'), bb = bell && $('.badge', bell);
+  if (bell) { bell.hidden = !isOwner(); bb.hidden = !ac; bb.textContent = ac; bell.setAttribute('aria-label', ac ? `Нужно внимание: ${ac}` : 'Нужно внимание'); }
   document.title = `${title} · ${C().brand || 'Ritmo'}`;
   $('.subbar').hidden = !DATED.includes(S.view);
   $('.top .add').hidden = !isOwner();
@@ -456,7 +463,10 @@ function buildShell() {
     <header class="top">
       <a class="brand" href="#today" aria-label="Ritmo — на главную"><span class="wm"></span></a>
       <nav class="nav" aria-label="Разделы"></nav>
+      <span class="sp topsp"></span>
       <button class="btn pri add" data-act="quick">${ic('plus', 's')}<span class="lbl">Добавить</span></button>
+      ${Object.keys(I18.LANGS).length > 1 ? `<button type="button" class="lsel" data-act="langmenu" aria-haspopup="listbox" aria-expanded="false" aria-label="Язык">${ic('globe')}<span class="lc" data-raw></span>${ic('down', 'dn')}</button>` : ''}
+      <button type="button" class="iconbtn bell" data-act="alerts" aria-label="Нужно внимание" hidden>${ic('bell')}<span class="badge" hidden></span></button>
       <button class="me" data-act="more"></button>
     </header>
     <div class="subbar"><div class="datebar"><button class="iconbtn" data-act="dshift" data-n="-1" aria-label="Предыдущий день">${ic('left')}</button>
@@ -654,8 +664,7 @@ function vToday() {
     tiles.push(dirTile(T));
     tiles.push(remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T));
     tiles.push(remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T));
-    const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
-    if (cash.length) tiles.push(`<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>`);
+    const cash = cashTile(T); if (cash) tiles.push(cash);
     tiles.push(debtTile(T));
   }
   if (role === 'courier') {
@@ -1907,6 +1916,63 @@ const VIEWS = { today: vToday, clients: vClients, subs: vSubs, orders: vOrders, 
 function go() { const h = location.hash.slice(1); if (h === 'more') return; S.view = VIEWS[h] ? h : 'today'; closeSheet(); render(true); window.scrollTo(0, 0); }
 function setDate(d) { if (!d) return; S.date = d; render(true); }
 const pending = {}; const ptimers = {};
+/** Наличные, которые курьер получил сегодня и ещё не сдал в кассу. */
+function cashTile(T) {
+  const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
+  return cash.length ? `<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>` : '';
+}
+/** Колокольчик: всё, что считает цифра на нём, — продления, опрос, долги, наличные у курьера (те же блоки, что на главной). */
+function alertsSheet() {
+  const T = S.date;
+  sheet(`<div class="sh"><div><h2 id="sh-title">Нужно внимание</h2><div class="sub">${esc(fd(T))}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  ${cashTile(T)}
+  ${remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T)}
+  ${debtTile(T)}
+  ${remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T)}`);
+}
+/* Язык — кнопка в шапке (глобус и RU, UZ, EN) со своим меню, как в кабинете клиента. */
+const LCODE = { ru: 'RU', uz: 'UZ', uzc: 'ЎЗ', en: 'EN' };
+const LM = { el: null, btn: null };
+function langClose(focusBack) {
+  if (!LM.el) return;
+  LM.el.remove(); LM.el = null;
+  if (LM.btn) { LM.btn.setAttribute('aria-expanded', 'false'); if (focusBack && document.contains(LM.btn)) LM.btn.focus(); }
+  LM.btn = null;
+}
+function langOpen(btn) {
+  if (LM.el) { const same = LM.btn === btn; langClose(); if (same) return; }
+  const m = document.createElement('div');
+  m.className = 'dd-menu lmenu'; m.setAttribute('role', 'listbox'); m.setAttribute('aria-label', I18.tr('Язык программы'));
+  m.innerHTML = `<div class="lm-h">${esc(I18.tr('Язык программы'))}</div>` + Object.entries(I18.LANGS).map(([k, n]) => {
+    const on = k === I18.lang;
+    return `<div class="dd-opt${on ? ' sel' : ''}" role="option" tabindex="-1" aria-selected="${on}" data-l="${k}"><span data-raw lang="${k === 'uzc' ? 'uz-Cyrl' : k}">${esc(n)}</span><small data-raw>${LCODE[k] || k.toUpperCase()}</small>${on ? ic('check', 's') : '<i class="ck"></i>'}</div>`;
+  }).join('');
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = document.documentElement.clientWidth;
+  m.style.top = Math.round(r.bottom + 8) + 'px';
+  m.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))) + 'px';
+  LM.el = m; LM.btn = btn; btn.setAttribute('aria-expanded', 'true');
+  requestAnimationFrame(() => m.classList.add('in'));
+  const cur = m.querySelector('.dd-opt.sel') || m.querySelector('.dd-opt'); if (cur) cur.focus({ preventScroll: true });
+  m.addEventListener('click', (e) => { const o = e.target.closest('.dd-opt'); if (o) langPick(o.dataset.l); });
+  m.addEventListener('keydown', (e) => {
+    const opts = [...m.querySelectorAll('.dd-opt')], i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, i + 1)].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(0, i - 1)].focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (i >= 0) langPick(opts[i].dataset.l); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); langClose(true); }
+    else if (e.key === 'Tab') langClose();
+  });
+}
+async function langPick(l) {
+  if (!I18.LANGS[l]) return;
+  if (l === I18.lang) return langClose(true);
+  if (LM.el) LM.el.classList.add('busy');
+  if (S.me) { try { await api('PUT', '/api/me/lang', { lang: l }); } catch (_) { /* запомним хотя бы на этом телефоне */ } }
+  langClose(); I18.set(l);
+}
+document.addEventListener('pointerdown', (e) => { if (LM.el && !LM.el.contains(e.target) && !(LM.btn && LM.btn.contains(e.target))) langClose(); }, true);
+window.addEventListener('resize', () => langClose());
 function moreSheet() {
   const nav = navFor(), bk = BOTTOM[S.me.role] || [];
   sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -1936,6 +2002,8 @@ document.addEventListener('click', async (e) => {
     }
     case 'askno': { const r = sheetCtx.ask; closeSheet(); if (r) r(null); break; }
     case 'more': moreSheet(); break;
+    case 'alerts': alertsSheet(); break;
+    case 'langmenu': langOpen(el); break;
     case 'quick': quickSheet(); break;
     case 'reloadpage': location.reload(); break;
     case 'logout': try { await api('POST', '/api/auth/logout'); } catch (_) { /* уже вышли */ } location.hash = ''; location.reload(); break;
