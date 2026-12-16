@@ -707,5 +707,4 @@ button.prow,a.prow{cursor:pointer}
 .pout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;padding:15px;border:0;border-radius:22px;background:var(--surface);color:var(--red);font:inherit;font-weight:700;cursor:pointer}
 .pout:active{filter:brightness(.86)}
 .prow>.sp>.linkbtn{justify-self:start;margin-top:4px;padding:4px 0}
-.prow>.sp>.langs{margin-top:8px}
 .prow .neg{color:var(--red);font-weight:700}

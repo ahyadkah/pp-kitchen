@@ -1973,7 +1973,7 @@ async function langPick(l) {
 }
 document.addEventListener('pointerdown', (e) => { if (LM.el && !LM.el.contains(e.target) && !(LM.btn && LM.btn.contains(e.target))) langClose(); }, true);
 window.addEventListener('resize', () => langClose());
-/** «Ещё» = профиль, как в кабинете клиента: шапка с инициалами, разделы строками со стрелкой, язык, пароль, выход. */
+/** «Ещё» = профиль, как в кабинете клиента: шапка с инициалами, разделы строками со стрелкой, пароль, выход (язык — в шапке). */
 const MORE_SUB = { orders: 'Офисы, предзаказы, Uzum Tezkor', kitchen: 'Что готовить и наклейки на коробки', delivery: 'Маршрут курьера на вечер', pool: 'Витрина в Ocean', settings: 'Цены, график, команда и резервные копии' };
 function moreSheet() {
   const me = S.me, bk = BOTTOM[me.role] || [], items = navFor().filter(([k]) => !bk.includes(k));
@@ -1982,10 +1982,7 @@ function moreSheet() {
   sheet(`<div class="phead"><span class="pava" data-raw>${esc(initials(me.name))}</span><div class="sp"><h2 id="sh-title" data-raw>${esc(me.name)}</h2><div class="sub"><span>${esc(ROLE[me.role] || '')}</span>${ph ? ` · <span class="nw" data-raw>${esc(ph)}</span>` : ''}</div></div>
       <button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
     ${items.length ? `<div class="plist">${items.map(([k, n]) => row('a', `href="#${k}"`, k, n, MORE_SUB[k] || '')).join('')}</div>` : ''}
-    <div class="plist">
-      ${Object.keys(I18.LANGS).length > 1 ? `<div class="prow top"><span class="pic">${ic('globe')}</span><span class="sp"><b>Язык программы</b>${langBar()}</span></div>` : ''}
-      ${row('button', 'type="button" data-act="password"', 'key', 'Сменить пароль', '')}
-    </div>
+    <div class="plist">${row('button', 'type="button" data-act="password"', 'key', 'Сменить пароль', '')}</div>
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти</button>
     ${verLine(' mt')}`);
 }
