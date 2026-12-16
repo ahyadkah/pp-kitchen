@@ -76,7 +76,7 @@ test('узбекская и английская версии переведен
     assert.ok(r.body.includes(`href="https://app.test/my?plan=bal&lang=${l}"`));
   }
   assert.ok((await get('/en')).body.includes('from 69,000 UZS a day'));
-  assert.ok((await get('/en')).body.includes('<b>95,000</b>'), 'цены в списке — по-английски');
+  assert.ok((await get('/en')).body.includes('<b>99,000</b>'), 'цены в списке — по-английски');
   assert.ok((await get('/uz')).body.includes('kuniga 69 000 so‘mdan'));
 });
 

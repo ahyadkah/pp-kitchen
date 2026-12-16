@@ -166,7 +166,7 @@ test('рацион дешевле — разница на баланс; бала
   assert.equal(shop.credit, credit);
   const b = await a2('POST', '/api/my/buy', { plan: 'bal', days: 12, start: '2027-03-01', provider: 'cash' });
   assert.equal(b.status, 200, JSON.stringify(b.body));
-  const list = Math.round(95000 * 12 * 0.93 / 100) * 100;
+  const list = Math.round(99000 * 12 * 0.93 / 100) * 100;
   assert.equal(b.body.credit, credit); assert.equal(b.body.due, list - credit);
   const ns = subOf(b.body.sub_id);
   assert.equal(ns.price, list - credit); assert.equal(ns.collect, list - credit);

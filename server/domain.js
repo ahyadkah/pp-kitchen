@@ -23,7 +23,7 @@ const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 const ROLLS = ['plain', 'band', 'window'];
 const DEF_CFG = {
   brand: 'Ritmo',
-  prices: { mini: 69000, lite: 79000, bal: 95000, bal2: 109000, sport: 125000, max: 139000, mass: 155000, ou: 52000, brk: 35000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
+  prices: { mini: 69000, lite: 79000, bal: 99000, bal2: 109000, sport: 129000, max: 139000, mass: 159000, ou: 55000, brk: 35000, lunch: 35000, snack: 15000, kids: 15000, iftar: 35000 },
   disc: { 6: 3, 12: 7, 24: 12 },
   trialPct: 22, // пробные 2 дня: скидка от цены рациона, один раз на клиента
   // Ritmo Start, Lite, Balance, Standard, Pro, Max, Ultra, Duo (обед + ужин), Morning (завтрак + перекус).
