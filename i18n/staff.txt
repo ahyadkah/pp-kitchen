@@ -868,3 +868,7 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 Нужно внимание: {1} ¦ E’tibor talab qiladi: {1} ¦ Needs attention: {1}
 Курьер получил наличными ¦ Kuryer naqd pul oldi ¦ Courier collected cash
 Принять в кассу ¦ Kassaga qabul qilish ¦ Accept into the till
+# 1.51.0 — «Ещё» как профиль в кабинете
+Офисы, предзаказы, Uzum Tezkor ¦ Ofislar, oldindan buyurtmalar, Uzum Tezkor ¦ Offices, pre-orders, Uzum Tezkor
+Что готовить и наклейки на коробки ¦ Nima tayyorlash va qutilarga yorliqlar ¦ What to cook and box labels
+Маршрут курьера на вечер ¦ Kuryerning kechki marshruti ¦ Courier’s evening route

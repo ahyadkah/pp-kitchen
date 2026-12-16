@@ -74,6 +74,7 @@ const P = {
   vol: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
   mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   food: '<path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 /** Логотип — как в программе: в шапке надпись «ritmo.», на экране входа — ещё и значок «r». */
@@ -753,7 +754,7 @@ document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'sh
   if (e.target && e.target.id === 'sh-body') { clearTimeout(figT); figs(false); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 500); } }, { passive: true, capture: true });
 document.addEventListener('touchend', () => { clearTimeout(figT); figT = setTimeout(() => { if (!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) figs(true); }, 700); }, { passive: true });
 function profileSheet() {
-  const c = S.d.client, addr = [c.district, c.addr].filter(Boolean).join(', '), snd = window.RtSound ? RtSound.on : null;
+  const c = S.d.client, addr = [c.district, c.addr].filter(Boolean).join(', '), snd = window.RtSound ? RtSound.on : null, cr = (S.d.balance && S.d.balance.credit) || 0;
   const go1 = (tag, attrs, icon, title, sub, raw) => `<${tag} class="prow" ${attrs}><span class="pic">${ic(icon)}</span><span class="sp"><b>${title}</b>${sub ? `<span class="small mute"${raw ? ' data-raw' : ''}>${sub}</span>` : ''}</span>${ic('right', 's')}</${tag}>`;
   sheet(`<div class="phead"><span class="pava" data-raw>${esc(initials(c.name))}</span><div class="sp"><h2 id="sh-title" data-raw>${esc(c.name)}</h2><div class="sub">${esc(S.d.phone)}</div></div>
       <button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -762,6 +763,7 @@ function profileSheet() {
       ${c.excl ? `<div class="prow top"><span class="pic">${ic('food')}</span><span class="sp"><span class="small mute">Не едите</span><b data-raw>${esc(c.excl)}</b></span></div>` : ''}
       <p class="pnote">Чтобы изменить адрес или исключить продукты, напишите нам — поменяем.</p></div>` : ''}
     <div class="plist">
+      ${go1('button', 'type="button" data-tab="bal"', 'wallet', 'Баланс', `<span>На балансе:</span> <span class="nw${cr < 0 ? ' neg' : ''}">${sum(cr)}</span>`)}
       ${FIT ? go1('button', 'type="button" data-act="f-edit-profile"', 'fit', 'Мои данные и норма', 'Рост, вес, цель, калории и белок') : ''}
       ${snd !== null ? `<div class="prow top"><span class="pic">${ic(snd ? 'vol' : 'mute')}</span><span class="sp"><b>Звуки</b><span class="small mute">Подход, отдых, конец тренировки, белок добран, еда записана, оплата</span>${isIOS ? '<span class="small mute">На iPhone звук слышно, если боковой переключатель не в беззвучном режиме.</span>' : ''}${snd ? '<button class="linkbtn small" type="button" data-act="sndtest">Послушать</button>' : ''}</span>${sw(snd, 'snd', 'Звуки')}</div>` : ''}
       ${go1('button', 'type="button" data-tab="inbox"', 'bell', 'Уведомления', 'Настраиваются в разделе Новости')}

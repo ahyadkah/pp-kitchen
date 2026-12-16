@@ -683,3 +683,29 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
   .tools>.seg .btn{flex:none}
   .head h1{font-size:clamp(26px,7vw,34px)}
 }
+/* 1.51.0: профиль — общий вид для кабинета и программы («Ещё» = профиль) */
+.plist{background:var(--surface);border-radius:22px;padding:2px 16px;margin-top:12px}
+.card .plist{background:none;padding:0;margin-top:6px;border-radius:0}
+.prow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 0;background:none;border:0;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:default}
+button.prow,a.prow{cursor:pointer}
+.prow+.prow{border-top:1px solid var(--line)}
+.prow.top{align-items:flex-start}
+.prow>.sp{display:grid;gap:3px;min-width:0}
+.prow>.sp b{font-weight:700;line-height:1.3}
+.prow>.sp .small{line-height:1.4}
+.prow>svg{flex:none;opacity:.45}
+.prow .steps{margin:6px 0 0;padding-left:18px}
+.pic{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand)}
+.pic svg{width:20px;height:20px}
+.pnote{margin:0 0 12px;padding-top:12px;border-top:1px solid var(--line);font-size:13.5px;color:var(--mute);line-height:1.45}
+.phead{display:flex;align-items:center;gap:14px}
+.phead h2{margin:0;font-size:22px;line-height:1.2}
+.phead .sub{color:var(--mute);font-size:15px;margin-top:3px}
+.pava{flex:none;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#b5e36b;color:#163a1a;font-weight:800;font-size:21px;letter-spacing:.02em}
+.ptip{display:flex;gap:10px;align-items:flex-start;margin:14px 2px 0;font-size:13.5px;line-height:1.45;color:var(--mute)}
+.ptip svg{flex:none;margin-top:2px}
+.pout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px;padding:15px;border:0;border-radius:22px;background:var(--surface);color:var(--red);font:inherit;font-weight:700;cursor:pointer}
+.pout:active{filter:brightness(.86)}
+.prow>.sp>.linkbtn{justify-self:start;margin-top:4px;padding:4px 0}
+.prow>.sp>.langs{margin-top:8px}
+.prow .neg{color:var(--red);font-weight:700}

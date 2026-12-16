@@ -1973,13 +1973,24 @@ async function langPick(l) {
 }
 document.addEventListener('pointerdown', (e) => { if (LM.el && !LM.el.contains(e.target) && !(LM.btn && LM.btn.contains(e.target))) langClose(); }, true);
 window.addEventListener('resize', () => langClose());
+/** «Ещё» = профиль, как в кабинете клиента: шапка с инициалами, разделы строками со стрелкой, язык, пароль, выход. */
+const MORE_SUB = { orders: 'Офисы, предзаказы, Uzum Tezkor', kitchen: 'Что готовить и наклейки на коробки', delivery: 'Маршрут курьера на вечер', pool: 'Витрина в Ocean', settings: 'Цены, график, команда и резервные копии' };
 function moreSheet() {
-  const nav = navFor(), bk = BOTTOM[S.me.role] || [];
-  sheet(`<div class="sh"><div><h2 id="sh-title" data-raw>${esc(S.me.name)}</h2><div class="sub">${esc(ROLE[S.me.role])} · ${esc(C().brand)}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-  <div class="stack">${nav.filter(([k]) => !bk.includes(k)).map(([k, n]) => `<a class="btn block" href="#${k}">${ic(k, 's')}${n}</a>`).join('')}
-  <button class="btn block" data-act="password">${ic('key', 's')}Сменить пароль</button><button class="btn block danger" data-act="logout">${ic('logout', 's')}Выйти</button></div>
-  <div class="mt"><div class="small mute">Язык программы</div>${langBar()}</div>${verLine(' mt')}`);
+  const me = S.me, bk = BOTTOM[me.role] || [], items = navFor().filter(([k]) => !bk.includes(k));
+  const ph = me.phone ? (uzPhone(me.phone) ? phoneMask(me.phone).v : String(me.phone)) : '';
+  const row = (tag, attrs, icon, title, sub) => `<${tag} class="prow" ${attrs}><span class="pic">${ic(icon)}</span><span class="sp"><b>${title}</b>${sub ? `<span class="small mute">${sub}</span>` : ''}</span>${ic('right', 's')}</${tag}>`;
+  sheet(`<div class="phead"><span class="pava" data-raw>${esc(initials(me.name))}</span><div class="sp"><h2 id="sh-title" data-raw>${esc(me.name)}</h2><div class="sub"><span>${esc(ROLE[me.role] || '')}</span>${ph ? ` · <span class="nw" data-raw>${esc(ph)}</span>` : ''}</div></div>
+      <button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    ${items.length ? `<div class="plist">${items.map(([k, n]) => row('a', `href="#${k}"`, k, n, MORE_SUB[k] || '')).join('')}</div>` : ''}
+    <div class="plist">
+      ${Object.keys(I18.LANGS).length > 1 ? `<div class="prow top"><span class="pic">${ic('globe')}</span><span class="sp"><b>Язык программы</b>${langBar()}</span></div>` : ''}
+      ${row('button', 'type="button" data-act="password"', 'key', 'Сменить пароль', '')}
+    </div>
+    <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти</button>
+    ${verLine(' mt')}`);
 }
+// раздел, который уже открыт: адрес не меняется, поэтому окно закрываем сами
+document.addEventListener('click', (e) => { const l = e.target.closest && e.target.closest('#sh-body a.prow[href^="#"]'); if (l && l.getAttribute('href') === location.hash) closeSheet(); });
 function quickSheet() {
   sheet(`<div class="sh"><h2 id="sh-title">Добавить</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
   <div class="stack"><button class="btn block" data-act="client">${ic('clients', 's')}Клиента</button><button class="btn block" data-act="order">${ic('orders', 's')}Разовый заказ</button><button class="btn block" data-act="exp">${ic('money', 's')}Расход</button><button class="btn block" data-act="payin">${ic('plus', 's')}Поступление</button></div>`);
