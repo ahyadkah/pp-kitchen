@@ -300,7 +300,7 @@ function shopOf(cl, c, subs) {
       price: Object.fromEntries([...(hadTrial ? [] : [['t', priceOf(c, k, 2, true)]]), ...TERMS.map((d) => [d, priceOf(c, k, d, false)])]) })).filter((p) => p.day > 0),
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],
     starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), credit: cl.credit || 0, currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
-    sunOff: !c.workdays.includes(0), sun: subs.length ? !!subs[0].sun : false, // спросить про воскресенье; продление — как в прошлой подписке
+    sun: subs.length ? !!subs[0].sun : c.workdays.includes(0), // с воскресеньями или без: продление — как в прошлой подписке
   };
 }
 /** GET /api/my/geo/reverse?lat=&lng= — улица и дом по точке на карте (при регистрации). Не чаще 20 раз за 10 минут на номер:
@@ -326,11 +326,12 @@ function buy(ctx) {
   if (!trial && !TERMS.includes(days)) throw err.validation('Выберите 6, 12 или 24 дня', { days: 'enum' });
   if (trial && db.get('SELECT 1 FROM subs WHERE client_id = ? AND trial = 1 AND deleted_at IS NULL', cl.id)) throw err.validation('Пробные дни уже были — выберите подписку на 6, 12 или 24 дня');
   const start = V.date(b, 'start', { label: 'Первый день' });
-  const sun = V.bool(b, 'sun', false) ? 1 : 0; // и в воскресенье: еду на воскресенье везём в субботу вечером
+  const sun = V.bool(b, 'sun', c.workdays.includes(0)) ? 1 : 0; // с воскресеньями: еду на воскресенье везём в субботу вечером
   const ms = minStart(c);
   if (start < ms) throw err.validation(`Ближайший первый день — ${dom.dmy(ms)}`, { start: 'min' });
   if (start > time.addDays(T, MAX_AHEAD)) throw err.validation(`Первый день — не позже чем через ${MAX_AHEAD} дней`, { start: 'max' });
   if (!c.workdays.includes(wdOf(start))) throw err.validation('В этот день мы не готовим — выберите другой', { start: 'workday' });
+  if (!sun && wdOf(start) === 0) throw err.validation('Вы выбрали питание без воскресений — выберите первым днём другой день', { start: 'sunday' });
   const list = priceOf(c, plan, days, trial);
   if (!(list > 0)) throw err.validation('Цена не задана — позвоните нам');
   // баланс зачитываем в оплату; в минусе — сначала пополнить; хватает — оформляем без оплаты

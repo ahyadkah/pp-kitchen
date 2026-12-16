@@ -429,6 +429,12 @@ function buyState() {
   if (!sh.starts.some((s) => s.d === B.start)) B.start = sh.start;
   return B;
 }
+/** Первые дни на выбор: без воскресений — воскресенье первым днём не предлагаем. */
+function startOpts(B) {
+  const list = S.d.shop.starts.filter((x) => B.sun || wd(x.d) !== 0);
+  if (!list.some((x) => x.d === B.start) && list.length) B.start = (list.find((x) => x.d > B.start) || list[0]).d;
+  return list.map((x) => `<option value="${x.d}"${x.d === B.start ? ' selected' : ''}>${esc(`${WD[wd(x.d)]}, ${fdl(x.d)}`)}</option>`).join('');
+}
 const eveTxt = (E) => { const T = S.d.today; return E === T ? 'сегодня вечером' : E === addD(T, 1) ? 'завтра вечером' : `${WD[wd(E)]}, ${fdl(E)}, вечером`; };
 /** Под выбором первого дня: когда привезём и до какого часа можно заказать на завтра. */
 function eveHint(B) {
@@ -452,8 +458,8 @@ function vBuy() {
       ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
     <section class="card"><h2>2. Сколько дней</h2><div class="seg terms" id="terms">${terms(B)}</div>
       <p class="hint">Чем дольше, тем выгоднее.</p>
-      ${sh.sunOff ? `<h3>Питание и в воскресенье?</h3>${seg('sun', [['0', 'Без воскресений', 'с понедельника по субботу'], ['1', 'С воскресеньями', 'каждый день']], B.sun ? '1' : '0', 'sunseg')}
-      <p class="hint">Еду на воскресенье привезём в субботу вечером вместе с понедельником, блюда — из другой недели меню. Цена дня та же: подписка просто пойдёт без перерыва.</p>` : ''}</section>
+      ${sh.sun !== undefined ? `<h3>Питание и в воскресенье?</h3>${seg('sun', [['0', 'Без воскресений', 'с понедельника по субботу'], ['1', 'С воскресеньями', 'каждый день']], B.sun ? '1' : '0', 'sunseg')}
+      <p class="hint">Еду на воскресенье привезём в субботу вечером вместе с понедельником. Цена дня та же: с воскресеньями подписка просто идёт без перерыва.</p>` : ''}</section>
     ${S.d.client.addr ? '' : `<section class="card"><h2>Куда привозить</h2><div class="form">
       <div class="f wide geo" data-geo><span>Ваш дом на карте<span class="hint"> — курьер приедет прямо к воротам</span></span>
         <div class="geo-box"><div class="geo-st" data-geo-st>${geoStTxt(null)}</div>
@@ -464,7 +470,7 @@ function vBuy() {
       <label class="f wide">Адрес<input name="addr" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
       <label class="f wide">Ориентир<input name="mark" placeholder="Подъезд, этаж, рядом с…"></label></div></section>`}
     <section class="card"><h2>3. Первый день питания</h2>
-      <label class="f"><span class="vh-t">Первый день</span><select name="start">${sh.starts.map((x) => `<option value="${x.d}"${x.d === B.start ? ' selected' : ''}>${esc(`${WD[wd(x.d)]}, ${fdl(x.d)}`)}</option>`).join('')}</select></label>
+      <label class="f"><span class="vh-t">Первый день</span><select name="start">${startOpts(B)}</select></label>
       <p class="hint" id="eve-hint">${esc(eveHint(B))}</p></section>
     <section class="tile deep total" id="buy-sum">${buySum(B)}</section>
     <section class="card"><h2>4. Оплата</h2><div id="buy-pay">${payBtns(B)}</div></section>
@@ -519,7 +525,7 @@ function buySum(B) {
     <div class="sub">«${esc(p.name)}» · ${t.trial ? 'пробные 2 дня' : dn(t.days)} · ≈${sum(Math.round(total / t.days / 100) * 100)} в день</div>
     ${cr ? `<div class="sub balline"><span>С баланса:</span> <b>−${sum(cr)}</b><br><span>К оплате:</span> <b>${sum(total - cr)}</b></div>` : ''}
     ${st ? `<div class="sub">Первый день — ${esc(fdl(st.d))}, первая доставка — ${esc(st.eve === S.d.today ? 'сегодня' : fdl(st.eve))} с 19:00 до 22:00</div>` : ''}
-    ${sh.sunOff ? `<div class="sub">${B.sun ? 'Каждый день, и в воскресенье' : 'С понедельника по субботу'}</div>` : ''}`;
+    <div class="sub">${B.sun ? 'Каждый день, и в воскресенье' : 'С понедельника по субботу'}</div>`;
 }
 /** Хватает ли баланса на подписку целиком / в минусе ли он. */
 function buyBal(B) {
@@ -867,7 +873,10 @@ document.addEventListener('change', async (e) => {
     const rec = $('.tile.rec'); if (rec) rec.outerHTML = advice();
   }
   if (t.name === 'term') { B.term = t.value; for (const l of $$('#terms label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
-  if (t.name === 'sun') { B.sun = t.value === '1'; for (const l of $$('.sunseg label', f)) l.classList.toggle('on', l.querySelector('input').checked); }
+  if (t.name === 'sun') {
+    B.sun = t.value === '1'; for (const l of $$('.sunseg label', f)) l.classList.toggle('on', l.querySelector('input').checked);
+    const sel = f.elements.start; if (sel) { sel.innerHTML = startOpts(B); B.start = sel.value; $('#eve-hint').textContent = eveHint(B); }
+  }
   if (t.name === 'start') { B.start = t.value; $('#eve-hint').textContent = eveHint(B); }
   $('#buy-sum').innerHTML = buySum(B);
   const bp = $('#buy-pay'); if (bp) bp.innerHTML = payBtns(B);

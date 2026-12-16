@@ -554,3 +554,5 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Каждый день, и в воскресенье ¦ Har kuni, yakshanba ham ¦ Every day, Sundays included
 С понедельника по субботу ¦ Dushanbadan shanbagacha ¦ Monday to Saturday
 Питание и в воскресенье — привозим в субботу вечером ¦ Yakshanba kuni ham ovqat — shanba kuni kechqurun olib kelamiz ¦ Sundays included — we deliver on Saturday evening
+Еду на воскресенье привезём в субботу вечером вместе с понедельником. Цена дня та же: с воскресеньями подписка просто идёт без перерыва. ¦ Yakshanba ovqatini shanba kuni kechqurun dushanba bilan birga olib kelamiz. Kunlik narx o‘sha: yakshanba bilan obuna shunchaki tanaffussiz davom etadi. ¦ We’ll bring Sunday’s food on Saturday evening together with Monday’s. The daily price is the same: with Sundays your subscription simply runs without a break.
+Вы выбрали питание без воскресений — выберите первым днём другой день ¦ Siz yakshanbasiz ovqatni tanladingiz — birinchi kun sifatida boshqa kunni tanlang ¦ You chose meals without Sundays — pick another first day

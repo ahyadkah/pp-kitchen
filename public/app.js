@@ -229,8 +229,8 @@ function deliveredOn(D) {
   for (let i = 1; i <= 7; i++) { const E = addD(n, -i); if (eveDates(E).includes(n)) return E < D ? E : addD(D, -1); }
   return addD(D, -1);
 }
-/** День питания подписки: рабочий день кухни, а с «и в воскресенье» — ещё воскресенье. */
-const eatsOn = (s, d) => isWork(d) || (!!s.sun && wd(d) === 0);
+/** День питания подписки: рабочий день кухни; воскресенье — только у подписок «с воскресеньями» (как eatsOn на сервере). */
+const eatsOn = (s, d) => (wd(d) === 0 ? !!s.sun : isWork(d));
 /** Вечер доставки дня питания подписки. Новую подписку на завтра, если её день по графику уже отвезли,
     везём в вечер оформления (s.fe — первая доставка, её считает сервер). */
 function evOf(s, d) { const E = deliveredOn(d); return s.fe && d > s.fe && (!E || E < s.fe) ? s.fe : E; }
@@ -1015,8 +1015,9 @@ function subForm(cid, sid, renewFrom, planPref) {
   let v = s || { plan: PL[planPref] ? planPref : dirPlan(cl, dir).k, days: 12, start: nextWork(S.data.today), trial: false };
   const sel0 = (x) => (x.trial && x.days === 2 ? 't' : x.days);
   if (renewFrom) { const st = subState(renewFrom, S.date); let n = addD(st.last || S.data.today, 1); for (let i = 0; i < 7 && !isWork(n); i++) n = addD(n, 1); const ns = nextStart(S.data.today).D; v = { plan: renewFrom.plan, days: renewFrom.trial ? 12 : renewFrom.days, start: n > ns ? n : ns, trial: false, sun: !!renewFrom.sun }; }
-  // питание и в воскресенье: спрашиваем, если кухня в воскресенье не работает; у начавшейся подписки поменять нельзя
-  const sunAsk = !isWork('2027-01-03'), sunLock = !!s && s.start <= S.data.today;
+  // с воскресеньями или без — выбор клиента; новая — как работает кухня; у начавшейся подписки поменять нельзя
+  if (!s && !renewFrom) v.sun = C().workdays.includes(0);
+  const sunAsk = true, sunLock = !!s && s.start <= S.data.today;
   const hadTrial = clientSubs(cid).some((x) => x.trial && x.id !== sid);
   const dayOpts = [['t', 'Пробные 2 дня'], [6, '6 дней'], [12, '12 дней'], [24, '24 дня']];
   const isStd = dayOpts.some(([d]) => d === sel0(v));
@@ -1030,7 +1031,7 @@ function subForm(cid, sid, renewFrom, planPref) {
     <label class="f" data-other${isStd ? ' hidden' : ''}>Сколько дней<input name="days_other" inputmode="numeric" value="${isStd ? '' : esc(v.days)}"></label>
     <label class="f">Первый день питания<input type="date" name="start" value="${esc(v.start)}" required></label>
     <label class="f">Цена, сум<input name="price" inputmode="numeric" value="${esc(nf(s ? s.price : subPrice(v.plan, v.days, v.trial)))}"><span class="hint" id="p-hint"></span></label>
-    ${sunAsk ? `<div class="f wide">Питание в воскресенье<div class="seg" role="radiogroup">${[['0', 'Нет, пн–сб'], ['1', 'Да, и в воскресенье']].map(([k, n]) => `<label class="btn${(v.sun ? '1' : '0') === k ? ' on' : ''}${sunLock ? ' dim' : ''}"><input type="radio" class="vh" name="sun" value="${k}"${(v.sun ? '1' : '0') === k ? ' checked' : ''}${sunLock ? ' disabled' : ''}>${n}</label>`).join('')}</div><span class="hint">${sunLock ? 'Подписка уже идёт — воскресенья не меняются. Нужно иначе — пауза или новая подписка.' : 'Еду на воскресенье привозим в субботу вечером вместе с понедельником; блюда — из другой недели меню. Цена дня та же.'}</span></div>` : ''}
+    ${sunAsk ? `<div class="f wide">Питание в воскресенье<div class="seg" role="radiogroup">${[['0', 'Нет, пн–сб'], ['1', 'Да, и в воскресенье']].map(([k, n]) => `<label class="btn${(v.sun ? '1' : '0') === k ? ' on' : ''}${sunLock ? ' dim' : ''}"><input type="radio" class="vh" name="sun" value="${k}"${(v.sun ? '1' : '0') === k ? ' checked' : ''}${sunLock ? ' disabled' : ''}>${n}</label>`).join('')}</div><span class="hint">${sunLock ? 'Подписка уже идёт — воскресенья не меняются. Нужно иначе — пауза или новая подписка.' : `Еду на воскресенье привозим в субботу вечером вместе с понедельником. Цена дня та же.${C().workdays.includes(0) ? '' : ' Блюда — из другой недели меню.'}`}</span></div>` : ''}
     <div class="wide sub-hint" id="s-hint" data-pauses="${esc((s && s.pauses || []).join(','))}"></div>${hadTrial ? '<p class="wide hint">У клиента уже были пробные дни: второй раз по цене пробных не даём.</p>' : ''}
     ${sid ? '' : `<div class="f wide">Оплата<div class="seg" role="radiogroup">${[['now', 'Оплачено сейчас'], ['courier', 'Наличными курьеру'], ['later', 'Позже'], ...((S.clients.get(cid) || {}).credit > 0 ? [['balance', 'С баланса']] : [])].map(([k, n], i) => `<label class="btn${i === 0 ? ' on' : ''}"><input type="radio" name="pay" value="${k}"${i === 0 ? ' checked' : ''} class="vh">${n}</label>`).join('')}</div></div>
     <div class="f wide" data-paymethod>Способ оплаты${methodSeg('')}</div><p class="wide hint" data-paylater hidden></p>`}

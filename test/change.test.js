@@ -344,7 +344,7 @@ test('питание и в воскресенье: дни подряд, еда �
   const a6 = agent();
   await signIn(a6, '+998 90 777 88 99');
   const shop = (await a6('GET', '/api/my')).body.shop;
-  assert.equal(shop.sunOff, true);
+  assert.equal(shop.sun, true); // продление — как в последней подписке (с воскресеньями)
   await owner('POST', `/api/clients/${id}/balance`, { amount: 5000000 });
   const r = await a6('POST', '/api/my/buy', { plan: 'max', days: 12, start: '2027-03-01', sun: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -358,4 +358,31 @@ test('питание и в воскресенье: дни подряд, еда �
   db.tx(() => change.apply(s0, 'max', c));
   const nx = subOf(subOf(b).next_id || b);
   assert.equal(nx.sun, 1);
+});
+
+test('кухня работает и в воскресенье: подписка «без воскресеньев» их пропускает, «с воскресеньями» — нет; старая форма — как кухня', async () => {
+  const c0 = dom.cfg();
+  const keep = (db.get("SELECT value FROM settings WHERE key = 'cfg'") || {}).value;
+  const c = { ...c0, workdays: [0, 1, 2, 3, 4, 5, 6], delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [0, 1] }] };
+  db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(c), time.nowIso());
+  try {
+    const id = (await owner('POST', '/api/clients', { first_name: 'Зарина', phone: '+998 93 111 22 33', addr: 'ул. Навои, 2' })).body.id;
+    const no = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 8, start: '2027-02-08', price: 800000, pay: 'later', sun: false })).body.id;
+    const yes = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 8, start: '2027-02-08', price: 800000, pay: 'later', sun: true })).body.id;
+    const old = (await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 8, start: '2027-02-08', price: 800000, pay: 'later' })).body.id;
+    const cc = dom.cfg();
+    assert.deepEqual(dom.eatDaysOf(subOf(no), cc).slice(-3), ['2027-02-13', '2027-02-15', '2027-02-16']);
+    assert.deepEqual(dom.eatDaysOf(subOf(yes), cc).slice(-3), ['2027-02-13', '2027-02-14', '2027-02-15']);
+    assert.equal(subOf(old).sun, 1); // форма без вопроса — как работает кухня
+    // меню и доставка воскресенья — по графику (суббота везёт воскресенье и понедельник)
+    assert.equal(dom.schedEveOf('2027-02-14', cc), '2027-02-13');
+    assert.deepEqual(dom.bagOf(subOf(yes), '2027-02-13', cc), { days: 2, meals: 10 });
+    assert.deepEqual(dom.bagOf(subOf(no), '2027-02-13', cc), { days: 1, meals: 5 });
+    // кабинет: по умолчанию — с воскресеньями; без них воскресенье первым днём выбрать нельзя
+    const a7 = agent(); await signIn(a7, '+998 93 111 22 33');
+    await owner('POST', `/api/clients/${id}/balance`, { amount: 9000000 });
+    const r1 = await a7('POST', '/api/my/buy', { plan: 'bal', days: 6, start: '2027-03-07', sun: false });
+    assert.equal(r1.status, 400); assert.match(r1.body.error.message, /без воскресений/);
+    assert.equal((await a7('POST', '/api/my/buy', { plan: 'bal', days: 6, start: '2027-03-07', sun: true })).status, 200);
+  } finally { db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", keep || '{}'); }
 });

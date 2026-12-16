@@ -442,6 +442,7 @@ function createSub(me, body) {
   owner(me);
   const c = client(V.id(body, 'client_id', { label: 'Клиент' }));
   const f = subFields(body);
+  if (body.sun === undefined) f.sun = cfg().workdays.includes(0) ? 1 : 0; // старая форма без вопроса — как работает кухня
   const pay = V.oneOf(body, 'pay', ['now', 'courier', 'later', 'balance'], { label: 'Оплата', def: 'later' });
   const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' });
   return db.tx(() => {
@@ -628,8 +629,9 @@ function eveDatesOf(E, c) {
   if (!r) return [];
   return r.days.map((w) => { let d = time.addDays(E, 1); for (let i = 0; i < 7 && wdOf(d) !== w; i++) d = time.addDays(d, 1); return d; }).sort();
 }
-/** День питания для подписки: рабочий день кухни, а у тех, кто выбрал «и в воскресенье» (s.sun), — ещё и воскресенье. */
-const eatsOn = (s, d, c) => c.workdays.includes(wdOf(d)) || (!!(s && s.sun) && wdOf(d) === 0);
+/** День питания для подписки: рабочий день кухни; воскресенье — только у тех, кто его выбрал (s.sun),
+    даже если кухня в воскресенье работает. Если по настройкам воскресенье выходной — везём его в субботу (schedEveOf). */
+const eatsOn = (s, d, c) => (wdOf(d) === 0 ? !!(s && s.sun) : c.workdays.includes(wdOf(d)));
 /** Дни питания подписки — как в программе: рабочие дни (и воскресенья, если выбраны) с начала, без пауз, до остановки. */
 function eatDaysOf(s, c) {
   const pz = new Set(db.all('SELECT date FROM sub_pauses WHERE sub_id = ?', s.id || '').map((p) => p.date));
