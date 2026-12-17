@@ -1,7 +1,7 @@
 'use strict';
 // Сайт ritmo-food.uz — одна страница на трёх языках (/ — русский, /uz, /en). Цены, рационы, калории
 // и меню недели берутся из той же базы, что видит программа: владелец меняет цену — сайт показывает новую.
-// «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmo-app.uz/my).
+// «Заказать питание» и «Войти» ведут в личный кабинет на адресе программы (ritmo-app.uz).
 // Тексты написаны по-русски; узбекский и английский — из словарей i18n/*.txt (server/i18n.js).
 const dom = require('./domain');
 const cabinet = require('./cabinet');
@@ -153,9 +153,9 @@ function render(lang, o) {
   const { asset, app, site, q } = o;
   const D = data();
   const T = (s) => esc(I.tr(s, lang)).replace(/\+\d+…\+\d+ °C/g, (m) => `<span class="nw">${m}</span>`).replace(/(\d) (дня|дней|день|kun|kunlik|days?)\b/g, '$1\u00a0$2');
-  const order = (k) => `${app}/my?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
+  const order = (k) => `${app}/?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
   const N = (v) => (lang === 'en' ? nf(v).replace(/\u00a0/g, ',') : nf(v)); // число вне переводимой фразы
-  const login = `${app}/my?lang=${lang}`;
+  const login = `${app}/?lang=${lang}`;
   const P = pick(q || {}, D.c);
   const W = D.week;
   const tel = D.phone ? telHref(D.phone) : '';
@@ -487,7 +487,7 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   const q = Object.fromEntries(url.searchParams);
   if (pathname === '/api/site/pick') {
     const lang = LANGS.includes(q.lang) ? q.lang : 'ru';
-    const order = (k) => `${app}/my?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
+    const order = (k) => `${app}/?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
     const P = pick(q);
     sendJson(res, 200, { ok: !P.err && !!P.rec, plan: P.rec ? P.rec.k : null, html: pickResult(P, lang, order) });
     return true;
@@ -517,7 +517,8 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   }
   if (STATIC.test(pathname)) { serveStatic(req, res, pathname, { strict: true }); return true; }
   // кабинет и программа живут на своём адресе
-  if (pathname === '/my' || pathname.startsWith('/my/')) { res.writeHead(301, { Location: app + req.url }); res.end(); return true; }
+  if (pathname === '/my' || pathname.startsWith('/my/')) { const rest = req.url.replace(/^\/my/, ''); res.writeHead(301, { Location: app + (rest.startsWith('/') ? rest : '/' + rest) }); res.end(); return true; }
+  if (pathname === '/staff') { res.writeHead(301, { Location: app + '/staff' }); res.end(); return true; }
   res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ritmo — страница не найдена</title><link rel="stylesheet" href="${asset('/site/site.css')}"><body class="nf"><main class="wrap"><p class="wm">ritmo<b>.</b></p><h1>Страница не найдена</h1><p><a class="btn pri" href="/">На главную</a></p></main></body></html>`);
   return true;

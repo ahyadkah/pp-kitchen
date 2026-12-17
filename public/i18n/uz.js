@@ -335,6 +335,7 @@
   "Вход": "Kirish",
   "Вход в кабинет — по коду из SMS": "Kabinetga kirish — SMS kodi orqali",
   "Вход в кабинет — по коду из SMS. Пока Eskiz не подключён, коды не уходят клиентам (их видно в журнале SMS выше) — не раздавайте ссылку до подключения.": "Kabinetga kirish — SMS kodi orqali. Eskiz ulanmaguncha kodlar mijozlarga yuborilmaydi (ular yuqoridagi SMS jurnalida ko‘rinadi) — ulanmaguncha havolani tarqatmang.",
+  "Вход для сотрудников": "Xodimlar uchun kirish",
   "Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там.": "Telefon raqami va SMS-kod orqali kirish, parolsiz. Agar siz allaqachon mijozimiz bo‘lsangiz, obunangiz o‘sha yerda.",
   "Вчера": "Kecha",
   "Вы вошли с временным паролем. Смените его, чтобы продолжить.": "Siz vaqtinchalik parol bilan kirdingiz. Davom etish uchun uni almashtiring.",

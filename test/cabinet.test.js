@@ -62,11 +62,21 @@ test('владелец, клиент и подписка; страница ка�
   cid = c.body.id;
   const s = await owner('POST', '/api/subs', { client_id: cid, plan: 'bal', days: 12, start: '2027-02-02', price: 990000, pay: 'now', method: 'наличные' });
   subId = s.body.id;
-  const page = await fetch(base + '/my');
+  // адреса (1.53.0): главный — кабинет, /staff — программа сотрудников, старые адреса кабинета работают
+  const page = await fetch(base + '/');
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /my\.js\?v=/);
-  assert.equal((await fetch(base + '/my/paid/1001')).status, 200);
+  for (const u of ['/my', '/my/paid/1001', '/paid/1001', '/my?plan=bal']) assert.match(await (await fetch(base + u)).text(), /my\.js\?v=/, u);
+  assert.match(await (await fetch(base + '/staff')).text(), /app\.js\?v=/);
+  // приложение сотрудников, установленное раньше, открывает «/»: вход сотрудника без входа клиента — на /staff
+  let r = await fetch(base + '/?x=1', { redirect: 'manual', headers: { cookie: 'pp_sid=abc' } });
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/staff?x=1');
+  r = await fetch(base + '/', { redirect: 'manual', headers: { cookie: 'pp_sid=abc; rt_my=def' } });
+  assert.equal(r.status, 200, 'вошёл и как клиент — главный адрес остаётся кабинетом');
+  const mf = await (await fetch(base + '/manifest.webmanifest')).json(), mm = await (await fetch(base + '/my.webmanifest')).json();
+  assert.deepEqual([mf.id, mf.start_url, mf.scope], ['/', '/staff', '/staff']);
+  assert.deepEqual([mm.id, mm.start_url, mm.scope], ['/my', '/', '/']);
 });
 
 test('вход по коду из SMS: ограничения, неверный код, сеанс', async () => {
@@ -231,7 +241,7 @@ test('покупка: без ключей онлайн-оплата недост
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.url, /^https:\/\/checkout\.paycom\.uz\//);
   const m = Buffer.from(r.body.url.split('/').pop(), 'base64').toString();
-  assert.equal(m, `m=merchant123;ac.order_id=${r.body.no};a=${cabinet.priceOf(require('../server/domain').cfg(), 'bal', 12) * 100};c=${base}/my/paid/${r.body.no};l=ru`);
+  assert.equal(m, `m=merchant123;ac.order_id=${r.body.no};a=${cabinet.priceOf(require('../server/domain').cfg(), 'bal', 12) * 100};c=${base}/paid/${r.body.no};l=ru`);
 });
 
 const rpc = (method, params, key = 'secret-key') => owner('POST', '/api/pay/payme', { jsonrpc: '2.0', id: 7, method, params },

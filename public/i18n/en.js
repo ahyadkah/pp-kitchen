@@ -335,6 +335,7 @@
   "Вход": "Sign in",
   "Вход в кабинет — по коду из SMS": "Sign-in to the account is by SMS code",
   "Вход в кабинет — по коду из SMS. Пока Eskiz не подключён, коды не уходят клиентам (их видно в журнале SMS выше) — не раздавайте ссылку до подключения.": "Sign-in to the account is by SMS code. Until Eskiz is connected, codes don’t reach clients (they are visible in the SMS log above), so don’t share the link until it is connected.",
+  "Вход для сотрудников": "Staff sign-in",
   "Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там.": "Sign in with your phone number and an SMS code, no password. If you are already our client, your subscription is already there.",
   "Вчера": "Yesterday",
   "Вы вошли с временным паролем. Смените его, чтобы продолжить.": "You signed in with a temporary password. Change it to continue.",

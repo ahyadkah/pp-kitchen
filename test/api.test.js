@@ -386,7 +386,7 @@ test('настройки, пример данных и резервная коп
 });
 
 test('страница и статика отдаются с защитными заголовками', async () => {
-  const r = await fetch(base + '/');
+  const r = await fetch(base + '/staff');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
   assert.match(r.headers.get('content-security-policy'), /img-src 'self' data: https:\/\/tile\.openstreetmap\.org/);

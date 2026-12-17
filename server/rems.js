@@ -117,7 +117,7 @@ async function tick() {
         ON CONFLICT(rem_id, date, time) DO UPDATE SET sent_at = excluded.sent_at`, r.id, T, tm, nowIso());
       const lang = r.lang, body = r.dose ? `Пора принять: «${r.name}», «${r.dose}». Отметьте в кабинете, когда примете.` : `Пора принять: «${r.name}». Отметьте в кабинете, когда примете.`;
       try {
-        await notices.pushTo(sms.normPhone(r.phone), { title: i18n.tr(`Напоминание · ${tm}`, lang), body: i18n.tr(body, lang), url: '/my', tag: `rem:${r.id}:${tm}`, lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' });
+        await notices.pushTo(sms.normPhone(r.phone), { title: i18n.tr(`Напоминание · ${tm}`, lang), body: i18n.tr(body, lang), url: '/', tag: `rem:${r.id}:${tm}`, lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' });
         n++;
       } catch (_) { /* нет подписки или ошибка сервиса — отметка уже стоит, повторять не будем */ }
     }

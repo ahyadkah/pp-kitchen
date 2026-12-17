@@ -51,9 +51,9 @@ test('главная страница по-русски: рационы, цен�
   assert.match(r.body, /<h1 id="h1">Правильное питание с доставкой в Намангане<\/h1>/);
   for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra', 'Ritmo Duo', 'Ritmo Morning']) assert.ok(r.body.includes(n), n);
   assert.ok(r.body.includes('от 69 000 сум в день'), 'самая низкая цена дня');
-  assert.ok(r.body.includes('href="https://app.test/my?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
-  assert.ok(r.body.includes('href="https://app.test/my?lang=ru"'), 'вход в кабинет');
-  assert.ok(r.body.includes('href="https://app.test/my?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/my?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
+  assert.ok(r.body.includes('href="https://app.test/?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
+  assert.ok(r.body.includes('href="https://app.test/?lang=ru"'), 'вход в кабинет');
+  assert.ok(r.body.includes('href="https://app.test/?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
   // меню: неделя, где ближайший день заказа; 6 рабочих дней по 5 приёмов
   assert.equal((r.body.match(/<li class="day">/g) || []).length, 6);
   assert.match(r.body, /Меню на неделю <span class="nw">1–6 февраля<\/span>/);
@@ -73,7 +73,7 @@ test('узбекская и английская версии переведен
     assert.ok(r.body.includes(dish), dish);
     const ru = texts(r.body).filter((t) => /[А-Яа-яЁё]/.test(t));
     assert.deepEqual(ru, [], `${l}: остался русский текст`);
-    assert.ok(r.body.includes(`href="https://app.test/my?plan=bal&lang=${l}"`));
+    assert.ok(r.body.includes(`href="https://app.test/?plan=bal&lang=${l}"`));
   }
   assert.ok((await get('/en')).body.includes('from 69,000 UZS a day'));
   assert.ok((await get('/en')).body.includes('<b>99,000</b>'), 'цены в списке — по-английски');
@@ -134,7 +134,7 @@ test('подбор рациона: запрос со страницы и обы�
   const j = JSON.parse(r.body);
   assert.equal(j.ok, true);
   assert.ok(['mini', 'lite', 'bal'].includes(j.plan), j.plan);
-  assert.ok(j.html.includes(`https://app.test/my?plan=${j.plan}&amp;lang=en`) || j.html.includes(`https://app.test/my?plan=${j.plan}&lang=en`));
+  assert.ok(j.html.includes(`https://app.test/?plan=${j.plan}&amp;lang=en`) || j.html.includes(`https://app.test/?plan=${j.plan}&lang=en`));
   assert.ok(j.html.includes('Order meals'));
   assert.ok(!/[А-Яа-яЁё]/.test(j.html), 'ответ по-английски');
   // без тела — по цели; «Обед и ужин» убран: старая ссылка с meals=ou — рацион на весь день, как без него
@@ -157,7 +157,10 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   let r = await get('/uz?x=1', 'www.ritmo-food.uz');
   assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://ritmo-food.uz/uz?x=1');
   r = await get('/my');
-  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://app.test/my');
+  assert.equal(r.status, 301); assert.equal(r.headers.location, 'https://app.test/', 'старая ссылка на кабинет — на главный адрес программы');
+  assert.equal((await get('/my?plan=bal')).headers.location, 'https://app.test/?plan=bal');
+  assert.equal((await get('/my/paid/7')).headers.location, 'https://app.test/paid/7');
+  assert.equal((await get('/staff')).headers.location, 'https://app.test/staff');
   assert.equal((await get('/uz/')).headers.location, '/uz');
   assert.equal((await get('/index.html')).headers.location, '/');
   r = await get('/site/site.css');
@@ -217,15 +220,15 @@ test('поиск: данные о бренде, подтверждение вл�
   assert.deepEqual(sent.body, { host: 'ritmo-food.uz', key, keyLocation: `https://ritmo-food.uz/${key}.txt`, urlList: ['https://ritmo-food.uz/', 'https://ritmo-food.uz/uz', 'https://ritmo-food.uz/en'] });
   assert.equal(JSON.parse(db.getMeta('indexnow')).v, '9.9.9');
   // программа сотрудников — noindex, кабинет — без; robots.txt на адресе программы
-  r = await get('/', `127.0.0.1:${port}`);
+  r = await get('/staff', `127.0.0.1:${port}`);
   assert.match(r.body, /<meta name="robots" content="noindex, nofollow">/);
-  assert.ok(!/noindex/.test((await get('/my', `127.0.0.1:${port}`)).body), 'кабинет можно найти');
+  assert.ok(!/noindex/.test((await get('/', `127.0.0.1:${port}`)).body), 'кабинет можно найти');
   r = await get('/robots.txt', `127.0.0.1:${port}`);
   assert.equal(r.status, 200); assert.match(r.body, /Disallow: \/api\//);
 });
 
 test('адрес программы сайт не трогает', async () => {
-  const r = await get('/', `127.0.0.1:${port}`);
+  const r = await get('/staff', `127.0.0.1:${port}`);
   assert.equal(r.status, 200);
   assert.match(r.body, /rt_lang_staff/, 'программа сотрудников');
   assert.equal((await get('/api/site/pick?goal=lose', `127.0.0.1:${port}`)).status, 404);

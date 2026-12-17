@@ -1214,7 +1214,7 @@ const lblDay = (D) => `${WD[wd(D)].toUpperCase()} ${ddmm(D)}`;
 /** QR-код на личный кабинет: клиент наводит камеру — открывается вход по SMS. Один на все наклейки вечера. */
 let lblQrCache = null;
 function lblQr() {
-  const url = location.origin + '/my';
+  const url = location.origin + '/'; // кабинет клиента — на главном адресе (короче ссылка — проще QR)
   if (!window.RtQR) return '';
   if (!lblQrCache || lblQrCache.url !== url) { try { lblQrCache = { url, svg: RtQR.svg(url, { level: 'M', quiet: 0, cls: 'l-qrc' }) }; } catch (_) { return ''; } }
   return lblQrCache.svg;
@@ -1504,7 +1504,7 @@ function cabCard() {
   if (!x) return '<section class="card"><header><h2>Кабинет клиента</h2></header><p class="mute">Загружаю…</p></section>';
   const ST = { new: ['', 'не оплачен'], paid: ['ok', 'оплачен'], cash: ['warn', 'курьеру'], cancelled: ['', 'отменён'] };
   const pv = (ok, name, how, on = 'подключено', off = 'не подключено') => `<li><span class="sp"><b>${name}</b><br><span class="small">${how}</span></span><span class="pill ${ok ? 'ok' : ''}">${ok ? on : off}</span></li>`;
-  return `<section class="card"><header><h2>Кабинет клиента</h2><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">${ic('send', 's')}Открыть</a></header>
+  return `<section class="card"><header><h2>Кабинет клиента</h2><a class="btn sm" href="${esc(x.url.replace(/\/?$/, '/my'))}" target="_blank" rel="noopener">${ic('send', 's')}Открыть</a></header>
     <p>Ссылка для клиентов: <b>${esc(x.url)}</b> — отправьте её в Telegram, добавьте в Instagram и на наклейки. Заходили в кабинет: ${nf(x.users)} ${plural(x.users, 'клиент', 'клиента', 'клиентов')}, push включили: ${nf(x.push)}.</p>
     ${x.sms === 'test' ? '<div class="warnbox">Вход в кабинет — по коду из SMS. Пока Eskiz не подключён, коды не уходят клиентам (их видно в журнале SMS выше) — не раздавайте ссылку до подключения.</div>' : ''}
     <ul class="list">

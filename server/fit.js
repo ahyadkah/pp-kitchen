@@ -499,7 +499,7 @@ async function tick(c, T, hh) {
     if (x.silent) continue;
     if (x.inbox) { const row = notices.add(x.cl.id, { kind: 'fitweek', ref: x.ref, title: x.title, body: x.body }); if (row) { await notices.deliver(row); n++; } continue; }
     const lang = x.cl.lang;
-    await notices.pushTo(sms.normPhone(x.cl.phone), { title: i18n.tr(x.title, lang), body: i18n.tr(x.body, lang), url: '/my', tag: 'fit:' + x.kind, lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' });
+    await notices.pushTo(sms.normPhone(x.cl.phone), { title: i18n.tr(x.title, lang), body: i18n.tr(x.body, lang), url: '/', tag: 'fit:' + x.kind, lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' });
     n++;
   }
   return n;

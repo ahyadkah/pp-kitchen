@@ -1,5 +1,5 @@
 'use strict';
-// Кабинет клиента (ritmo-app.uz/my): вход по коду из SMS, подписки и остаток дней, дневник веса,
+// Кабинет клиента (ritmo-app.uz; старый адрес ritmo-app.uz/my тоже открывает его): вход по коду из SMS, подписки и остаток дней, дневник веса,
 // покупка подписки с оплатой (Payme, Click, наличные курьеру), уведомления в кабинете и push на телефон.
 const crypto = require('node:crypto');
 const db = require('./db');
@@ -354,7 +354,7 @@ function buy(ctx) {
   });
   if (!P.online) { const r = fulfill(co, provider); return { done: true, no: co.no, credit, due: amount, ...r }; }
   // возврат — без «?» и «=»: Payme разбирает параметры ссылки по «;» и «=»
-  return { no: co.no, url: P.url(co, `${originOf(ctx)}/my/paid/${co.no}`) };
+  return { no: co.no, url: P.url(co, `${originOf(ctx)}/paid/${co.no}`) };
 }
 /** Баланс покрывает всю подписку — оформляем сразу, без оплаты. */
 function fromCredit(cl, c, o, b) {
@@ -499,7 +499,7 @@ function pushOff(ctx) {
 async function pushTest(ctx) {
   const s = ctx.body && ctx.body.sub;
   if (s && typeof s === 'object') pushOn(ctx);
-  const r = await notices.pushTo(ctx.my.phone, { title: 'Ritmo', body: 'Уведомления включены: здесь будут новости о доставке и подписке.', url: '/my', tag: 'test-' + Date.now() },
+  const r = await notices.pushTo(ctx.my.phone, { title: 'Ritmo', body: 'Уведомления включены: здесь будут новости о доставке и подписке.', url: '/', tag: 'test-' + Date.now() },
     s && typeof s.endpoint === 'string' ? { endpoint: s.endpoint } : {});
   return r;
 }
@@ -582,7 +582,7 @@ function ownerStatus(ctx) {
   const recent = db.all(`SELECT k.no, k.status, k.provider, k.amount, k.plan, k.days, k.start, k.created_at, k.paid_at, c.name FROM checkouts k
     LEFT JOIN clients c ON c.id = k.client_id ORDER BY k.created_at DESC LIMIT 20`);
   return {
-    url: `${originOf(ctx)}/my`, cfg: cab(c), pay: pay.status(c, originOf(ctx)), sms: sms.mode(),
+    url: `${originOf(ctx)}/`, cfg: cab(c), pay: pay.status(c, originOf(ctx)), sms: sms.mode(),
     users: cls.filter((p) => phones.has(p)).length, push: cls.filter((p) => pushPhones.has(p)).length,
     checkouts: recent.map((r) => ({ ...r, name: r.name || '', plan: dom.PLAN_N[r.plan] || r.plan })),
   };

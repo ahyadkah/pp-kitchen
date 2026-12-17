@@ -253,7 +253,7 @@ async function handle(req, res) {
   if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http' && pathname !== '/api/health') {
     res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }); return res.end();
   }
-  // программа сотрудников в поиске не нужна (в ней стоит noindex), кабинет /my — пусть находят
+  // программа сотрудников (/staff) в поиске не нужна — в ней стоит noindex; кабинет клиента пусть находят
   if (pathname === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     return res.end(req.method === 'HEAD' ? undefined : 'User-agent: *\nAllow: /\nDisallow: /api/\n');
@@ -336,9 +336,18 @@ function serveStatic(req, res, pathname, { strict = false } = {}) {
   let a = assets.get(pathname);
   let isIndex = false;
   if (strict && !a) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
-  // кабинет клиента: /my, /my/paid/1001 (возврат из Payme и Click)
-  if (pathname === '/my' || pathname.startsWith('/my/') || pathname === '/my.html') { a = assets.get('/my.html'); isIndex = true; }
-  else if (pathname === '/' || pathname === '/index.html' || (!a && !path.extname(pathname))) { a = assets.get('/index.html'); isIndex = true; }
+  // Адреса (1.53.0): ritmo-app.uz — кабинет клиента; ritmo-app.uz/staff — программа сотрудников.
+  // Старые адреса кабинета (/my, /my/paid/1001 — возврат из Payme и Click, наклейки, закладки, установленные приложения) работают.
+  if (pathname === '/staff' || pathname.startsWith('/staff/') || pathname === '/index.html') { a = assets.get('/index.html'); isIndex = true; }
+  else if (pathname === '/') {
+    // программа сотрудников, установленная на телефон до 1.53.0, открывает «/»: есть вход сотрудника и нет входа клиента — туда
+    const ck = String(req.headers.cookie || '');
+    if (/(?:^|;\s*)pp_sid=[^;]/.test(ck) && !/(?:^|;\s*)rt_my=[^;]/.test(ck)) {
+      const q = req.url.indexOf('?');
+      res.writeHead(302, { Location: '/staff' + (q >= 0 ? req.url.slice(q) : ''), 'Cache-Control': 'no-store' }); return res.end();
+    }
+    a = assets.get('/my.html'); isIndex = true;
+  } else if (pathname === '/my' || pathname.startsWith('/my/') || pathname === '/my.html' || pathname.startsWith('/paid/') || (!a && !path.extname(pathname))) { a = assets.get('/my.html'); isIndex = true; }
   if (!a) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Не найдено'); }
   const headers = { 'Content-Type': a.type };
   headers['Cache-Control'] = isIndex || pathname === '/sw.js' || pathname.endsWith('.webmanifest') ? 'no-store' : 'public, max-age=31536000, immutable';

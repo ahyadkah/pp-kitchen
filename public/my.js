@@ -1,4 +1,4 @@
-// Ritmo: личный кабинет клиента (/my). Вход по коду из SMS; данные приходят с сервера (/api/my).
+// Ritmo: личный кабинет клиента (ritmo-app.uz; старый адрес /my тоже работает). Вход по коду из SMS; данные приходят с сервера (/api/my).
 'use strict';
 (() => {
 /* ================= утилиты ================= */
@@ -154,9 +154,12 @@ async function api(method, url, body) {
 }
 
 /* ================= состояние ================= */
-let paidNo = (location.pathname.match(/^\/my\/paid\/(\d+)/) || [])[1] || null;
-/* Ссылка с сайта ritmo-food.uz: /my?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
-   (/my?buy=1 — «Купить» без выбранного рациона). */
+/* Адрес кабинета — ritmo-app.uz (с 1.53.0). Старый /my тоже открывает кабинет: в приложении, установленном с /my,
+   остаёмся на /my, чтобы не выйти за его пределы. Возврат из Payme и Click — /paid/1001 (раньше /my/paid/1001). */
+const HOME = /^\/my(\/|$)/.test(location.pathname) && !/^\/my\/paid\//.test(location.pathname) ? '/my' : '/';
+let paidNo = (location.pathname.match(/^\/(?:my\/)?paid\/(\d+)/) || [])[1] || null;
+/* Ссылка с сайта ritmo-food.uz: ritmo-app.uz/?plan=bal&lang=uz — язык сайта, а после входа сразу «Купить» с этим рационом
+   (?buy=1 — «Купить» без выбранного рациона). */
 let wantPlan = null;
 (() => {
   let q = null;
@@ -164,7 +167,7 @@ let wantPlan = null;
   const l = q.get('lang'), p = q.get('plan');
   if (l && I18.LANGS[l] && l !== I18.lang) I18.set(l, false); // до I18.ready(): словарь грузится уже для нового языка
   if (p && /^[a-z0-9]{2,12}$/.test(p)) { wantPlan = p; lsSet('rt_tab', 'buy'); } else if (q.get('buy') === '1') lsSet('rt_tab', 'buy');
-  if (location.search && !paidNo) history.replaceState(null, '', '/my');
+  if ((location.search || location.pathname !== HOME) && !paidNo) history.replaceState(null, '', HOME);
 })();
 const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' : lsGet('rt_tab') || 'home', cid: lsGet('rt_cid'), buy: null, adv: '', login: { phone: lsGet('rt_phone') || '', step: 'phone', until: 0, test: false },
   f: null, fv: lsGet('rt_fv') || 'over', fd: null, fdays: {} };
@@ -206,6 +209,7 @@ function renderLogin() {
       <p class="err" id="err" hidden></p>
       <button class="btn pri block" type="submit">Получить код в SMS</button>
       <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя — адрес нужен, только если заказываете питание.</p>
+      <p class="staffin"><a href="/staff">Вход для сотрудников</a></p>
     </form>` : `<form class="stack" data-form="code" novalidate>
       <p>Отправили код на <b class="nw">${esc(fmtPhone(L.phone))}</b></p>
       <label class="f">Код из SMS<input name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required></label>
@@ -305,7 +309,7 @@ function render() {
   if (!ROUTES.has(S.tab)) S.tab = TABS[0][0];
   app.innerHTML = `<div class="mshell">
     <header class="mtop">
-      <a href="/my" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
+      <a href="${HOME}" class="brandlink" aria-label="Ritmo — кабинет">${wordmark}</a><span class="sp"></span>
       ${d.profiles.length > 1 ? `<label class="who"><span class="vh-t">Профиль</span><select data-act="who" aria-label="Чей профиль" data-raw>${d.profiles.map((p) => `<option value="${esc(p.id)}"${p.id === d.cid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>` : ''}
       ${langSel()}
       <button class="iconbtn bell" type="button" data-tab="inbox" aria-label="Новости${d.unread ? `: ${d.unread} новых` : ''}">${ic('bell')}${d.unread ? `<span class="badge">${d.unread}</span>` : ''}</button>
@@ -777,7 +781,7 @@ const yay = (sound) => { if (window.RtSound) RtSound.play(sound); if (window.RtF
 const contactBtns = () => (S.d.contact ? `<a class="btn sm" href="${esc(telHref(S.d.contact))}">${ic('phone', 's')} Позвонить</a>` : '');
 /** Возврат из Payme или Click: ждём подтверждения оплаты от платёжной системы. */
 async function paidFlow(no) {
-  history.replaceState(null, '', '/my');
+  history.replaceState(null, '', HOME);
   sheet(`<div class="sh"><div><h2 id="sh-title">Проверяем оплату</h2><div class="sub">Заказ №${esc(no)}</div></div></div><p class="mt" id="paid-msg">Ждём подтверждения от платёжной системы — обычно это несколько секунд…</p>`);
   for (let i = 0; i < 30; i++) {
     let r = null;

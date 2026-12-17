@@ -47,7 +47,7 @@ async function deliver(n) {
   const phone = c && sms.normPhone(c.phone), lang = c && c.lang;
   let r = { sent: 0, total: 0 };
   // уведомление хранится по-русски (в кабинете его переводит страница), push уходит на языке клиента
-  try { r = await pushTo(phone, { title: i18n.tr(n.title, lang), body: i18n.tr(n.body, lang), url: '/my', tag: n.kind + ':' + (n.ref || n.id), lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' }); } catch (e) { log('Push: ' + (e && e.message)); }
+  try { r = await pushTo(phone, { title: i18n.tr(n.title, lang), body: i18n.tr(n.body, lang), url: '/', tag: n.kind + ':' + (n.ref || n.id), lang: { uz: 'uz', uzc: 'uz-Cyrl', en: 'en' }[lang] || 'ru' }); } catch (e) { log('Push: ' + (e && e.message)); }
   db.run('UPDATE notices SET push = ? WHERE id = ?', r.total ? (r.sent ? 'sent' : 'error') : 'none', n.id);
   return r;
 }

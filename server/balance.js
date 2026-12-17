@@ -40,7 +40,7 @@ function checkoutFor(ctx, cl, amount, provider, extra = {}) {
       id, no, cl.id, ctx.my.phone, extra.plan || '', extra.days || 1, 0, extra.start || time.today(), amount, provider, extra.kind || 'topup', extra.from_sub || null, nowIso());
     return db.get('SELECT * FROM checkouts WHERE id = ?', id);
   });
-  return { no: co.no, url: P.url(co, `${ctx.origin || 'https://ritmo-app.uz'}/my/paid/${co.no}`) };
+  return { no: co.no, url: P.url(co, `${ctx.origin || 'https://ritmo-app.uz'}/paid/${co.no}`) };
 }
 /** Кабинет: пополнить баланс. */
 function topup(ctx) {
