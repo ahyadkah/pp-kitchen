@@ -253,6 +253,11 @@ async function handle(req, res) {
   if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http' && pathname !== '/api/health') {
     res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }); return res.end();
   }
+  // программа сотрудников в поиске не нужна (в ней стоит noindex), кабинет /my — пусть находят
+  if (pathname === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(req.method === 'HEAD' ? undefined : 'User-agent: *\nAllow: /\nDisallow: /api/\n');
+  }
   if (!pathname.startsWith('/api/')) return serveStatic(req, res, pathname);
   if (process.env.PP_MAINTENANCE === '1' && pathname !== '/api/health' && pathname !== '/api/version') {
     return sendJson(res, 503, { error: { code: 'maintenance', message: 'Идёт обслуживание. Повторите через несколько минут' } });
@@ -379,6 +384,8 @@ function startScheduler() {
   tick();
   timer = setInterval(tick, 60000);
   timer.unref();
+  // через минуту после запуска — сообщить Яндексу и Bing о страницах сайта (IndexNow)
+  setTimeout(() => site.indexNowPing(PKG.version, logFn).catch((e) => logFn('IndexNow: ' + (e && e.message))), 60000).unref();
 }
 function stopScheduler() { if (timer) clearInterval(timer); timer = null; }
 function createServer() {

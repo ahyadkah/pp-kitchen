@@ -184,6 +184,46 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   assert.ok(urls.includes('/site/img/cab-en-600.webp'), 'снимок кабинета на языке страницы');
 });
 
+test('поиск: данные о бренде, подтверждение владения, IndexNow, программа скрыта', async () => {
+  const cfg = JSON.parse(db.get("SELECT value FROM settings WHERE key = 'cfg'").value);
+  cfg.social = { instagram: 'ritmo_uz', telegram: 'ritmo_uz' };
+  db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(cfg));
+  process.env.PP_GOOGLE_VERIFY = 'g-code-1'; process.env.PP_YANDEX_VERIFY = 'y-code-2';
+  const page = (await get('/')).body;
+  delete process.env.PP_GOOGLE_VERIFY; delete process.env.PP_YANDEX_VERIFY;
+  const ld = JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  const by = Object.fromEntries(ld['@graph'].map((x) => [x['@type'], x]));
+  assert.equal(by.WebSite.name, 'Ritmo');
+  assert.ok(by.WebSite.alternateName.includes('Ритмо') && by.WebSite.alternateName.includes('ritmo-food.uz'));
+  assert.deepEqual(by.Organization.sameAs, ['https://instagram.com/ritmo_uz', 'https://t.me/ritmo_uz']);
+  assert.equal(by.Organization.logo.url, 'http://ritmo-food.uz/icon-512.png');
+  assert.equal(by.FoodEstablishment.priceRange, '35000–159000 UZS');
+  assert.match(page, /<meta name="google-site-verification" content="g-code-1">/);
+  assert.match(page, /<meta name="yandex-verification" content="y-code-2">/);
+  assert.match(page, /<link rel="icon" href="\/icon-192\.png\?v=[0-9a-f]+" type="image\/png" sizes="192x192">/);
+  assert.ok(!/google-site-verification/.test((await get('/uz')).body), 'без кода — без тега');
+  assert.equal((await get('/icon-512.png')).status, 200, 'логотип доступен поисковикам');
+  // ключ IndexNow лежит файлом на сайте, пинг уходит с адресами трёх языков
+  const site = require('../server/site');
+  const key = site.indexNowKey();
+  assert.match(key, /^[0-9a-f]{32}$/);
+  let r = await get(`/${key}.txt`);
+  assert.equal(r.status, 200); assert.equal(r.body, key);
+  assert.equal(await site.indexNowPing('9.9.9'), null, 'не в боевом режиме — не пингуем');
+  let sent;
+  const st = await site.indexNowPing('9.9.9', () => {}, { force: true, fetchFn: async (u, o) => { sent = { u, body: JSON.parse(o.body) }; return { status: 202 }; } });
+  assert.equal(st, 202);
+  assert.equal(sent.u, 'https://api.indexnow.org/indexnow');
+  assert.deepEqual(sent.body, { host: 'ritmo-food.uz', key, keyLocation: `https://ritmo-food.uz/${key}.txt`, urlList: ['https://ritmo-food.uz/', 'https://ritmo-food.uz/uz', 'https://ritmo-food.uz/en'] });
+  assert.equal(JSON.parse(db.getMeta('indexnow')).v, '9.9.9');
+  // программа сотрудников — noindex, кабинет — без; robots.txt на адресе программы
+  r = await get('/', `127.0.0.1:${port}`);
+  assert.match(r.body, /<meta name="robots" content="noindex, nofollow">/);
+  assert.ok(!/noindex/.test((await get('/my', `127.0.0.1:${port}`)).body), 'кабинет можно найти');
+  r = await get('/robots.txt', `127.0.0.1:${port}`);
+  assert.equal(r.status, 200); assert.match(r.body, /Disallow: \/api\//);
+});
+
 test('адрес программы сайт не трогает', async () => {
   const r = await get('/', `127.0.0.1:${port}`);
   assert.equal(r.status, 200);

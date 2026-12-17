@@ -15,6 +15,8 @@ const PATH = { ru: '/', uz: '/uz', en: '/en' };
 const LCODE = { ru: 'RU', uz: 'UZ', en: 'EN' };
 const LNAME = { ru: 'Русский', uz: 'O‘zbekcha', en: 'English' };
 const OG_LOCALE = { ru: 'ru_RU', uz: 'uz_UZ', en: 'en_US' };
+/** Как ещё пишут название — для поиска (schema.org alternateName). */
+const ALIASES = ['Ritmo Food', 'ritmo-food.uz', 'Ритмо', 'Ritmo Namangan', 'Ritmo Наманган'];
 const WD = {
   ru: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
   uz: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'],
@@ -355,12 +357,28 @@ function render(lang, o) {
   const title = I.tr('Ritmo: правильное питание с доставкой в Намангане', lang);
   const desc = I.tr(`Готовые рационы от ${nf(D.kcalMin)} до ${nf(D.kcalMax)} ккал: меню на 14 дней, доставка по Намангану вечером накануне. От ${nf(D.minDay)} сум в день.`, lang);
   const url = site + (lang === 'ru' ? '/' : PATH[lang]);
+  // данные для поиска (schema.org): сайт, компания и кухня. Название и другие написания — чтобы по «Ritmo»,
+  // «Ритмо» и «ritmo-food.uz» находился этот сайт; Instagram и Telegram — те же, что в подвале.
+  const sameAs = [ig, tgc].filter(Boolean), alias = ALIASES;
+  const logo = { '@type': 'ImageObject', url: site + '/icon-512.png', width: 512, height: 512 };
+  const tel1 = D.phone ? { telephone: D.phone.replace(/\s/g, '') } : {};
   const ld = {
-    '@context': 'https://schema.org', '@type': 'FoodEstablishment', name: 'Ritmo', url, description: desc, servesCuisine: I.tr('Правильное питание', lang),
-    areaServed: { '@type': 'City', name: lang === 'ru' ? 'Наманган' : 'Namangan' }, address: { '@type': 'PostalAddress', addressLocality: lang === 'ru' ? 'Наманган' : 'Namangan', addressCountry: 'UZ' },
-    ...(D.phone ? { telephone: D.phone.replace(/\s/g, '') } : {}), image: site + asset('/site/img/hero-1000.webp'),
-    makesOffer: D.all.map((p) => ({ '@type': 'Offer', name: p.name, price: p.day, priceCurrency: 'UZS' })),
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', '@id': site + '/#website', url: site + '/', name: 'Ritmo', alternateName: alias, inLanguage: LANGS, publisher: { '@id': site + '/#org' } },
+      { '@type': 'Organization', '@id': site + '/#org', name: 'Ritmo', alternateName: alias, url: site + '/', logo, ...tel1, ...(sameAs.length ? { sameAs } : {}) },
+      {
+        '@type': 'FoodEstablishment', '@id': site + '/#kitchen', name: 'Ritmo', alternateName: alias, url, description: desc, servesCuisine: I.tr('Правильное питание', lang),
+        areaServed: { '@type': 'City', name: lang === 'ru' ? 'Наманган' : 'Namangan' }, address: { '@type': 'PostalAddress', addressLocality: lang === 'ru' ? 'Наманган' : 'Namangan', addressRegion: lang === 'ru' ? 'Наманганская область' : 'Namangan Region', addressCountry: 'UZ' },
+        ...tel1, image: site + asset('/site/img/hero-1000.webp'), logo, ...(sameAs.length ? { sameAs } : {}), parentOrganization: { '@id': site + '/#org' },
+        priceRange: `${Math.min(...D.all.map((p) => p.day))}–${Math.max(...D.all.map((p) => p.day))} UZS`,
+        makesOffer: D.all.map((p) => ({ '@type': 'Offer', name: p.name, price: p.day, priceCurrency: 'UZS' })),
+      },
+    ],
   };
+  // подтверждение владения для Google Search Console, Яндекс Вебмастера и Bing (код — в переменных Railway)
+  const verify = [['google-site-verification', process.env.PP_GOOGLE_VERIFY], ['yandex-verification', process.env.PP_YANDEX_VERIFY], ['msvalidate.01', process.env.PP_BING_VERIFY]]
+    .flatMap(([n, v]) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => `<meta name="${n}" content="${esc(x)}">`)).join('');
   return `<!doctype html>
 <html lang="${lang}" data-type="product">
 <head>
@@ -376,8 +394,9 @@ function render(lang, o) {
   <meta property="og:type" content="website"><meta property="og:site_name" content="Ritmo"><meta property="og:url" content="${url}">
   <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:locale" content="${OG_LOCALE[lang]}">
   <meta property="og:image" content="${site}${asset('/site/img/hero-1000.webp')}"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="750">
-  <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
+  <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">
+  <link rel="icon" href="${asset('/icon-192.png')}" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">${verify ? '\n  ' + verify : ''}
   <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="(min-width: 960px) 46vw, 100vw">
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
@@ -416,6 +435,29 @@ function pickResult(P, lang, order) {
     <p>${T(r.why)}</p>${(r.warn || []).map((w) => `<p class="warn">${T(w)}</p>`).join('')}
     <a class="btn pri lg" href="${order(r.k)}">${T('Заказать питание')}${ic('arrow')}</a>
   </div>`;
+}
+
+// ================= IndexNow =================
+// Яндекс и Bing узнают о новом сайте и его изменениях сразу, не дожидаясь обхода. Ключ по правилам IndexNow
+// открытый: он лежит файлом на самом сайте (/<ключ>.txt) и только подтверждает, что пинг пришёл от владельца.
+function indexNowKey() {
+  const host = String(process.env.PP_SITE_HOST || '').toLowerCase();
+  if (process.env.PP_INDEXNOW_KEY) return String(process.env.PP_INDEXNOW_KEY);
+  return host ? require('crypto').createHash('sha256').update('ritmo-indexnow:' + host).digest('hex').slice(0, 32) : '';
+}
+/** Сообщить поисковикам о страницах сайта: один раз на версию программы и не чаще раза в сутки. */
+async function indexNowPing(version, log = () => {}, { force = false, fetchFn = fetch } = {}) {
+  const host = String(process.env.PP_SITE_HOST || '').toLowerCase();
+  if (!host || process.env.PP_INDEXNOW === '0' || (!force && process.env.NODE_ENV !== 'production')) return null;
+  const db = require('./db');
+  const last = JSON.parse(db.getMeta('indexnow') || '{}');
+  if (!force && (last.v === version || (last.at && Date.now() - Date.parse(last.at) < 864e5))) return null;
+  const key = indexNowKey();
+  const body = { host, key, keyLocation: `https://${host}/${key}.txt`, urlList: LANGS.map((l) => `https://${host}${PATH[l]}`) };
+  const r = await fetchFn('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  db.setMeta('indexnow', JSON.stringify({ v: version, at: new Date().toISOString(), status: r.status }));
+  log(`IndexNow: ${r.status} (${body.urlList.length} страниц)`);
+  return r.status;
 }
 
 // ================= запросы к сайту =================
@@ -469,6 +511,10 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
     res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.map((l) => `<url><loc>${origin}${PATH[l]}</loc>${alt}</url>`).join('\n')}\n</urlset>\n`);
     return true;
   }
+  if (pathname === `/${indexNowKey()}.txt`) {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+    res.end(indexNowKey()); return true;
+  }
   if (STATIC.test(pathname)) { serveStatic(req, res, pathname, { strict: true }); return true; }
   // кабинет и программа живут на своём адресе
   if (pathname === '/my' || pathname.startsWith('/my/')) { res.writeHead(301, { Location: app + req.url }); res.end(); return true; }
@@ -477,4 +523,4 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   return true;
 }
 
-module.exports = { hostOf, handle, render, pick, data, menuIdx, LANGS, PATH };
+module.exports = { hostOf, handle, render, pick, data, menuIdx, indexNowKey, indexNowPing, LANGS, PATH };
