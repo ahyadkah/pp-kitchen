@@ -1663,7 +1663,6 @@
   "Февраль": "February",
   "Февраль {1}": "February {1}",
   "Фитнес-трекер": "Fitness tracker",
-  "Фото": "Photos",
   "Фриттата с кабачком и брынзой, мандарины": "Frittata with zucchini and feta, tangerines",
   "Фрукты и ягоды": "Fruit and berries",
   "Хватит": "Enough",

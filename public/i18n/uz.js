@@ -1663,7 +1663,6 @@
   "Февраль": "Fevral",
   "Февраль {1}": "Fevral {1}",
   "Фитнес-трекер": "Fitnes-treker",
-  "Фото": "Foto",
   "Фриттата с кабачком и брынзой, мандарины": "Qovoqcha va brinzali frittata, mandarinlar",
   "Фрукты и ягоды": "Mevalar va rezavorlar",
   "Хватит": "Yetarli",

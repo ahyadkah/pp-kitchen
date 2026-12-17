@@ -347,9 +347,6 @@ function render(lang, o) {
     </div>
     <div class="fbar">
       <span>© ${time.today().slice(0, 4)} Ritmo · ${T('Наманган')}</span>
-      <span class="sp"></span>
-      <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
-      <span class="credit">${T('Фото')}: Pexels</span>
     </div>
   </div></footer>`;
 

@@ -102,7 +102,6 @@
 # ---------- контакты, подвал, описание страницы ----------
 Остались вопросы? Позвоните или напишите ¦ Savollaringiz bormi? Qo‘ng‘iroq qiling yoki yozing ¦ Still have questions? Call or message us
 Наманган ¦ Namangan ¦ Namangan
-Фото ¦ Foto ¦ Photos
 Написать в Telegram ¦ Telegram orqali yozish ¦ Message on Telegram
 Заказать по звонку ¦ Qo‘ng‘iroq orqali buyurtma ¦ Order by phone
 Telegram-канал ¦ Telegram-kanal ¦ Telegram channel
