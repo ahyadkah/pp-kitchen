@@ -98,6 +98,8 @@ const ICON = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
+  // восьмиконечная звезда из нашей иконки (внутренняя, салатовая) — для маркеров и значков
+  star: '<polygon points="16.56,1.00 18.44,5.56 23.00,7.44 21.11,12.00 23.00,16.56 18.44,18.44 16.56,23.00 12.00,21.11 7.44,23.00 5.56,18.44 1.00,16.56 2.89,12.00 1.00,7.44 5.56,5.56 7.44,1.00 12.00,2.89" fill="currentColor" stroke="none"/>',
   phone: '<path d="M6.6 3.5h2.6l1.4 4-1.9 1.3a12 12 0 0 0 6.5 6.5l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
   send: '<path d="M21 3.5L10.2 14.3M21 3.5l-6.6 17-4.2-6.2L4 10.1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/>',
@@ -150,10 +152,11 @@ function render(lang, o) {
 
   const hero = `<section class="hero" aria-labelledby="h1">
     <div class="hero-bg">${img(asset, 'hero', [640, 1000, 1600], '100vw', T('Контейнеры с готовой едой на день'), { eager: true, w: 1600, h: 1200 })}</div>
+    <div class="orn" aria-hidden="true"></div>
     <div class="wrap hero-in"><div class="hero-txt">
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
-      <p class="price">${T(`от ${nf(D.minDay)} сум в день`)}</p>
+      <p class="price">${ic('star', 's')}${T(`от ${nf(D.minDay)} сум в день`)}</p>
       <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a>${D.phone ? callBtn('ghost-l lg') : ''}</div>
       <p class="via">${ic('user', 's')}<span>${T('Вход в кабинет — по номеру телефона и коду из SMS')}</span></p>
     </div></div>
@@ -161,7 +164,7 @@ function render(lang, o) {
 
   // ---------- рационы и цены ----------
   const row = (p) => `<li class="plan${p.k === dom.POPULAR ? ' hit' : ''}">
-      <div class="p-name"><h3>${esc(p.name)}${p.k === dom.POPULAR ? ` <span class="hitb">${T('Чаще выбирают')}</span>` : ''}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
+      <div class="p-name"><h3>${esc(p.name)}${p.k === dom.POPULAR ? ` <span class="hitb">${ic('star', 's')}${T('Чаще выбирают')}</span>` : ''}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
       <div class="p-kcal"><b>${N(p.kcal)}</b><span>${T('ккал в день')}</span></div>
       <div class="p-price"><b>${N(p.day)}</b><span>${T('сум в день')}</span></div>
       <a class="btn ghost sm" href="${order(p.k)}" aria-label="${T('Заказать питание')}: ${esc(p.name)}">${T('Заказать')}</a>
@@ -205,7 +208,7 @@ function render(lang, o) {
     <div class="cab-txt">
       <h2 id="h-cab">${T('Всё о подписке — в личном кабинете')}</h2>
       <p class="lead">${T('Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там.')}</p>
-      <ul class="ticks">${feats.map((f) => `<li>${ic('check')}<span>${T(f)}</span></li>`).join('')}</ul>
+      <ul class="ticks">${feats.map((f) => `<li>${ic('star')}<span>${T(f)}</span></li>`).join('')}</ul>
       <div class="acts"><a class="btn lime lg" href="${login}">${T('Войти в кабинет')}${ic('arrow')}</a></div>
     </div>
     <div class="phone">${img(asset, `cab-${lang}`, [390, 600], '(min-width: 960px) 300px, 70vw', T('Личный кабинет Ritmo на телефоне'), { w: 600, h: 1298 })}</div>
