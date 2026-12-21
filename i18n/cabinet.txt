@@ -577,3 +577,4 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Вернуть данные потом будет нельзя ¦ Keyin ma’lumotlarni qaytarib bo‘lmaydi ¦ The data cannot be restored afterwards
 Отправить запрос ¦ So‘rov yuborish ¦ Send request
 Данные удалены ¦ Ma’lumotlar o‘chirildi ¦ Data deleted
+чаще выбирают ¦ ko‘pincha tanlashadi ¦ most popular

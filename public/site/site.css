@@ -13,6 +13,8 @@
   --bg:#f4f6ef;--white:#fff;--ink:#14211a;--body:#3a4840;--mute:#5b6a60;--line:#e1e6da;--line2:#cfd7c7;
   --green:#2e7d32;--green2:#256a29;--deep:#163a1a;--lime:#b5e36b;--lime-soft:#eef7dd;--dot:#3e8e2a;
   --r:24px;--nav:68px;
+  /* движение (1.55.0): как в программе и кабинете */
+  --dur-fast:150ms;--dur-base:220ms;--dur-slow:320ms;--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:calc(var(--nav) + 16px)}
@@ -115,6 +117,9 @@ h3{font-weight:700;color:var(--deep);letter-spacing:-.01em}
 .plist{border-top:1px solid var(--line)}
 .plan{display:grid;grid-template-columns:minmax(0,1fr) 108px 120px auto;gap:20px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
 .plan h3{font-size:1.2rem}
+/* одна заметная карточка — «Чаще выбирают» */
+.plan.hit{background:var(--lime-soft);border-radius:18px;padding-inline:16px;margin-inline:-16px;border-bottom-color:transparent}
+.hitb{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 10px;border-radius:999px;background:var(--lime);color:var(--deep);font-size:12.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
 .plan p{font-size:15px;line-height:1.4;color:var(--body)}
 .plan p.mute{font-size:14px;margin-top:2px}
 .p-kcal b,.p-price b{display:block;font-size:1.3rem;font-weight:800;color:var(--deep);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -271,6 +276,13 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
 .doc a{color:var(--green);text-underline-offset:3px}
 .doc .back{margin-top:44px}
 .docfoot{border-top:1px solid var(--line);padding:22px 0 calc(22px + env(safe-area-inset-bottom));color:var(--mute);font-size:14px}
+/* ждём ответ подбора дольше 0,3 с — крутилка на кнопке; ответ мягко поднимается на место */
+@keyframes rt-spin{to{transform:rotate(360deg)}}
+.btn.busy::after{content:'';flex:none;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:rt-spin .7s linear infinite}
+@keyframes rt-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.res.rise{animation:rt-rise var(--dur-slow) var(--ease-out) both}
+.res.rise>*{animation:rt-rise var(--dur-slow) var(--ease-out) both}
+.res.rise>*:nth-child(2){animation-delay:40ms}.res.rise>*:nth-child(3){animation-delay:80ms}.res.rise>*:nth-child(n+4){animation-delay:120ms}
 @media (max-width:1260px){.links{display:none}}
 @media (max-width:960px){
   .hero{min-height:0;padding-top:calc(var(--nav) + 32px)}
@@ -316,5 +328,7 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
+  .res.rise,.res.rise>*{animation:none}
+  .btn.busy::after{animation-duration:1.6s}
   *,*::before,*::after{transition:none !important}
 }

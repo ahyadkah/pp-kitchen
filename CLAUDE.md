@@ -25,7 +25,7 @@
 - программа сотрудников (владелец, повар, курьер) — `public/index.html`, `public/app.js`, `public/style.css`, `public/route.js`;
 - кабинет клиента и фитнес-трекер — `public/my.html`, `public/my.js`, `public/myfit.js`, `public/my.css`;
 - сайт ritmo-food.uz — `server/site.js`, `public/site/`;
-- общее — `public/tap.js` (нажатие с первого касания), `public/i18n.js` и `i18n/*.txt` (переводы uz/en), `public/sound.js`, `public/fx.js`, `public/mappick.js`, `public/sw.js`;
+- общее — `public/tap.js` (нажатие с первого касания), `public/motion.js` (окна, крутилка на кнопках, тряска; длительности — `--dur-*` и `--ease-*` в `style.css`), `public/i18n.js` и `i18n/*.txt` (переводы uz/en), `public/sound.js`, `public/fx.js`, `public/mappick.js`, `public/sw.js`;
 - сервер — `server/`, уведомления клиенту (кабинет, push, SMS) и наклейки на коробки.
 
 Перед тем как закончить доработку, пройти по каждой части: есть ли там то же место (кнопки, окна, поля телефона, суммы, тексты, переводы, уведомления) — и сделать так же. Новые тексты — с переводом на узбекский и английский. Если в какой-то части доработка не нужна или навредит, сказать владельцу об этом одной строкой в ответе.

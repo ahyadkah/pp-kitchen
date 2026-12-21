@@ -916,3 +916,19 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Сохраните файл на компьютер или в облако ¦ Faylni kompyuterga yoki bulutga saqlang ¦ Save the file to your computer or cloud storage
 если с сервером что-то случится, данные клиентов останутся у вас ¦ server bilan biror narsa yuz bersa, mijozlar ma’lumotlari sizda qoladi ¦ if anything happens to the server, your clients’ data stays with you
 Скачать ¦ Yuklab olish ¦ Download
+# 1.55.0 — «Настройки» по разделам, финал курьера
+Наклейки ¦ Yorliqlar ¦ Labels
+Название, цикл меню, вариант плана ¦ Nomi, menyu sikli, reja varianti ¦ Name, menu cycle, plan option
+Цены и рационы ¦ Narxlar va ratsionlar ¦ Prices and meal plans
+Цены, скидки за срок, калорийность, закупка ¦ Narxlar, muddat uchun chegirmalar, kaloriya, xarid ¦ Prices, term discounts, calories, purchasing
+Дни питания, когда привозим, точка кухни, оплата курьеру ¦ Ovqatlanish kunlari, qachon olib boramiz, oshxona nuqtasi, kuryer haqi ¦ Meal days, delivery times, kitchen point, courier pay
+Размер, срок годности, QR-код, рулон ¦ O‘lcham, yaroqlilik muddati, QR-kod, rulon ¦ Size, shelf life, QR code, roll
+Доставка, продление, приветствие ¦ Yetkazish, uzaytirish, salomlashish ¦ Delivery, renewal, welcome
+Вход, оплата наличными, заказ на завтра ¦ Kirish, naqd to‘lov, ertangi buyurtma ¦ Sign-in, cash payment, order for tomorrow
+Сайт и документы ¦ Sayt va hujjatlar ¦ Website and documents
+Соцсети, политика конфиденциальности ¦ Ijtimoiy tarmoqlar, maxfiylik siyosati ¦ Social media, privacy policy
+Деньги и налоги ¦ Pul va soliqlar ¦ Money and taxes
+Процент бассейну, налоги ¦ Basseyn ulushi, soliqlar ¦ Pool share, taxes
+Все адреса доставлены — спасибо! ¦ Barcha manzillarga yetkazildi — rahmat! ¦ All addresses delivered — thank you!
+Все адреса доставлены ¦ Barcha manzillarga yetkazildi ¦ All addresses delivered
+спасибо! ¦ rahmat! ¦ thank you!

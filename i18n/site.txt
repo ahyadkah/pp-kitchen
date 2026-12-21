@@ -124,3 +124,4 @@ Ritmo: правильное питание с доставкой в Наманг
 По желанию: при оформлении подписки выберите, с воскресеньями или без. Еду на воскресенье привозим в субботу вечером вместе с понедельником. Цена дня та же. ¦ Xohishingizga ko‘ra: obunani rasmiylashtirishda yakshanba bilan yoki yakshanbasiz tanlang. Yakshanba ovqatini shanba kuni kechqurun dushanba bilan birga olib kelamiz. Kunlik narx o‘sha. ¦ Up to you: when you order, choose with or without Sundays. We bring Sunday’s food on Saturday evening together with Monday’s. The daily price is the same.
 # 1.54.0 — политика конфиденциальности
 Политика конфиденциальности ¦ Maxfiylik siyosati ¦ Privacy policy
+Чаще выбирают ¦ Ko‘pincha tanlashadi ¦ Most popular

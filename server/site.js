@@ -196,8 +196,8 @@ function render(lang, o) {
   </div></section>`;
 
   // ---------- рационы и цены ----------
-  const row = (p) => `<li class="plan">
-      <div class="p-name"><h3>${esc(p.name)}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
+  const row = (p) => `<li class="plan${p.k === dom.POPULAR ? ' hit' : ''}">
+      <div class="p-name"><h3>${esc(p.name)}${p.k === dom.POPULAR ? ` <span class="hitb">${T('Чаще выбирают')}</span>` : ''}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
       <div class="p-kcal"><b>${N(p.kcal)}</b><span>${T('ккал в день')}</span></div>
       <div class="p-price"><b>${N(p.day)}</b><span>${T('сум в день')}</span></div>
       <a class="btn ghost sm" href="${order(p.k)}" aria-label="${T('Заказать питание')}: ${esc(p.name)}">${T('Заказать')}</a>

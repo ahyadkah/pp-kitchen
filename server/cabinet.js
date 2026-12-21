@@ -297,6 +297,7 @@ function shopOf(cl, c, subs) {
   if (!starts.some((x) => x.d === sug) && sug <= time.addDays(T, MAX_AHEAD)) starts.push({ d: sug, eve: firstEve(c, sug, T) });
   starts.sort((a, b) => a.d.localeCompare(b.d));
   return {
+    popular: dom.POPULAR,
     plans: dom.PLANS.map((k) => ({ k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, day: +c.prices[k] || 0,
       price: Object.fromEntries([...(hadTrial ? [] : [['t', priceOf(c, k, 2, true)]]), ...TERMS.map((d) => [d, priceOf(c, k, d, false)])]) })).filter((p) => p.day > 0),
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],

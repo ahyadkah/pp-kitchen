@@ -113,6 +113,7 @@ function langOpen(btn) {
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = document.documentElement.clientWidth;
   m.style.top = Math.round(r.bottom + 8) + 'px';
   m.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))) + 'px';
+  m.style.transformOrigin = `${Math.round(r.left + r.width / 2 - parseFloat(m.style.left))}px 0`; // меню вырастает из кнопки
   LM.el = m; LM.btn = btn; btn.setAttribute('aria-expanded', 'true');
   requestAnimationFrame(() => m.classList.add('in'));
   const cur = m.querySelector('.dd-opt.sel') || m.querySelector('.dd-opt'); if (cur) cur.focus({ preventScroll: true });
@@ -139,7 +140,12 @@ document.addEventListener('pointerdown', (e) => { if (LM.el && !LM.el.contains(e
 window.addEventListener('resize', () => langClose());
 
 /* ================= сервер ================= */
+/** Запрос к серверу; если это действие и ответ дольше 0,3 с — крутилка на нажатой кнопке (public/motion.js). */
 async function api(method, url, body) {
+  const stop = window.RtMotion ? RtMotion.busy(method) : null;
+  try { return await api0(method, url, body); } finally { if (stop) stop(); }
+}
+async function api0(method, url, body) {
   let r;
   try {
     r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-PP-CSRF': '1' }, body: body ? JSON.stringify(body) : undefined });
@@ -235,7 +241,7 @@ function tickResend() {
     if (!left) clearInterval(resendT);
   }, 1000);
 }
-function showErr(m) { const e = $('#err'); if (e) { e.textContent = m; e.hidden = !m; } else if (m) toast(m); }
+function showErr(m) { const e = $('#err'); if (e) { e.textContent = m; e.hidden = !m; if (m && window.RtMotion) RtMotion.shake(e.closest('.auth form') || e.closest('form')); } else if (m) toast(m); }
 async function sendCode(phone) {
   const L = S.login;
   try {
@@ -339,8 +345,13 @@ function after() {
   // полоски: при входе в раздел растут от нуля, при обновлении того же раздела — сразу на месте
   const fresh = lastTab !== S.tab && !calm(); lastTab = S.tab;
   const bars = $$('[data-w]'), w = (el) => Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
-  if (fresh) { for (const el of bars) el.classList.add('grow'); requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bars) el.style.width = w(el); })); }
+  if (fresh) { for (const el of bars) { el.style.width = w(el); el.classList.add('grow'); } requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bars) el.classList.add('go'); })); }
   else for (const el of bars) el.style.width = w(el);
+  // новости при входе в раздел появляются по очереди; цифра на колокольчике «подпрыгивает», когда выросла
+  if (fresh) for (const ul of $$('#view .nl')) ul.classList.add('stg');
+  const bb = $('.bell .badge');
+  if (bb && window.RtMotion && S.lastUnread != null && (S.d.unread || 0) > S.lastUnread) RtMotion.bump(bb);
+  S.lastUnread = S.d.unread || 0;
   if (S.tab === 'inbox' && S.d.unread) markRead();
   if (S.tab === 'inbox' || S.tab === 'rem') pushPaint();
   if (FIT && FIT.TABS_F.has(S.tab)) FIT.after();
@@ -355,7 +366,7 @@ function go(tab, keepEdit) {
   if (!keepEdit) { S.fedit = false; S.fprog = false; } // анкета или опросник открыты поверх экрана — ушли в другой раздел, закрываем
   for (const b of $$('.mnav button')) { if (b.dataset.tab === navOf(tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   redraw(); window.scrollTo(0, 0);
-  const v = $('#view'); if (v) { v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => v.classList.remove('vin'), 700); } // плавное появление раздела
+  const v = $('#view'); if (v) { v.classList.remove('vin'); void v.offsetWidth; v.classList.add('vin'); clearTimeout(vinT); vinT = setTimeout(() => v.classList.remove('vin'), 450); } // плавное появление раздела: коротко, это частое действие
 }
 
 /* ---------- подписка ---------- */
@@ -455,7 +466,7 @@ function vBuy() {
   const full = sh.plans.filter((p) => p.meals >= 4), part = sh.plans.filter((p) => p.meals < 4);
   const per24 = (p) => Math.round((p.price['24'] || p.day * 24) / 24 / 100) * 100;
   const pcard = (p) => `<label class="pcard"><input type="radio" name="plan" value="${esc(p.k)}" class="vh"${p.k === B.plan ? ' checked' : ''}>
-    <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}${sh.rec && sh.rec.k === p.k ? '<span class="recb">вам подходит</span>' : ''}</span>
+    <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}${sh.rec && sh.rec.k === p.k ? '<span class="recb">вам подходит</span>' : !sh.rec && p.k === sh.popular ? '<span class="recb pop">чаще выбирают</span>' : ''}</span>
     <span class="small mute">${esc(p.meals >= 4 ? `${PLAN_D[p.k] || ''} · ${mealsOf(p.k)}` : PLAN_D[p.k] || mealsOf(p.k))}</span>
     <span class="small">от <b>${sum(per24(p))}</b> в день</span></label>`;
   return `<div class="mhead"><h1>Купить подписку</h1><p class="mute">Выберите рацион, срок и первый день. Подписка сразу встанет в график доставки.</p></div>
@@ -740,17 +751,23 @@ async function markRead() {
 /** Окно снизу. Новое окно открывается с начала; перерисовка открытого (выбор в списке) оставляет прокрутку на месте.
     Пока окно открыто, страница под ним не прокручивается (на iPhone жест иначе уходит странице). */
 function sheet(html) {
-  const w = $('#sheet'), b = $('#sh-body'), hd = $('#sh-head'), fresh = w.hidden;
+  const w = $('#sheet'), b = $('#sh-body'), hd = $('#sh-head'), fresh = window.RtMotion ? !RtMotion.isOpen(w) : w.hidden;
   b.innerHTML = html;
   // заголовок с крестиком — над прокруткой: всегда на месте, и нажатие на крестик не уходит на остановку прокрутки
   const top = b.firstElementChild, head = !!(hd && top && top.matches('.sh, .phead') && top.querySelector('[data-act=close]'));
   if (hd) { if (head) hd.replaceChildren(top); else hd.replaceChildren(); hd.hidden = !head; $('.sheet', w).classList.toggle('has-head', head); }
-  w.hidden = false;
+  if (window.RtMotion) RtMotion.show(w); else w.hidden = false;
   document.documentElement.classList.add('sheet-open');
   // фокус — на само окно (для клавиатуры и экранного диктора), без рамки на кнопке: на телефоне она выглядела как «наведение»
   if (fresh) { b.scrollTop = 0; if (hd) hd.classList.remove('sc'); $('.sheet', w).focus({ preventScroll: true }); }
 }
-function closeSheet() { const w = $('#sheet'); if (w) w.hidden = true; const hd = $('#sh-head'); if (hd) { hd.replaceChildren(); hd.hidden = true; } document.documentElement.classList.remove('sheet-open'); }
+function closeSheet() {
+  const w = $('#sheet'), hd = $('#sh-head');
+  // заголовок убираем, когда окно уже скрылось: иначе на уходе оно «прыгает»
+  const clear = () => { if (hd) { hd.replaceChildren(); hd.hidden = true; } };
+  if (w && window.RtMotion) RtMotion.hide(w, clear); else { if (w) w.hidden = true; clear(); }
+  document.documentElement.classList.remove('sheet-open');
+}
 if (window.RtTap) RtTap.slow.add('push-on'); // разрешение на уведомления iPhone даёт только по «настоящему» нажатию
 /* анимация человечка в окне упражнения на время прокрутки замирает — iPhone не дёргает прокрутку перерисовкой */
 let figT = null;
@@ -992,12 +1009,12 @@ document.addEventListener('submit', async (e) => {
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }
 });
 /** Обновлять данные можно, когда клиент ничего не вводит: нет открытого окна и он не на «Купить» и не в трекере. */
-const quiet = () => S.d && S.d.cid && $('#sheet') && $('#sheet').hidden && S.tab !== 'buy' && S.tab !== 'bal' && !(FIT && FIT.TABS_F.has(S.tab)) && !tapBusy();
+const quiet = () => S.d && S.d.cid && $('#sheet') && (window.RtMotion ? !RtMotion.isOpen($('#sheet')) : $('#sheet').hidden) && S.tab !== 'buy' && S.tab !== 'bal' && !(FIT && FIT.TABS_F.has(S.tab)) && !tapBusy();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (quiet()) load();
   // вернулись в трекер (например, на следующий день) — свежие итоги дня, если ничего не открыто
-  else if (FIT && S.d && FIT.TABS_F.has(S.tab) && $('#sheet') && $('#sheet').hidden && !$('#view input:focus')) FIT.load();
+  else if (FIT && S.d && FIT.TABS_F.has(S.tab) && $('#sheet') && (window.RtMotion ? !RtMotion.isOpen($('#sheet')) : $('#sheet').hidden) && !$('#view input:focus')) FIT.load();
 });
 
 /* ================= запуск ================= */

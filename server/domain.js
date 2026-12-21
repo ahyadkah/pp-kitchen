@@ -70,6 +70,8 @@ const SMS_TX = {
   },
 };
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
+/** Рацион с меткой «Чаще выбирают» на сайте и в кабинете (одна заметная карточка ускоряет выбор). */
+const POPULAR = 'bal';
 const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
 
 // ---------- общие помощники ----------
@@ -1160,6 +1162,7 @@ function exportJson(me) {
 }
 
 module.exports = {
+  POPULAR,
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,

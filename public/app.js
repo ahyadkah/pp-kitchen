@@ -94,7 +94,12 @@ const P = {
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
 /* ================= сервер ================= */
+/** Запрос к серверу; если это действие и ответ дольше 0,3 с — крутилка на нажатой кнопке (public/motion.js). */
 async function api(method, url, body) {
+  const stop = window.RtMotion ? RtMotion.busy(method) : null;
+  try { return await api0(method, url, body); } finally { if (stop) stop(); }
+}
+async function api0(method, url, body) {
   let r;
   try {
     r = await fetch(url, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-PP-CSRF': '1' }, body: body ? JSON.stringify(body) : undefined });
@@ -395,7 +400,7 @@ function render(force) {
   // шапка как в кабинете клиента: язык, колокольчик «нужно внимание» (владельцу: продления и опросы), кружок профиля
   const lc = $('.top .lsel .lc'); if (lc) lc.textContent = LCODE[I18.lang] || I18.lang.toUpperCase();
   const bell = $('.top .bell'), bb = bell && $('.badge', bell);
-  if (bell) { bell.hidden = !isOwner(); bb.hidden = !ac; bb.textContent = ac; bell.setAttribute('aria-label', ac ? `Нужно внимание: ${ac}` : 'Нужно внимание'); }
+  if (bell) { const was = +bb.textContent || 0; bell.hidden = !isOwner(); bb.hidden = !ac; bb.textContent = ac; bell.setAttribute('aria-label', ac ? `Нужно внимание: ${ac}` : 'Нужно внимание'); if (ac > was && !bb.hidden && window.RtMotion) RtMotion.bump(bb); }
   document.title = `${title} · ${C().brand || 'Ritmo'}`;
   $('.subbar').hidden = !DATED.includes(S.view);
   $('.top .add').hidden = !isOwner();
@@ -1614,6 +1619,13 @@ function dlvRefresh(f, preset) {
   else for (const w of work) { const r = f.querySelector(`input[name="dv_${w}"]:checked`); m[w] = r ? +r.value : dlvDefault(w, work); }
   box.innerHTML = dlvRows(work, m);
 }
+/* «Настройки» по разделам (меньше вариантов на экране сразу): открыт «Основное», остальные — по нажатию.
+   Какие разделы открыты — помним, чтобы перерисовка экрана (подгрузились команда, копии) их не закрывала. */
+const grpOpen = new Set(['main']);
+const grpAttr = (k) => (grpOpen.has(k) ? ' open' : '');
+document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.matches && d.matches('details.grp[data-g]')) { if (d.open) grpOpen.add(d.dataset.g); else grpOpen.delete(d.dataset.g); } }, true);
+// поле с ошибкой в закрытом разделе: открыть раздел, чтобы браузер мог показать подсказку
+document.addEventListener('invalid', (e) => { const d = e.target.closest && e.target.closest('details'); if (d && !d.open) d.open = true; }, true);
 function vSettings() {
   const c = C();
   if (!staffCache) { api('GET', '/api/staff').then((r) => { staffCache = r; render(true); }).catch(() => {}); }
@@ -1623,10 +1635,13 @@ function vSettings() {
   if (!fitCache) { api('GET', '/api/fit/users').then((r) => { fitCache = r; render(true); }).catch(() => {}); }
   const pr = S.data.menu.prices;
   return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
-  <form class="card form" data-form="cfg"><header class="wide"><h2>Основное</h2></header>
+  <form class="card form" data-form="cfg">
+    <details class="wide grp" data-g="main"${grpAttr('main')}><summary><span class="sp"><b>Основное</b><span class="hint">Название, цикл меню, вариант плана</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
     <label class="f">Название бизнеса<input name="brand" value="${esc(c.brand)}"></label>
     <label class="f">Вариант плана для сравнения<select name="variant"><option value="A"${c.variant === 'A' ? ' selected' : ''}>A — цех, 120 млн</option><option value="B"${c.variant === 'B' ? ' selected' : ''}>B — кухня, 78 млн</option></select></label>
     <label class="f">Первый день цикла меню<input type="date" name="menuStart" value="${esc(c.menuStart)}"></label>
+    </div></details>
+    <details class="wide grp" data-g="prices"${grpAttr('prices')}><summary><span class="sp"><b>Цены и рационы</b><span class="hint">Цены, скидки за срок, калорийность, закупка</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
     <header class="wide"><h2>Цены, сум</h2></header>
     ${[...PK.map((k) => [k, PL[k].n + ', день']), ['lunch', 'Ланч-бокс'], ['snack', 'Перекус'], ['kids', 'Детский перекус'], ['iftar', 'Набор для ифтара']].map(([k, n]) => `<label class="f">${esc(n)}<input name="p_${k}" inputmode="numeric" value="${esc(nf(c.prices[k]))}"></label>`).join('')}
     <header class="wide"><h2>Скидки за срок</h2></header>
@@ -1636,7 +1651,17 @@ function vSettings() {
     <header class="wide"><h2>Калорийность рационов, ккал в день</h2></header>
     ${PK.map((k) => `<label class="f">${esc(PL[k].n)}<input name="k_${k}" inputmode="numeric" value="${esc(nf(c.kcal[k]))}"></label>`).join('')}
     <p class="wide hint">${esc(kcalHint())}</p>
-    <header class="wide"><h2>Наклейки для термопринтера</h2></header>
+    <details class="wide"><summary><b>Цены продуктов для закупки, сум за кг</b></summary><div class="form mt">${Object.keys(pr).sort((a, b) => a.localeCompare(b, 'ru')).map((n) => `<label class="f">${esc(n)}<input name="ing_${esc(n)}" inputmode="numeric" value="${esc(nf(pr[n]))}"></label>`).join('')}</div></details>
+    </div></details>
+    <details class="wide grp" data-g="dlv"${grpAttr('dlv')}><summary><span class="sp"><b>Доставка</b><span class="hint">Дни питания, когда привозим, точка кухни, оплата курьеру</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
+    <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
+    <div class="f wide">Когда привозим каждый день питания
+      <div class="seg dlv-presets"><span class="hint">Быстро:</span><button type="button" class="btn sm" data-act="dlvpreset" data-k="plan">Через день — сразу на 2 дня</button><button type="button" class="btn sm" data-act="dlvpreset" data-k="daily">Каждый вечер — на завтра</button></div>
+      <div data-dlv>${dlvRows(c.workdays, dlvMapFromCfg(c))}</div></div>
+    <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
+    ${geoField(c.kitchen || {}, 'kitchen')}
+    </div></details>
+    <details class="wide grp" data-g="label"${grpAttr('label')}><summary><span class="sp"><b>Наклейки</b><span class="hint">Размер, срок годности, QR-код, рулон</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
     <label class="f">Ширина наклейки, мм<input name="lw" inputmode="numeric" value="${esc(nf(c.label.w))}"></label>
     <label class="f">Высота наклейки, мм<input name="lh" inputmode="numeric" value="${esc(nf(c.label.h))}"></label>
     <label class="f">Срок годности, часов<input name="lshelf" inputmode="numeric" value="${esc(nf(c.label.shelf))}"><span class="hint">«Годен до» = день готовки + этот срок, округлённо до дня</span></label>
@@ -1644,21 +1669,22 @@ function vSettings() {
     <label class="chk wide"><input type="checkbox" name="lqr"${c.label.qr !== false ? ' checked' : ''}> <span><b>QR-код на кабинет</b> на наклейках коробок — клиент наводит камеру и попадает в личный кабинет</span></label>
     <label class="f wide">Рулон наклеек<select name="lroll">${[['plain', 'Белый, без печати'], ['band', 'Из типографии: зелёная полоса сверху'], ['window', 'Из типографии: зелёный, с белым окном']].map(([k, n]) => `<option value="${k}"${(c.label.roll || 'plain') === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="hint">На цветном рулоне логотип уже напечатан — программа его не печатает и оставляет место под цвет: сверху 9,5 мм, а у окна ещё и поля по краям (шрифт чуть мельче). Печать — чёрным, как обычно</span></label>
     <p class="wide hint">Подойдёт любой термопринтер этикеток с драйвером для Windows или macOS, например Xprinter XP-365B. В драйвере создайте размер бумаги таким же, как здесь. Срок годности и условия хранения уточните по СанПиН для готовых блюд.</p>
-    <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
-    ${geoField(c.kitchen || {}, 'kitchen')}
+    </div></details>
+    <details class="wide grp" data-g="sms"${grpAttr('sms')}><summary><span class="sp"><b>SMS клиентам</b><span class="hint">Доставка, продление, приветствие</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
+    ${smsFields(c)}
+    </div></details>
+    <details class="wide grp" data-g="cab"${grpAttr('cab')}><summary><span class="sp"><b>Кабинет клиента</b><span class="hint">Вход, оплата наличными, заказ на завтра</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
+    ${cabFields(c)}
+    </div></details>
+    <details class="wide grp" data-g="site"${grpAttr('site')}><summary><span class="sp"><b>Сайт и документы</b><span class="hint">Соцсети, политика конфиденциальности</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
+    ${socialFields(c)}
+    ${legalFields(c)}
+    </div></details>
+    <details class="wide grp" data-g="money"${grpAttr('money')}><summary><span class="sp"><b>Деньги и налоги</b><span class="hint">Процент бассейну, налоги</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
     <label class="f">Бассейну с продаж, %<input name="poolPct" inputmode="decimal" value="${c.poolPct}"></label>
     <label class="f">Налог до 1 млрд, %<input name="taxLow" inputmode="decimal" value="${c.taxLow}"></label>
     <label class="f">Налог сверх 1 млрд, %<input name="taxHigh" inputmode="decimal" value="${c.taxHigh}"></label>
-    ${smsFields(c)}
-    ${cabFields(c)}
-    ${socialFields(c)}
-    ${legalFields(c)}
-    <header class="wide"><h2>Рабочие дни и доставка</h2></header>
-    <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
-    <div class="f wide">Когда привозим каждый день питания
-      <div class="seg dlv-presets"><span class="hint">Быстро:</span><button type="button" class="btn sm" data-act="dlvpreset" data-k="plan">Через день — сразу на 2 дня</button><button type="button" class="btn sm" data-act="dlvpreset" data-k="daily">Каждый вечер — на завтра</button></div>
-      <div data-dlv>${dlvRows(c.workdays, dlvMapFromCfg(c))}</div></div>
-    <details class="wide"><summary><b>Цены продуктов для закупки, сум за кг</b></summary><div class="form mt">${Object.keys(pr).sort((a, b) => a.localeCompare(b, 'ru')).map((n) => `<label class="f">${esc(n)}<input name="ing_${esc(n)}" inputmode="numeric" value="${esc(nf(pr[n]))}"></label>`).join('')}</div></details>
+    </div></details>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
   ${smsCard()}
   ${cabCard()}
@@ -1754,12 +1780,14 @@ let sheetCtx = {};
 function sheet(html, ctx = {}) {
   ddClose();
   const w = $('#sheet'), b = $('#sh-body'), sc = $('.sheet', w).scrollTop;
-  sheetCtx = ctx; b.innerHTML = html; w.hidden = false; paint(b);
+  sheetCtx = ctx; b.innerHTML = html; if (window.RtMotion) RtMotion.show(w); else w.hidden = false; paint(b);
   if (ctx.quiet) { $('.sheet', w).scrollTop = sc; return; }
   $('.sheet', w).scrollTop = 0;
   const f = b.querySelector('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea'); if (f && !ctx.client) f.focus(); else $('.sheet', w).focus?.();
 }
-function closeSheet() { ddClose(); sheetCtx = {}; const w = $('#sheet'), b = $('#sh-body'); if (w) w.hidden = true; if (b) b.innerHTML = ''; }
+const lsGetSafe = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+const lsSetSafe = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* приватный режим */ } };
+function closeSheet() { ddClose(); sheetCtx = {}; const w = $('#sheet'), b = $('#sh-body'); const clear = () => { if (b) b.innerHTML = ''; }; if (w && window.RtMotion) RtMotion.hide(w, clear); else { if (w) w.hidden = true; clear(); } }
 // «Поделиться» и копирование телефон разрешает только по «настоящему» нажатию — эти кнопки идут обычным путём (public/tap.js)
 if (window.RtTap) for (const k of ['paynote', 'msg', 'remind', 'askweek', 'copykitchen', 'copyroute', 'copybuy']) RtTap.slow.add(k);
 function ask(title, text, { input, okText = 'Да', danger } = {}) {
@@ -1770,7 +1798,7 @@ function ask(title, text, { input, okText = 'Да', danger } = {}) {
 }
 async function share(text) {
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); toast('Текст скопирован — вставьте его в Telegram'); } catch (_) {
+  try { await navigator.clipboard.writeText(text); toast('Текст скопирован — вставьте его в Telegram'); if (window.RtMotion) RtMotion.done(RtMotion.last()); } catch (_) {
     sheet(`<div class="sh"><h2 id="sh-title">Скопируйте текст</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div><textarea id="cp" rows="12">${esc(text)}</textarea>`); $('#cp').select();
   }
 }
@@ -1863,6 +1891,7 @@ function ddPlace() {
   m.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
   m.style.maxHeight = Math.max(120, Math.min(320, DD.up ? above : below)) + 'px';
   if (DD.up) { m.style.top = 'auto'; m.style.bottom = (vh - r.top + gap) + 'px'; } else { m.style.bottom = 'auto'; m.style.top = (r.bottom + gap) + 'px'; }
+  m.style.transformOrigin = `${Math.round(Math.min(w, Math.max(0, r.left + r.width / 2 - parseFloat(m.style.left))))}px ${DD.up ? '100%' : '0'}`;
   m.classList.toggle('up', DD.up);
 }
 function ddActive(i, scroll) {
@@ -1960,12 +1989,12 @@ function cashTile(T) {
 function alertsSheet() {
   const T = S.date;
   sheet(`<div class="sh"><div><h2 id="sh-title">Нужно внимание</h2><div class="sub">${esc(fd(T))}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
-  ${eraseTile()}
+  <div class="stg stgtiles">${eraseTile()}
   ${backupTile()}
   ${cashTile(T)}
   ${remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T)}
   ${debtTile(T)}
-  ${remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T)}`);
+  ${remTile('Еженедельный опрос', weeklyList(T), weekRow, 'week', 'Все клиенты с подпиской отметились на этой неделе: вес и самочувствие записаны.', T)}</div>`);
 }
 /* Язык — кнопка в шапке (глобус и RU, UZ, EN) со своим меню, как в кабинете клиента. */
 const LCODE = { ru: 'RU', uz: 'UZ', uzc: 'ЎЗ', en: 'EN' };
@@ -1988,6 +2017,7 @@ function langOpen(btn) {
   const r = btn.getBoundingClientRect(), w = m.offsetWidth, vw = document.documentElement.clientWidth;
   m.style.top = Math.round(r.bottom + 8) + 'px';
   m.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))) + 'px';
+  m.style.transformOrigin = `${Math.round(r.left + r.width / 2 - parseFloat(m.style.left))}px 0`; // меню вырастает из кнопки
   LM.el = m; LM.btn = btn; btn.setAttribute('aria-expanded', 'true');
   requestAnimationFrame(() => m.classList.add('in'));
   const cur = m.querySelector('.dd-opt.sel') || m.querySelector('.dd-opt'); if (cur) cur.focus({ preventScroll: true });
@@ -2135,7 +2165,13 @@ document.addEventListener('click', async (e) => {
     case 'evst': {
       const cur = dget(S.date, 'ev', id).status, r = await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k });
       // сервер посчитал, что было в сумке: показываем, сколько дней питания ушло клиенту
-      if (r && k === 'ok' && cur !== 'ok') toast(r.days ? `Доставлено: ${dn(r.days)} питания` : 'Отмечено: доставлено');
+      if (r && k === 'ok' && cur !== 'ok') {
+        const d = courierFor(S.date), all = d.items.length && d.items.every((x) => dget(S.date, 'ev', x.s.id).status === 'ok');
+        // последний адрес вечера — маленький праздник, один раз за вечер на этом телефоне
+        const key = 'rt_dlv_done_' + S.date;
+        if (all && S.view === 'delivery' && !lsGetSafe(key)) { lsSetSafe(key, '1'); toast('Все адреса доставлены — спасибо!'); if (window.RtFx) RtFx.celebrate($('.kpi.main') || document.body, 36); }
+        else toast(r.days ? `Доставлено: ${dn(r.days)} питания` : 'Отмечено: доставлено');
+      }
       break;
     }
     case 'evcash': { const cur = dget(S.date, 'ev', id); await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, cash: cur.cash ? 0 : +k }, cur.cash ? null : 'Отмечено: деньги у курьера'); break; }
@@ -2329,7 +2365,7 @@ document.addEventListener('submit', async (e) => {
   } finally { if (btn && document.contains(btn)) btn.disabled = false; }
 });
 window.addEventListener('hashchange', go);
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet')?.hidden) { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (window.RtMotion ? RtMotion.isOpen($('#sheet')) : !$('#sheet')?.hidden)) { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
 document.addEventListener('click', (e) => { if (e.target.id === 'sheet') { const r = sheetCtx.ask; closeSheet(); if (r) r(null); } });
 
 /* ================= вход ================= */
@@ -2364,14 +2400,14 @@ function loginScreen() {
   authBox(`<h2>Вход</h2><form class="stack" id="login"><label class="f">Телефон<input name="phone" type="tel" inputmode="tel" autocomplete="username" data-phone required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" autocomplete="current-password" required></label><p class="err" id="lerr" hidden></p><button class="btn pri block" type="submit">Войти</button></form>`);
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
-    try { const r = await api('POST', '/api/auth/login', { phone: f.phone.value, password: f.password.value }); if (r.must_change_password) pwScreen(true); else boot(); } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; b.disabled = false; }
+    try { const r = await api('POST', '/api/auth/login', { phone: f.phone.value, password: f.password.value }); if (r.must_change_password) pwScreen(true); else boot(); } catch (err) { $('#lerr').hidden = false; $('#lerr').textContent = err.message; if (window.RtMotion) RtMotion.shake(f); b.disabled = false; }
   });
 }
 function setupScreen() {
   authBox(`<h2>Первичная настройка</h2><p class="mute small">Код настройки — в переменной PP_SETUP_TOKEN на Railway или в журнале запуска сервиса.</p><form class="stack" id="setup"><label class="f">Код настройки<input name="setup_code" required autocomplete="off"></label><label class="f">Ваше имя<input name="name" required></label><label class="f">Телефон для входа<input name="phone" type="tel" inputmode="tel" autocomplete="tel" data-phone required placeholder="+998 90 123 45 67"></label><label class="f">Пароль<input name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">Не короче 8 символов</span></label><p class="err" id="serr" hidden></p><button class="btn pri block" type="submit">Создать владельца</button></form>`);
   $('#setup').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
-    try { await api('POST', '/api/setup', Object.fromEntries(new FormData(f))); boot(); } catch (err) { $('#serr').hidden = false; $('#serr').textContent = err.message; b.disabled = false; }
+    try { await api('POST', '/api/setup', Object.fromEntries(new FormData(f))); boot(); } catch (err) { $('#serr').hidden = false; $('#serr').textContent = err.message; if (window.RtMotion) RtMotion.shake(f); b.disabled = false; }
   });
 }
 function pwScreen(forced) {
@@ -2379,7 +2415,7 @@ function pwScreen(forced) {
   if (forced) authBox(html); else sheet(`<div class="sh"><span></span><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>${html}`);
   $('#pw').addEventListener('submit', async (e) => {
     e.preventDefault(); e.stopPropagation(); const f = e.target, b = f.querySelector('[type=submit]'); b.disabled = true;
-    try { await api('POST', '/api/auth/change-password', Object.fromEntries(new FormData(f))); toast('Пароль изменён'); if (forced) boot(); else closeSheet(); } catch (err) { $('#perr').hidden = false; $('#perr').textContent = err.message; b.disabled = false; }
+    try { await api('POST', '/api/auth/change-password', Object.fromEntries(new FormData(f))); toast('Пароль изменён'); if (forced) boot(); else closeSheet(); } catch (err) { $('#perr').hidden = false; $('#perr').textContent = err.message; if (window.RtMotion) RtMotion.shake(f); b.disabled = false; }
   });
 }
 

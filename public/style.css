@@ -46,7 +46,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 svg.i.s{width:18px;height:18px}
 [hidden]{display:none !important}
 .mt{margin-top:14px}
-#sh-body>*+*{margin-top:var(--gap)}
+#sh-body>*+*,.stgtiles>*+*{margin-top:var(--gap)}
 .nw{white-space:nowrap}.mute{color:var(--mute)}.small{font-size:13.5px}.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .sp{flex:1}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -310,8 +310,8 @@ input.vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pad
 .sheet .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .sheet .sh .sub{color:var(--mute);font-size:14px;margin-top:4px}
 @media (max-width:640px){.sheet-wrap{place-items:end center;padding:0}.sheet{border-radius:28px 28px 0 0;max-height:92vh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:70;max-width:90vw}
-.toast.show{opacity:1}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,16px) scale(.96);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-slow) var(--ease-pop);z-index:70;width:max-content;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
 @media (max-width:900px){.toast{bottom:calc(100px + env(safe-area-inset-bottom))}}
 .info-grid{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:6px 14px;font-size:15px}
 .info-grid dt{color:var(--mute)}.info-grid dd{margin:0}
@@ -343,10 +343,10 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 @media (hover:hover){.dd-btn:hover{border-color:color-mix(in srgb,var(--mute) 45%,var(--line))}}
 .dd-btn:focus-visible,.dd-btn[aria-expanded=true]{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
 .dd-val{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dd-btn .dd-chev{color:var(--mute);transition:transform .18s}
+.dd-btn .dd-chev{color:var(--mute);transition:transform var(--dur-base) var(--ease-out)}
 .dd-btn[aria-expanded=true] .dd-chev{transform:rotate(180deg);color:var(--brand)}
-.dd-menu{position:fixed;z-index:50;overflow-y:auto;overscroll-behavior:contain;padding:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pop);opacity:0;transform:translateY(-4px);transition:opacity .12s,transform .12s}
-.dd-menu.up{transform:translateY(4px)}
+.dd-menu{position:fixed;z-index:50;overflow-y:auto;overscroll-behavior:contain;padding:6px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pop);opacity:0;transform:scale(.96);transform-origin:50% 0;transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out)}
+.dd-menu.up{transform-origin:50% 100%}
 .dd-menu.in{opacity:1;transform:none}
 .dd-menu:focus{outline:none}
 .dd-opt{display:flex;align-items:center;gap:10px;min-height:42px;padding:9px 12px;border-radius:10px;font-size:15.5px;line-height:1.3;cursor:pointer;user-select:none}
@@ -655,7 +655,7 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 
 /* 1.50.0: шапка программы как в кабинете клиента — язык (глобус и RU/UZ/EN со своим меню), колокольчик, кружок профиля */
 .lsel{font:inherit;display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 10px 0 11px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);flex:none;font-weight:700;font-size:14px;letter-spacing:.02em;cursor:pointer;transition:box-shadow .15s}
-.lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;color:var(--mute);transition:transform .18s}
+.lsel .i{width:18px;height:18px}.lsel .dn{width:15px;height:15px;margin-left:-2px;color:var(--mute);transition:transform var(--dur-base) var(--ease-out)}
 .lsel:focus-visible,.lsel[aria-expanded=true]{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}
 @media (hover:hover){.lsel:hover{outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 55%,transparent)}}
 .lsel[aria-expanded=true] .dn{transform:rotate(180deg);color:var(--brand)}
@@ -710,3 +710,66 @@ button.prow,a.prow{cursor:pointer}
 .prow .neg{color:var(--red);font-weight:700}
 .erasebox{margin-bottom:12px}.erasebox .row{flex-wrap:wrap;gap:8px}
 .erlate{color:var(--red);font-weight:600}
+
+/* ===== движение (1.55.0): одни и те же длительности и плавности в программе и кабинете =====
+   быстрые нажатия — 150 мс, меню — 220 мс, окна — 320 мс, уход быстрее прихода; вход — ease-out, уход — ease-in. */
+:root{--dur-instant:80ms;--dur-fast:150ms;--dur-base:220ms;--dur-slow:320ms;--dur-exit:200ms;
+  --ease-out:cubic-bezier(.22,1,.36,1);--ease-in:cubic-bezier(.55,0,1,.45);--ease-in-out:cubic-bezier(.65,0,.35,1);--ease-pop:cubic-bezier(.2,.9,.25,1.2);--stagger:40ms}
+/* окна: на телефоне выезжают снизу, на компьютере вырастают в центре; закрываются плавно, а нажатие на середине разворачивает движение */
+.sheet-wrap{opacity:0;transition:opacity var(--dur-slow) var(--ease-out)}
+.sheet-wrap.on{opacity:1}
+.sheet-wrap>.sheet{transform:translateY(14px) scale(.97);transition:transform var(--dur-slow) var(--ease-out)}
+.sheet-wrap.on>.sheet{transform:none}
+.sheet-wrap.out{pointer-events:none;transition:opacity var(--dur-exit) var(--ease-in)}
+.sheet-wrap.out>.sheet{transition:transform var(--dur-exit) var(--ease-in)}
+@media (max-width:640px){.sheet-wrap>.sheet{transform:translateY(100%)}}
+/* ждём сервер дольше 0,3 с — крутилка на нажатой кнопке (public/motion.js) */
+@keyframes rt-spin{to{transform:rotate(360deg)}}
+.btn.busy::after{content:'';flex:none;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:rt-spin .7s linear infinite}
+.btn.busy{pointer-events:none}
+/* неверный код или пароль: форма коротко встряхивается (текст ошибки остаётся) */
+@keyframes rt-shake{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.shake{animation:rt-shake .35s var(--ease-in-out)}
+/* цифра на колокольчике выросла */
+@keyframes rt-bump{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.badge.bump{animation:rt-bump .32s var(--ease-pop)}
+/* после копирования значок на кнопке — галочка */
+.btn.did{color:var(--brand)}
+/* плитки и списки появляются по очереди (до пяти), всё — в пределах 0,4 с */
+@keyframes rt-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stg>*{animation:rt-rise var(--dur-base) var(--ease-out) both}
+.stg>*:nth-child(2){animation-delay:calc(var(--stagger) * 1)}.stg>*:nth-child(3){animation-delay:calc(var(--stagger) * 2)}.stg>*:nth-child(4){animation-delay:calc(var(--stagger) * 3)}.stg>*:nth-child(n+5){animation-delay:calc(var(--stagger) * 4)}
+/* полоски прогресса растут масштабом, а не шириной — плавнее на слабых телефонах */
+[data-w].grow{transform:scaleX(0);transform-origin:left center}
+[data-w].grow.go{transform:none;transition:transform .4s var(--ease-out)}
+/* салют из конфетти (public/fx.js): оплата в кабинете, последний адрес у курьера */
+.fxl{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
+.fxp{position:absolute;width:10px;height:15px;border-radius:2px;will-change:transform,opacity}
+.fxp.r{width:11px;height:11px;border-radius:50%}
+/* маленькие кнопки и ссылки-кнопки: на телефоне область нажатия не меньше 44 px, вид прежний */
+@media (pointer:coarse){
+  .btn.sm::before{content:'';position:absolute;inset:-4px 0}
+  .linkbtn{position:relative}.linkbtn::before{content:'';position:absolute;inset:-12px -6px}
+  .lsel::before,.top .me::before,.mtop .me::before{content:'';position:absolute;inset:-2px}
+  .lsel,.top .me,.mtop .me{position:relative}
+}
+@media (prefers-reduced-motion:reduce){
+  .sheet-wrap,.sheet-wrap>.sheet,.sheet-wrap.out,.sheet-wrap.out>.sheet,.toast,[data-w].grow.go{transition:none}
+  .sheet-wrap>.sheet,[data-w].grow{transform:none}
+  .shake,.badge.bump,.stg>*{animation:none}
+  .btn.busy::after{animation-duration:1.6s}
+}
+/* «Настройки» по разделам */
+.grp{border-top:1px solid var(--line);padding-top:4px}
+.grp:first-child{border-top:0;padding-top:0}
+.grp>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;font-weight:400}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary b{display:block;font-size:17px;font-weight:700;color:var(--ink)}
+.grp>summary .hint{display:block;margin-top:2px}
+.grp>summary .gch{flex:none;width:20px;height:20px;color:var(--mute);transition:transform var(--dur-base) var(--ease-out)}
+.grp[open]>summary .gch{transform:rotate(180deg)}
+.grp>.grpb{margin:6px 0 18px}
+.grpb>header.wide h2{font-size:15px;color:var(--mute);font-weight:600}
+.grp[data-g=sms]>.grpb>header:first-child,.grp[data-g=cab]>.grpb>header:first-child{display:none}
+.card.form>.grp+.row{margin-top:8px}
+@media (prefers-reduced-motion:reduce){.grp>summary .gch{transition:none}}

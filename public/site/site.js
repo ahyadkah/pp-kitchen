@@ -29,6 +29,8 @@
     const btn = form.querySelector('button[type="submit"]');
     if (btn) btn.disabled = true;
     form.setAttribute('aria-busy', 'true');
+    // ответ дольше 0,3 с — крутилка на кнопке, чтобы было видно: подбираем
+    const slow = setTimeout(() => { if (btn) btn.classList.add('busy'); }, 300);
     try {
       const r = await fetch('/api/site/pick?' + q.toString(), { headers: { Accept: 'application/json' } });
       if (!r.ok) throw new Error(String(r.status));
@@ -36,6 +38,7 @@
       out.innerHTML = j.html;
       const res = out.querySelector('.res');
       if (res) {
+        res.classList.add('rise'); // ответ мягко поднимается на место
         res.focus({ preventScroll: true });
         const b = res.getBoundingClientRect();
         if (b.top < 80 || b.top > window.innerHeight - 120) res.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'center' });
@@ -43,6 +46,7 @@
     } catch (_) {
       form.submit(); // нет связи с сервером по fetch — обычная отправка формы
     } finally {
+      clearTimeout(slow); if (btn) btn.classList.remove('busy');
       if (btn) btn.disabled = false;
       form.removeAttribute('aria-busy');
     }
