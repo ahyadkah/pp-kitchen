@@ -295,7 +295,6 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
 .fbar a{color:#c6d4c2;text-decoration:underline;text-underline-offset:3px}
 @media (hover:hover){.fbar a:hover{color:#fff}}
 /* политика конфиденциальности */
-.docpage .top .wm{display:inline}
 .doc{max-width:800px;padding-top:calc(var(--nav) + 44px);padding-bottom:56px}
 .doc h1{font-size:clamp(2rem,5.4vw,3.1rem);line-height:1.08;margin:0}
 .doc .since{color:var(--mute);font-size:15px;margin:12px 0 0}
@@ -335,7 +334,8 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
   .top-in{gap:12px}
   .lmenu{left:0;right:auto;transform-origin:15% 0}
   .hcall span{display:none}
-  .hcall{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line2)}
+  .hcall{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line2)}
+  .top .brand,.top .btn{flex:none}
   .fcols{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 20px}
   .fcon{grid-column:1/-1}
   .call-card .acts .btn{flex:1 1 auto}
@@ -350,11 +350,18 @@ label.f input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px 
   .hero .acts .btn.lg{width:100%;white-space:normal;text-align:center;line-height:1.25;padding-block:12px}
 }
 @media (max-width:440px){
-  .top .wm{display:none}
+  /* на телефоне в шапке — текстовый логотип «ritmo.» вместо значка */
+  .top .brand svg{display:none}
+  .top .wm{font-size:26px}
+  .top-in{gap:8px}
   .lsel{padding:0 8px 0 9px}
   .top .btn.sm{padding:0 14px}
   .t-full{display:none}
   .t-short{display:inline}
+}
+/* узкие телефоны: в шапке без кнопки звонка — «Заказать по звонку» есть на первом экране и внизу страницы */
+@media (max-width:370px){
+  .top .hcall{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
