@@ -90,16 +90,15 @@ function dayNutr(day, M) {
 
 /** Данные страницы: всё живое — из настроек и меню программы. */
 function data(c = dom.cfg()) {
-  const sell = dom.PLANS.filter((k) => +c.prices[k] > 0 && +c.kcal[k] > 0);
+  const sell = dom.SALE.filter((k) => +c.prices[k] > 0 && +c.kcal[k] > 0); // Duo и Morning сняты с продажи (1.57.0)
   const plan = (k) => ({ k, name: dom.PLAN_N[k], kcal: +c.kcal[k], day: +c.prices[k], meals: dom.MEALS_N[k] || 5 });
-  const full = sell.filter((k) => (dom.MEALS_N[k] || 5) >= 4).map(plan), part = sell.filter((k) => (dom.MEALS_N[k] || 5) < 4).map(plan);
-  const all = [...full, ...part];
+  const full = sell.map(plan), all = full;
   const cab = { cash: false, cutoff: 15, on: true, signup: true, ...(c.cabinet || {}) };
   const prov = pay.available(c);
   const M = MENU;
   const week = menuWeek(c).map((d) => { const day = M.days[menuIdx(d, c)] || []; return { d, meals: day.map(([meal, dish]) => ({ meal, dish })), ...dayNutr(day, M) }; });
   return {
-    c, full, part, all, cab, week,
+    c, full, all, cab, week,
     online: prov.filter((p) => p.online).map((p) => p.name), cash: prov.some((p) => p.id === 'cash'),
     minDay: full.length ? Math.min(...full.map((p) => p.day)) : 0,
     kcalMin: full.length ? Math.min(...full.map((p) => p.kcal)) : 0, kcalMax: full.length ? Math.max(...full.map((p) => p.kcal)) : 0,
@@ -213,7 +212,6 @@ function render(lang, o) {
     <div class="plans-list">
       <p class="kicker">${T('На весь день')}</p>
       <ul class="plist">${D.full.map(row).join('')}</ul>
-      ${D.part.length ? `<p class="kicker">${T('Не на весь день')}</p><ul class="plist">${D.part.map(row).join('')}</ul>` : ''}
     </div>
   </div></section>`;
 
@@ -253,7 +251,7 @@ function render(lang, o) {
   const menu = W.length ? `<section class="band" id="menu" aria-labelledby="h-menu"><div class="wrap">
     <div class="sec-head">
       <h2 id="h-menu">${T('Меню на неделю')} <span class="nw">${esc(rangeTxt(W[0].d, W[W.length - 1].d, lang))}</span></h2>
-      <p class="lead">${T('Так выглядит день в рационе Balance. В других рационах те же блюда, меняются порции; Duo — обед и ужин, Morning — завтрак и перекус. Меню повторяется раз в две недели.')}</p>
+      <p class="lead">${T('Так выглядит день в рационе Balance. В других рационах те же блюда, меняются только порции. Меню повторяется раз в две недели.')}</p>
     </div>
     <div class="strip">${[['kitchen', 'Повар нарезает зелень'], ['bowl', 'Боул с курицей и овощами в руке'], ['close', 'Тарелки с овощным салатом']].map(([n, a]) => `<div class="ph">${img(asset, n, [800, 1200], '(min-width: 960px) 30vw, 90vw', T(a), { w: 1200, h: 800 })}</div>`).join('')}</div>
     <ol class="days">${W.map((x) => `<li class="day">

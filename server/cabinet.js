@@ -217,7 +217,7 @@ function recommend(cl, c) {
     bmi: n ? Math.round(n.bmi * 10) / 10 : null, warn: n ? n.warn : [], why, ...x });
   const norm = n ? `Ваша норма — около ${kc(n.target)} ккал в день${n.goal === 'lose' ? ` (на 20% меньше, чем вы тратите, — ~${kc(n.tdee)})` : n.goal === 'gain' ? ` (на 12% больше, чем вы тратите, — ~${kc(n.tdee)})` : ''}.` : '';
   if (!n) {
-    const k = [{ lose: 'lite', keep: 'bal', gain: 'max' }[goal], 'bal', ...dom.PLANS].find((x) => sell(x) && dom.MEALS_N[x] >= 4);
+    const k = [{ lose: 'lite', keep: 'bal', gain: 'max' }[goal], 'bal', ...dom.SALE].find((x) => sell(x) && dom.MEALS_N[x] >= 4);
     if (!k) return null;
     return out(k, `Для цели «${GOAL_N[goal]}» обычно берут «${dom.PLAN_N[k]}» (~${kc(c.kcal[k])} ккал). Укажите пол, возраст, рост, вес и активность — подберём точно по вашей норме.`);
   }
@@ -298,7 +298,7 @@ function shopOf(cl, c, subs) {
   starts.sort((a, b) => a.d.localeCompare(b.d));
   return {
     popular: dom.POPULAR,
-    plans: dom.PLANS.map((k) => ({ k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, day: +c.prices[k] || 0,
+    plans: dom.SALE.map((k) => ({ k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, day: +c.prices[k] || 0,
       price: Object.fromEntries([...(hadTrial ? [] : [['t', priceOf(c, k, 2, true)]]), ...TERMS.map((d) => [d, priceOf(c, k, d, false)])]) })).filter((p) => p.day > 0),
     terms: [...(hadTrial ? [] : [{ k: 't', days: 2, trial: true, pct: +c.trialPct || 0 }]), ...TERMS.map((d) => ({ k: String(d), days: d, trial: false, pct: +(c.disc[String(d)] || 0) }))],
     starts, start: sug, cutoff: cab(c).cutoff, providers: pay.available(c), credit: cl.credit || 0, currentPlan: subs.length ? subs[0].plan : null, rec: recommend(cl, c),
@@ -321,7 +321,7 @@ function buy(ctx) {
   if (!cab(c).on) throw err.forbidden('Кабинет клиента пока закрыт');
   const cl = profile(ctx.my, ctx.body.cid);
   const b = ctx.body, T = time.today();
-  const plan = V.oneOf(b, 'plan', dom.PLANS, { label: 'Рацион' });
+  const plan = V.oneOf(b, 'plan', dom.SALE, { label: 'Рацион' }); // Duo и Morning сняты с продажи (1.57.0)
   if (!(+c.prices[plan] > 0)) throw err.validation('Этот рацион сейчас не продаётся');
   const trial = V.bool(b, 'trial', false);
   const days = trial ? 2 : V.int(b, 'days', { min: 1, max: 60, label: 'Дней питания' });

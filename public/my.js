@@ -473,7 +473,7 @@ function vBuy() {
   const sh = S.d.shop;
   if (!sh.plans.length) return '<div class="mhead"><h1>Купить подписку</h1></div><div class="empty">Цены пока не заданы — позвоните нам.</div>' + contactCard();
   const B = buyState();
-  const full = sh.plans.filter((p) => p.meals >= 4), part = sh.plans.filter((p) => p.meals < 4);
+  const full = sh.plans; // только рационы на весь день: Duo и Morning сняты с продажи в 1.57.0
   const per24 = (p) => Math.round((p.price['24'] || p.day * 24) / 24 / 100) * 100;
   const pcard = (p) => `<label class="pcard"><input type="radio" name="plan" value="${esc(p.k)}" class="vh"${p.k === B.plan ? ' checked' : ''}>
     <span class="pt"><b>${esc(p.name)}</b>${p.kcal ? `<span class="kc">~${nf(p.kcal)} ккал</span>` : ''}${sh.rec && sh.rec.k === p.k ? '<span class="recb">вам подходит</span>' : !sh.rec && p.k === sh.popular ? '<span class="recb pop">чаще выбирают</span>' : ''}</span>
@@ -482,8 +482,7 @@ function vBuy() {
   return `<div class="mhead"><h1>Купить подписку</h1><p class="mute">Выберите рацион, срок и первый день. Подписка сразу встанет в график доставки.</p></div>
   ${advice()}
   <form class="stack" data-form="buy" novalidate>
-    <section class="card"><h2>1. Рацион на весь день</h2><div class="plans">${full.map(pcard).join('')}</div>
-      ${part.length ? `<h3>Часть дня</h3><div class="plans">${part.map(pcard).join('')}</div>` : ''}</section>
+    <section class="card"><h2>1. Рацион на весь день</h2><div class="plans">${full.map(pcard).join('')}</div></section>
     <section class="card"><h2>2. Сколько дней</h2><div class="seg terms" id="terms">${terms(B)}</div>
       <p class="hint">Чем дольше, тем выгоднее.</p>
       ${sh.sun !== undefined ? `<h3>Питание и в воскресенье?</h3>${seg('sun', [['0', 'Без воскресений', 'с понедельника по субботу'], ['1', 'С воскресеньями', 'каждый день']], B.sun ? '1' : '0', 'sunseg')}

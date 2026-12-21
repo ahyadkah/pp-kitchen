@@ -11,14 +11,15 @@ const notices = require('./notices');
 const i18n = require('./i18n');
 
 const PLANS = ['mini', 'lite', 'bal', 'bal2', 'sport', 'max', 'mass', 'ou', 'brk'];
+// Duo и Morning сняты с продажи (1.57.0): нигде не продаются и не настраиваются. Ключи остаются для оформленных раньше подписок и истории.
+const RETIRED = ['ou', 'brk'];
+const SALE = PLANS.filter((k) => !RETIRED.includes(k));
 const OLD_DISC = { 6: 3, 12: 5, 24: 8 };
 /** Направления подписки (программы по цели) и рацион по умолчанию, если в форме его не выбрали. */
 const SUB_GOALS = ['lose', 'keep', 'gain', 'sport'];
 const GOAL_PLAN = { mini: 'lose', lite: 'lose', bal: 'keep', bal2: 'keep', sport: 'sport', max: 'gain', mass: 'gain', ou: 'keep', brk: 'keep' };
 const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перевод'];
-const CHANNELS = ['office', 'ocean', 'uzum', 'direct', 'iftar'];
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
-const POOL_ITEMS = ['snack', 'lunch', 'kids'];
 /** Рулон наклеек: plain — белый; band — из типографии с зелёной полосой сверху; window — зелёный с белым окном под печать. */
 const ROLLS = ['plain', 'band', 'window'];
 const DEF_CFG = {
@@ -133,12 +134,6 @@ function sub(id) {
   if (!s) throw err.notFound('Подписка не найдена');
   return s;
 }
-function order(id) {
-  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw err.notFound('Заказ не найден');
-  const o = db.get('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', id);
-  if (!o) throw err.notFound('Заказ не найден');
-  return o;
-}
 const str = (body, key, label, max, min = 0) => V.str(body, key, { label, max, min, required: min > 0 });
 
 /** Оплата привязанной записи: одна действующая оплата на сумму; старые при изменении отменяются. */
@@ -192,7 +187,7 @@ function state(me) {
     return o;
   });
   const orderRows = isO ? db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date >= ?', time.addDays(T, -800))
-    : db.all('SELECT * FROM orders WHERE deleted_at IS NULL AND date BETWEEN ? AND ?', time.addDays(T, -7), time.addDays(T, 21));
+    : []; // разовые заказы убраны в 1.57.0: владельцу — для «Денег» за прошлые месяцы
   const orders = orderRows.map((o) => {
     const r = { id: o.id, date: o.date, who: o.who, channel: o.channel, lunch: o.lunch, snack: o.snack, iftar: o.iftar, deliver: !!o.deliver };
     if (isO) Object.assign(r, { total: o.total, addr: o.addr, lat: o.lat, lng: o.lng, phone: o.phone, paid: !!o.paid, pay_method: o.pay_method, note: o.note, demo: !!o.demo });
@@ -202,7 +197,7 @@ function state(me) {
   const out = {
     me: { id: me.id, name: me.name, role: me.role, phone: me.phone, must_change_password: !!me.must_change_password },
     today: T, now: now(), rev: rev(), cfg: cfg(), menu: menu(), clients, subs, orders,
-    pool: db.all('SELECT date, item, brought, sold, written_off, demo FROM pool_days WHERE date >= ?', time.addDays(T, -800)),
+    pool: isO ? db.all('SELECT date, item, brought, sold, written_off, demo FROM pool_days WHERE date >= ?', time.addDays(T, -800)) : [], // витрина Ocean — только история
   };
   if (isO || me.role === 'courier') out.deliveries = db.all('SELECT date, kind, ref_id, status, note, cash, cash_accepted, days, meals, updated_at FROM deliveries WHERE date BETWEEN ? AND ?', from, to);
   if (isO) out.backupDl = db.getMeta('backup_dl_at') || null; // когда владелец последний раз скачал копию базы себе
@@ -436,9 +431,9 @@ function saveSwaps(me, id, body) {
 }
 
 // ---------- подписки ----------
-function subFields(body) {
+function subFields(body, was = null) {
   return {
-    plan: V.oneOf(body, 'plan', PLANS, { label: 'Рацион' }),
+    plan: V.oneOf(body, 'plan', was && RETIRED.includes(was) ? [...SALE, was] : SALE, { label: 'Рацион' }),
     days: V.int(body, 'days', { min: 1, max: 60, label: 'Дней питания' }),
     start: V.date(body, 'start', { label: 'Первый день' }),
     price: V.int(body, 'price', { min: 0, max: 100000000, label: 'Цена' }),
@@ -471,7 +466,7 @@ function createSub(me, body) {
 function updateSub(me, id, body) {
   owner(me);
   const s = sub(id);
-  const f = subFields(body);
+  const f = subFields(body, s.plan);
   if (body.sun === undefined) f.sun = s.sun ? 1 : 0; // старые формы без этого поля — как было
   // воскресенья меняют все дни питания с первого: у начавшейся подписки прошлые дни сдвинулись бы — только до начала
   if (f.sun !== (s.sun ? 1 : 0) && s.start <= time.today()) throw err.validation('Питание в воскресенье можно поменять только до первого дня подписки', { sun: 'started' });
@@ -519,58 +514,6 @@ function deleteSub(me, id) {
     syncPayment(me, 'sub', id, false, 0, '', '', null, 'подписка удалена');
     bump(); auth.audit(me.id, 'sub_delete', 'sub', id, 'ok');
     return { ok: true };
-  });
-}
-
-// ---------- разовые заказы ----------
-function orderFields(body) {
-  const c = cfg();
-  const f = {
-    date: V.date(body, 'date', { label: 'Дата' }), who: str(body, 'who', 'Кто заказал', 120, 1),
-    channel: V.oneOf(body, 'channel', CHANNELS, { label: 'Канал' }),
-    lunch: V.int(body, 'lunch', { min: 0, max: 2000, label: 'Ланч-боксы', def: 0 }), snack: V.int(body, 'snack', { min: 0, max: 2000, label: 'Перекусы', def: 0 }),
-    iftar: V.int(body, 'iftar', { min: 0, max: 2000, label: 'Ифтар', def: 0 }),
-    total: V.int(body, 'total', { min: 0, max: 1000000000, label: 'Сумма', required: false }),
-    deliver: V.bool(body, 'deliver', false), addr: str(body, 'addr', 'Адрес', 200), phone: str(body, 'phone', 'Телефон', 40), note: str(body, 'note', 'Заметка', 500),
-    paid: V.bool(body, 'paid', false), method: V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: 'наличные' }),
-    geo: geo.read(body, false),
-  };
-  if (f.lunch + f.snack + f.iftar === 0) throw err.validation('Укажите хотя бы одну позицию', { lunch: 'required' });
-  if (f.total === null) f.total = f.lunch * c.prices.lunch + f.snack * c.prices.snack + f.iftar * c.prices.iftar;
-  return f;
-}
-function saveOrder(me, id, body) {
-  owner(me);
-  const f = orderFields(body);
-  const cur = id ? order(id) : null;
-  const g = f.geo || (cur ? { lat: cur.lat, lng: cur.lng } : { lat: null, lng: null });
-  return db.tx(() => {
-    const oid = id || uuid(); const t = now();
-    if (id) db.run('UPDATE orders SET date=?, who=?, channel=?, lunch=?, snack=?, iftar=?, total=?, deliver=?, addr=?, lat=?, lng=?, phone=?, paid=?, pay_method=?, note=?, updated_at=? WHERE id=?',
-      f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, g.lat, g.lng, f.phone, b(f.paid), f.method, f.note, t, oid);
-    else db.run('INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, lat, lng, phone, paid, pay_method, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      oid, f.date, f.who, f.channel, f.lunch, f.snack, f.iftar, f.total, b(f.deliver), f.addr, g.lat, g.lng, f.phone, b(f.paid), f.method, f.note, t, t);
-    syncPayment(me, 'order', oid, f.paid, f.total, f.method, f.who, null, 'заказ изменён');
-    bump(); return { id: oid };
-  });
-}
-function payOrder(me, id, body) {
-  owner(me);
-  const o = order(id);
-  const paid = V.bool(body, 'paid', true);
-  const method = V.oneOf(body, 'method', METHODS, { label: 'Способ оплаты', def: o.pay_method || 'наличные' });
-  return db.tx(() => {
-    syncPayment(me, 'order', id, paid, o.total, method, o.who, null, 'оплата снята');
-    db.run('UPDATE orders SET paid = ?, pay_method = ?, updated_at = ? WHERE id = ?', b(paid), method, now(), id);
-    bump(); return { ok: true };
-  });
-}
-function deleteOrder(me, id) {
-  owner(me); order(id);
-  return db.tx(() => {
-    db.run('UPDATE orders SET deleted_at = ? WHERE id = ?', now(), id);
-    syncPayment(me, 'order', id, false, 0, '', '', null, 'заказ удалён');
-    bump(); return { ok: true };
   });
 }
 
@@ -684,12 +627,12 @@ function fillBags() {
 /** Точка на карте для клиента или заказа — только владелец. */
 function setPoint(me, body) {
   owner(me);
-  const kind = V.oneOf(body, 'kind', ['client', 'order'], { label: 'Тип' });
+  const kind = V.oneOf(body, 'kind', ['client'], { label: 'Тип' });
   const id = V.id(body, 'id', { label: 'Запись' });
   const g = geo.read(body, true);
-  if (kind === 'client') client(id); else order(id);
+  client(id);
   return db.tx(() => {
-    db.run(`UPDATE ${kind === 'client' ? 'clients' : 'orders'} SET lat = ?, lng = ?, updated_at = ? WHERE id = ?`, g.lat, g.lng, now(), id);
+    db.run('UPDATE clients SET lat = ?, lng = ?, updated_at = ? WHERE id = ?', g.lat, g.lng, now(), id);
     bump(); auth.audit(me.id, 'geo_set', kind, id, 'ok', { lat: g.lat, lng: g.lng });
     return { ok: true, lat: g.lat, lng: g.lng };
   });
@@ -700,9 +643,9 @@ function setDelivery(me, body) {
   roles(me, ['courier']);
   const date = V.date(body, 'date', { label: 'Дата' });
   todayOnly(me, date);
-  const kind = V.oneOf(body, 'kind', ['ev', 'am'], { label: 'Тип' });
+  const kind = V.oneOf(body, 'kind', ['ev'], { label: 'Тип' }); // утренние доставки заказов убраны в 1.57.0
   const ref = V.id(body, 'ref_id', { label: 'Запись' });
-  const s = kind === 'ev' ? sub(ref) : (order(ref), null);
+  const s = sub(ref);
   const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
   return db.tx(() => {
     const cur = db.get('SELECT * FROM deliveries WHERE date = ? AND kind = ? AND ref_id = ?', date, kind, ref) || { status: '', note: '', cash: 0, cash_accepted: 0, days: 0, meals: 0 };
@@ -757,22 +700,6 @@ function setMark(me, body) {
   return db.tx(() => {
     if (on) db.run('INSERT OR REPLACE INTO kitchen_marks(date, type, key, staff_id, updated_at) VALUES (?,?,?,?,?)', date, type, key, me.id, now());
     else db.run('DELETE FROM kitchen_marks WHERE date = ? AND type = ? AND key = ?', date, type, key);
-    bump(); return { ok: true };
-  });
-}
-/** Цифры витрины в Ocean (привезли, продали, списали) — деньги, их вносит только владелец. */
-function setPool(me, body) {
-  owner(me);
-  const date = V.date(body, 'date', { label: 'Дата' });
-  const item = V.oneOf(body, 'item', POOL_ITEMS, { label: 'Товар' });
-  return db.tx(() => {
-    const cur = db.get('SELECT * FROM pool_days WHERE date = ? AND item = ?', date, item) || { brought: 0, sold: 0, written_off: 0 };
-    const v = (k) => (Object.prototype.hasOwnProperty.call(body, k) ? V.int(body, k, { min: 0, max: 10000, label: 'Количество' }) : cur[k]);
-    const r = { brought: v('brought'), sold: v('sold'), written_off: v('written_off') };
-    if (r.sold + r.written_off > r.brought && r.brought > 0) throw err.validation('Продали и списали больше, чем привезли', { sold: 'max' });
-    db.run(`INSERT INTO pool_days(date, item, brought, sold, written_off, staff_id, updated_at) VALUES (?,?,?,?,?,?,?)
-            ON CONFLICT(date, item) DO UPDATE SET brought = excluded.brought, sold = excluded.sold, written_off = excluded.written_off, staff_id = excluded.staff_id, updated_at = excluded.updated_at`,
-      date, item, r.brought, r.sold, r.written_off, me.id, now());
     bump(); return { ok: true };
   });
 }
@@ -950,12 +877,12 @@ function saveSettings(me, body) {
   owner(me);
   const num = (v, min, max, label) => { const n = Number(v); if (!Number.isFinite(n) || n < min || n > max) throw err.validation(`${label}: от ${min} до ${max}`); return n; };
   const ints = (v) => (Array.isArray(v) ? v : []).map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6);
-  const p = body.prices || {}; const d = body.disc || {};
+  const p = body.prices || {}; const d = body.disc || {}; const cur0 = cfg();
   const out = {
     brand: str(body, 'brand', 'Название', 60, 1),
     variant: V.oneOf(body, 'variant', ['A', 'B'], { label: 'Вариант' }),
     menuStart: V.date(body, 'menuStart', { label: 'Начало цикла меню' }),
-    prices: Object.fromEntries(Object.keys(DEF_CFG.prices).map((k) => [k, Math.round(num(p[k], 0, 10000000, 'Цена'))])),
+    prices: Object.fromEntries(Object.keys(DEF_CFG.prices).map((k) => [k, Math.round(num(p[k] ?? cur0.prices[k], 0, 10000000, 'Цена'))])),
     disc: Object.fromEntries(['6', '12', '24'].map((k) => [k, num(d[k], 0, 50, 'Скидка')])),
     trialPct: num(body.trialPct ?? DEF_CFG.trialPct, 0, 60, 'Скидка на пробные дни'),
     kcal: Object.fromEntries(Object.keys(DEF_CFG.kcal).map((k) => [k, Math.round(num((body.kcal || {})[k] ?? DEF_CFG.kcal[k], 300, 6000, 'Калорийность рациона'))])),
@@ -963,7 +890,7 @@ function saveSettings(me, body) {
     delivery: (Array.isArray(body.delivery) ? body.delivery : []).map((r) => ({ eve: Number(r && r.eve), days: [...new Set(ints(r && r.days))].sort() }))
       .filter((r) => Number.isInteger(r.eve) && r.eve >= 0 && r.eve <= 6 && r.days.length),
     courierRate: Math.round(num(body.courierRate, 0, 1000000, 'Курьеру за адрес')),
-    poolPct: num(body.poolPct, 0, 50, 'Процент бассейну'),
+    poolPct: num(body.poolPct ?? cur0.poolPct, 0, 50, 'Процент бассейну'),
     taxLow: num(body.taxLow, 0, 30, 'Налог'), taxHigh: num(body.taxHigh, 0, 30, 'Налог'),
     taxThr: DEF_CFG.taxThr, vatThr: DEF_CFG.vatThr, ver: 2,
     sms: body.sms ? (() => {
@@ -1097,7 +1024,7 @@ function loadDemo(me) {
       ['Шахзод Рахимов', '+998 94 444 55 66', 'Давлатобод', '2-й квартал, дом 3', '', 'Ocean', '', '', 'bal', -2, 1, 'later', [41.0232, 71.6086]],
       ['Дилноза Ахмедова', '+998 97 555 66 77', 'Центр', 'ул. Бобура, 12', 'Напротив школы №5', 'Сарафанное радио', '', 'орехи', 'bal', 12, 1, 'courier', null, ['Перекус|Йогурт-парфе с гранолой и гранатом']],
       ['Бобур Исмоилов', '+998 99 666 77 88', 'Центр', 'ул. Навои, 61', 'Офис на 3-м этаже', 'Тренер (промокод)', 'RUSTAM', '', 'max', 24, -3, 'now', [41.0012, 71.6655]],
-      ['Феруза Каримова', '+998 90 888 99 00', 'Чорсу', 'ул. Уйчи, 18', '', 'Instagram', '', '', 'ou', 12, -1, 'now', [40.9968, 71.6611]],
+      ['Феруза Каримова', '+998 90 888 99 00', 'Чорсу', 'ул. Уйчи, 18', '', 'Instagram', '', '', 'lite', 12, -1, 'now', [40.9968, 71.6611]],
     ];
     for (const [name, phone, district, addr, mark, src, promo, excl, plan, days0, off, pay, ll, swaps] of cl) {
       const id = uuid();
@@ -1107,15 +1034,6 @@ function loadDemo(me) {
       db.run('INSERT INTO subs(id, client_id, plan, days, start, trial, price, paid, pay_method, collect, note, goal, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
         sid, id, plan, days, d(off), b(trial), pr, b(pay === 'now'), pay === 'now' ? 'Click' : 'наличные', pay === 'courier' ? pr : 0, '', GOAL_PLAN[plan], t, t);
       if (pay === 'now') db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'Click','sub',?,?,?,1,?)", uuid(), off < 0 ? d(off) : T, pr, sid, name, me.id, t);
-    }
-    const o1 = uuid(); const o2 = uuid();
-    db.run("INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)",
-      o1, T, 'Офис «Навруз Софт»', 'office', 8, 0, 0, 8 * c.prices.lunch, 1, 'ул. Навои, 5, 2-й этаж', '+998 90 777 88 99', 0, 'перевод', '', t, t);
-    db.run("INSERT INTO orders(id, date, who, channel, lunch, snack, iftar, total, deliver, addr, phone, paid, pay_method, note, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)",
-      o2, d(1), 'Ocean, предзаказ', 'ocean', 5, 4, 0, 5 * c.prices.lunch + 4 * c.prices.snack, 0, '', '', 1, 'QR', '', t, t);
-    db.run("INSERT INTO payments(id, date, amount, method, kind, ref_id, who, staff_id, demo, created_at) VALUES (?,?,?,'QR','order',?,?,?,1,?)", uuid(), T, 5 * c.prices.lunch + 4 * c.prices.snack, o2, 'Ocean, предзаказ', me.id, t);
-    for (const [item, br, so, off] of [['snack', 15, 12, 1], ['lunch', 6, 5, 0], ['kids', 6, 6, 0]]) {
-      db.run('INSERT OR REPLACE INTO pool_days(date, item, brought, sold, written_off, demo, staff_id, updated_at) VALUES (?,?,?,?,?,1,?,?)', d(-1), item, br, so, off, me.id, t);
     }
     db.run("INSERT INTO expenses(id, date, cat, amount, note, staff_id, demo, created_at) VALUES (?,?,'Продукты',2850000,'Чорсу и курица у оптовика',?,1,?)", uuid(), d(-3), me.id, t);
     db.run("INSERT INTO expenses(id, date, cat, amount, note, staff_id, demo, created_at) VALUES (?,?,'Упаковка',900000,'1 000 контейнеров',?,1,?)", uuid(), d(-3), me.id, t);
@@ -1170,8 +1088,8 @@ function exportJson(me) {
 module.exports = {
   POPULAR,
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
-  saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
+  createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
+  METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

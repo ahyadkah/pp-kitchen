@@ -49,7 +49,8 @@ test('главная страница по-русски: рационы, цен�
   assert.match(r.headers['content-type'], /text\/html/);
   assert.match(r.body, /<html lang="ru"/);
   assert.match(r.body, /<h1 id="h1">Правильное питание с доставкой в Намангане<\/h1>/);
-  for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra', 'Ritmo Duo', 'Ritmo Morning']) assert.ok(r.body.includes(n), n);
+  for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra']) assert.ok(r.body.includes(n), n);
+  for (const n of ['Ritmo Duo', 'Ritmo Morning', 'Не на весь день']) assert.ok(!r.body.includes(n), `${n} снят с продажи`);
   assert.ok(r.body.includes('от 69 000 сум в день'), 'самая низкая цена дня');
   assert.ok(r.body.includes('href="https://app.test/?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
   assert.ok(r.body.includes('href="https://app.test/?lang=ru"'), 'вход в кабинет');
@@ -201,7 +202,7 @@ test('поиск: данные о бренде, подтверждение вл�
   assert.ok(by.WebSite.alternateName.includes('Ритмо') && by.WebSite.alternateName.includes('ritmo-food.uz'));
   assert.deepEqual(by.Organization.sameAs, ['https://instagram.com/ritmo_uz', 'https://t.me/ritmo_uz']);
   assert.equal(by.Organization.logo.url, 'http://ritmo-food.uz/icon-512.png');
-  assert.equal(by.FoodEstablishment.priceRange, '35000–159000 UZS');
+  assert.equal(by.FoodEstablishment.priceRange, '69000–159000 UZS');
   assert.match(page, /<meta name="google-site-verification" content="g-code-1">/);
   assert.match(page, /<meta name="yandex-verification" content="y-code-2">/);
   assert.match(page, /<link rel="icon" href="\/icon-192\.png\?v=[0-9a-f]+" type="image\/png" sizes="192x192">/);

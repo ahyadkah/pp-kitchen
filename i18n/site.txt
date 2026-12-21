@@ -57,7 +57,7 @@
 
 # ---------- меню ----------
 Меню на неделю ¦ Haftalik menyu ¦ Weekly menu
-Так выглядит день в рационе Balance. В других рационах те же блюда, меняются порции; Duo — обед и ужин, Morning — завтрак и перекус. Меню повторяется раз в две недели. ¦ Balance ratsionidagi bir kun shunday ko‘rinadi. Boshqa ratsionlarda taomlar o‘sha, faqat porsiyalar farq qiladi; Duo — tushlik va kechki ovqat, Morning — nonushta va tamaddi. Menyu ikki haftada bir takrorlanadi. ¦ This is one day on the Balance plan. Other plans have the same dishes in different portions; Duo is lunch and dinner, Morning is breakfast and a snack. The menu repeats every two weeks.
+Так выглядит день в рационе Balance. В других рационах те же блюда, меняются только порции. Меню повторяется раз в две недели. ¦ Balance ratsionidagi bir kun shunday ko‘rinadi. Boshqa ratsionlarda taomlar o‘sha, faqat porsiyalar farq qiladi. Menyu ikki haftada bir takrorlanadi. ¦ This is one day on the Balance plan. Other plans have the same dishes, only the portions differ. The menu repeats every two weeks.
 Повар нарезает зелень ¦ Oshpaz ko‘kat to‘g‘rayapti ¦ A cook chopping herbs
 Боул с курицей и овощами в руке ¦ Qo‘ldagi tovuq va sabzavotli boul ¦ A chicken and vegetable bowl in hand
 Тарелки с овощным салатом ¦ Sabzavotli salat solingan likopchalar ¦ Plates of vegetable salad

@@ -300,7 +300,8 @@ const clickSigned = (p, complete) => ({ ...p, sign_string: pay.ckSign(p, complet
 const form = (o) => new URLSearchParams(o).toString();
 test('Click: Prepare и Complete с подписью; повтор — «уже оплачено»', async () => {
   Object.assign(process.env, { PP_CLICK_SERVICE_ID: '555', PP_CLICK_MERCHANT_ID: '777', PP_CLICK_SECRET: 'click-secret' });
-  const r = await nig('POST', '/api/my/buy', { cid, plan: 'ou', days: 6, start: '2027-03-02', provider: 'click' });
+  assert.equal((await nig('POST', '/api/my/buy', { cid, plan: 'ou', days: 6, start: '2027-03-02', provider: 'click' })).status, 400, 'Duo снят с продажи');
+  const r = await nig('POST', '/api/my/buy', { cid, plan: 'lite', days: 6, start: '2027-03-02', provider: 'click' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const u = new URL(r.body.url);
   assert.equal(u.origin + u.pathname, 'https://my.click.uz/services/pay');
@@ -320,17 +321,17 @@ test('Click: Prepare и Complete с подписью; повтор — «уже 
   assert.equal(cm.body.error, 0, JSON.stringify(cm.body));
   assert.equal((await owner('POST', '/api/pay/click/complete', form(clickSigned(q, true)), H)).body.error, -4);
   const st = (await owner('GET', '/api/state')).body;
-  const s = st.subs.find((x) => x.src === 'cabinet' && x.plan === 'ou');
+  const s = st.subs.find((x) => x.src === 'cabinet' && x.plan === 'lite');
   assert.equal(s.paid, true);
   assert.equal(s.pay_method, 'Click');
   // отменённый в Click платёж не создаёт подписку
-  const r2 = await nig('POST', '/api/my/buy', { cid, plan: 'brk', days: 6, start: '2027-03-02', provider: 'click' });
+  const r2 = await nig('POST', '/api/my/buy', { cid, plan: 'mass', days: 6, start: '2027-03-02', provider: 'click' });
   const p2 = { ...p, click_trans_id: '9002', merchant_trans_id: String(r2.body.no), amount: new URL(r2.body.url).searchParams.get('amount') };
   assert.equal((await owner('POST', '/api/pay/click/prepare', form(clickSigned(p2, false)), H)).body.error, 0);
   const c2 = { ...p2, action: '1', merchant_prepare_id: String(r2.body.no), error: '-5017' };
   assert.equal((await owner('POST', '/api/pay/click/complete', form(clickSigned(c2, true)), H)).body.error, -9);
   assert.equal(db.get('SELECT status FROM checkouts WHERE no = ?', r2.body.no).status, 'new');
-  assert.ok(!(await owner('GET', '/api/state')).body.subs.some((x) => x.plan === 'brk' && x.src === 'cabinet'));
+  assert.ok(!(await owner('GET', '/api/state')).body.subs.some((x) => x.plan === 'mass' && x.src === 'cabinet'));
 });
 
 test('наличные курьеру: включает владелец, подписка сразу в графике с долгом курьеру', async () => {

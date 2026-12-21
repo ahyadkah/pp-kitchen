@@ -64,7 +64,7 @@ function options(ctx) {
   const c = dom.cfg(), cl = cab().profile(ctx.my, ctx.query.cid), s = target(cl, ctx.query.sub_id);
   const ch = changeable(s, c);
   if (!ch) return { ok: false, reason: s.trial ? 'trial' : s.stop_at ? 'stopped' : 'late' };
-  const list = dom.PLANS.filter((k) => +c.prices[k] > 0 && k !== s.plan).map((k) => {
+  const list = dom.SALE.filter((k) => +c.prices[k] > 0 && k !== s.plan).map((k) => {
     const q = quote(s, k, c, ch);
     return { k, name: dom.PLAN_N[k], kcal: c.kcal[k] || null, meals: dom.MEALS_N[k] || 5, diff: q.diff, newRem: q.newRem, total: q.total };
   });
@@ -77,7 +77,7 @@ function request(ctx) {
   const c = dom.cfg();
   if (!cab().cab(c).on) throw err.forbidden('Кабинет клиента пока закрыт');
   const cl = cab().profile(ctx.my, ctx.body.cid), s = target(cl, ctx.body.sub_id), b = ctx.body;
-  const plan = V.oneOf(b, 'plan', dom.PLANS, { label: 'Рацион' });
+  const plan = V.oneOf(b, 'plan', dom.SALE, { label: 'Рацион' }); // перейти можно только на рацион в продаже
   if (plan === s.plan) throw err.validation('Это ваш рацион сейчас — выберите другой');
   if (!(+c.prices[plan] > 0)) throw err.validation('Этот рацион сейчас не продаётся');
   const q = quote(s, plan, c);

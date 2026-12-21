@@ -104,7 +104,7 @@ function check(clientId, { push = false } = {}) {
 /** «Не сейчас» в кабинете: этот совет больше не показываем (новый — для другой подписки или рациона — покажем). */
 function skip(ctx) {
   const cl = require('./cabinet').profile(ctx.my, ctx.body.cid);
-  const sid = V.id(ctx.body, 'sub_id', { label: 'Подписка' }), k = V.oneOf(ctx.body, 'k', dom.PLANS, { label: 'Рацион' });
+  const sid = V.id(ctx.body, 'sub_id', { label: 'Подписка' }), k = V.oneOf(ctx.body, 'k', dom.SALE, { label: 'Рацион' });
   if (!db.get('SELECT 1 FROM subs WHERE id = ? AND client_id = ?', sid, cl.id)) throw err.notFound('Подписка не найдена');
   db.run('UPDATE clients SET plan_hint_skip = ?, updated_at = ? WHERE id = ?', `${sid}:${k}`, time.nowIso(), cl.id);
   dom.bump();

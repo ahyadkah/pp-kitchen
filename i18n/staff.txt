@@ -938,3 +938,20 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 ждёт ответа клиента ¦ mijoz javobi kutilmoqda ¦ awaiting the client’s answer
 Сменить рацион клиент может сам — в кабинете, раздел {1}. ¦ Mijoz ratsionni o‘zi almashtirishi mumkin — kabinetda, {1} bo‘limida. ¦ The client can switch the plan themselves — in their account, {1} section.
 Клиенту предложили {1} — по новому весу ¦ Mijozga yangi vazni bo‘yicha {1} taklif qilindi ¦ Suggested {1} to the client for their new weight
+# 1.57.0 — убраны Duo, Morning, разовые заказы и витрина Ocean
+Рамадан ¦ Ramazon ¦ Ramadan
+адрес ¦ manzil ¦ address
+адреса ¦ manzil ¦ addresses
+{1} коробка питания ¦ {1} ta ovqat qutisi ¦ {1} meal box|{1} meal boxes
+{1} коробки питания ¦ {1} ta ovqat qutisi ¦ {1} meal boxes
+{1} коробок питания ¦ {1} ta ovqat qutisi ¦ {1} meal boxes
+оплаты клиентов ¦ mijozlar to‘lovlari ¦ client payments
+налог с оборота ¦ aylanma solig‘i ¦ turnover tax
+Налоги с оборота ¦ Aylanma soliqlari ¦ Turnover taxes
+Снят с продажи ¦ Sotuvdan olingan ¦ No longer sold
+Выручка — оплаты клиентов по дате оплаты. Прибыль — до оплаты вашего труда. ¦ Tushum — mijozlar to‘lovlari, to‘lov sanasi bo‘yicha. Foyda — mehnatingiz haqi to‘lanmasdan oldin. ¦ Revenue is client payments by payment date. Profit is before paying for your own work.
+Выручка — оплаты клиентов по дате оплаты ¦ Tushum — mijozlar to‘lovlari, to‘lov sanasi bo‘yicha ¦ Revenue is client payments by payment date
+Оплаты подписок записываются сами, когда вы отмечаете их оплаченными. Здесь — всё остальное. ¦ Obuna to‘lovlari ularni to‘langan deb belgilaganingizda o‘zi yoziladi. Bu yerda — qolgan hammasi. ¦ Subscription payments are recorded automatically when you mark them paid. Everything else goes here.
+Сегодня готовить нечего: рационов по графику нет. ¦ Bugun tayyorlash kerak emas: jadval bo‘yicha ratsion yo‘q. ¦ Nothing to cook today: no scheduled meal plans.
+Взять коробок ¦ Olinadigan qutilar ¦ Boxes to take
+по одной на каждый день питания ¦ har bir ovqat kuni uchun bittadan ¦ one for each day of meals
