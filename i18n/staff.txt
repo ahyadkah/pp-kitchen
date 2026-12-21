@@ -932,3 +932,9 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Все адреса доставлены — спасибо! ¦ Barcha manzillarga yetkazildi — rahmat! ¦ All addresses delivered — thank you!
 Все адреса доставлены ¦ Barcha manzillarga yetkazildi ¦ All addresses delivered
 спасибо! ¦ rahmat! ¦ thank you!
+# 1.56.0 — рацион под новый вес: совет клиенту в карточке клиента
+Совет клиенту в кабинете ¦ Mijozga kabinetdagi tavsiya ¦ Suggestion shown in the client’s account
+Клиент ответил {1} ¦ Mijoz {1} deb javob berdi ¦ The client answered {1}
+ждёт ответа клиента ¦ mijoz javobi kutilmoqda ¦ awaiting the client’s answer
+Сменить рацион клиент может сам — в кабинете, раздел {1}. ¦ Mijoz ratsionni o‘zi almashtirishi mumkin — kabinetda, {1} bo‘limida. ¦ The client can switch the plan themselves — in their account, {1} section.
+Клиенту предложили {1} — по новому весу ¦ Mijozga yangi vazni bo‘yicha {1} taklif qilindi ¦ Suggested {1} to the client for their new weight

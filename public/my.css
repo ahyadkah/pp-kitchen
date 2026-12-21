@@ -441,3 +441,10 @@ html.sheet-open,html.sheet-open body{overflow:hidden;overscroll-behavior:none}
 .seg.sunseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sunseg .btn{flex-direction:column;gap:2px;white-space:normal;text-align:center;min-height:60px;padding:8px 10px;line-height:1.25;border-radius:18px}
 .sunseg .btn .hint{font-size:12.5px}
+/* Рацион под новый вес (1.56.0): совет сменить рацион — карточка с полосой бренда слева */
+.phint{box-shadow:inset 4px 0 0 var(--brand)}
+.phint .phh{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.phint .phh svg{width:26px;height:26px;flex:none;color:var(--brand)}
+.phint .phh h2{margin:0}
+.phint p{margin:6px 0 0}
+.phint .row{flex-wrap:wrap;gap:8px}

@@ -112,8 +112,8 @@ function apply(s0, plan, c) {
     // подписка ещё не началась — меняем рацион в ней самой; стоимость = цена + carry
     let price = s.price, collect = s.collect, carry = s.carry || 0;
     if (!paid) { price = Math.max(0, q.total - carry); collect = courier ? price : 0; } else carry += extra - credit;
-    db.run(`UPDATE subs SET plan = ?, goal = ?, price = ?, collect = ?, carry = ?, note = ${tail(s.note)}, updated_at = ? WHERE id = ?`,
-      plan, dom.GOAL_PLAN[plan] || s.goal, price, collect, carry, `${line} ${money}`, t, s.id);
+    db.run(`UPDATE subs SET plan = ?, goal = ?, price = ?, collect = ?, carry = ?, note = ${tail(s.note)}, plan_at = ?, updated_at = ? WHERE id = ?`,
+      plan, dom.GOAL_PLAN[plan] || s.goal, price, collect, carry, `${line} ${money}`, t, t, s.id);
   } else {
     sid = uuid();
     // прежняя подписка: остаются дни до смены. Оплаченная — цену и оплату не трогаем, стоимость оставшихся дней переносим (carry);

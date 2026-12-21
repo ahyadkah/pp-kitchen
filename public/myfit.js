@@ -36,7 +36,7 @@
       if (loading) return; loading = true;
       const hitOf = (f) => { if (!f || f.error || !f.norm) return null; const d = f.days.find((x) => x.d === f.today); return !!d && d.p >= f.norm.protein[0]; };
       const was = hitOf(S.f);
-      try { S.f = await api('GET', '/api/my/fit' + qs()); S.fdays = {}; if (was === false && hitOf(S.f)) S.justHit = true; } catch (e) { if (e.status === 401) { loading = false; return h.relogin(); } S.f = { error: e.message }; }
+      try { S.f = await api('GET', '/api/my/fit' + qs()); S.fdays = {}; if (was === false && hitOf(S.f)) S.justHit = true; if (S.d && 'planHint' in S.f) S.d.planHint = S.f.planHint; } catch (e) { if (e.status === 401) { loading = false; return h.relogin(); } S.f = { error: e.message }; }
       loading = false;
       if (TABS_F.has(S.tab)) h.redraw();
     }
@@ -132,7 +132,7 @@
     function vHome() {
       const f = S.f, Td = T();
       return `<div class="mhead hhead"><p class="mute">${WDF[wd(Td)]}, ${esc(fdl(Td))}</p><h1>${greet()}, <span data-raw>${esc(f.profile.name || '')}</span>!</h1></div>
-        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${remDayCard()}${weightCard()}${subCard()}${weekCard()}`;
+        ${dayCard()}${f.profile.done ? ringsCard() : needIntro()}${remDayCard()}${weightCard()}${h.hintCard()}${subCard()}${weekCard()}`;
     }
     /** Какой сегодня день: тренировка (по выбранным дням), выходной, тренировка уже сделана или идёт. */
     function dayCard() {
@@ -434,7 +434,7 @@
           ${meas.length ? `<br><span class="small mute">${esc(meas.join(' · '))} см</span>` : ''}${sc.length ? `<br><span class="small mute">${esc(sc.join(' · '))}</span>` : ''}</span>
           ${mine ? `<button class="iconbtn sm" type="button" data-act="f-bdel" data-date="${d}" aria-label="Удалить запись ${fds(d)}">${ic('trash', 's')}</button>` : '<span class="small mute">менеджер</span>'}</li>`;
       }).join('')}</ul></section>` : '';
-      return `${top}${form}${chart}${hist}`;
+      return `${top}${h.hintCard()}${form}${chart}${hist}`;
     }
 
     /* ---------- тренировки ---------- */

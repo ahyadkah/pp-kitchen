@@ -260,7 +260,7 @@ function savePrefs(ctx) {
     }
     dom.bump(); auth.audit(null, 'cabinet_prefs', 'client', cl.id, 'ok', { goal, meals, body: !!body });
     const fresh = db.get('SELECT * FROM clients WHERE id = ?', cl.id);
-    return { ok: true, rec: recommend(fresh, dom.cfg()) };
+    return { ok: true, rec: recommend(fresh, dom.cfg()), hint: body ? require('./planhint').check(cl.id) : null };
   });
 }
 
@@ -456,7 +456,7 @@ function addWeight(ctx) {
     db.run(`INSERT INTO weights(id, client_id, date, kg, waist_cm, by_client, created_at) VALUES (?,?,?,?,?,1,?)
       ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg, waist_cm = excluded.waist_cm, by_client = 1`, uuid(), cl.id, date, kg, waist, nowIso());
     dom.syncWeight(cl.id); dom.bump();
-    return { ok: true };
+    return { ok: true, hint: require('./planhint').check(cl.id) }; // вес изменился так, что рацион уже не по норме — совет
   });
 }
 function delWeight(ctx) {
@@ -528,6 +528,7 @@ function me(ctx) {
     weights: db.all('SELECT id, date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id).map((w) => ({ ...w, by_client: !!w.by_client })),
     notices: ns.map((n) => ({ ...n, read: !!n.read_at })), unread: db.get('SELECT count(*) AS n FROM notices WHERE client_id = ? AND read_at IS NULL', cl.id).n,
     shop: shopOf(cl, c, subs), balance: require('./balance').state(cl, c),
+    planHint: require('./planhint').of(cl, c), // рацион под новый вес
   };
 }
 

@@ -899,7 +899,17 @@ function kcSection(c) {
     <p class="hint">Рацион подобран по норме калорий. Нажмите на другой, чтобы оформить его.</p>
     <p>${esc(kcRec(r))}</p>${r.warn.map((w) => `<p class="hint warn-t">${esc(w)}</p>`).join('')}
     <div class="row"><button class="btn sm pri" data-act="sub" data-cid="${c.id}" data-plan="${r.best.k}" data-kcgo>${ic('plus', 's')}<span>Оформить «${PL[r.best.k].n}»</span></button></div>
-    <p class="hint">${c.sex === 'm' ? 'Мужчина' : 'Женщина'}, ${r.age} ${plural(r.age, 'год', 'года', 'лет')}, ${c.height_cm} см, ${kgf(c.weight_kg)} кг · активность: ${ACT[c.activity][1].toLowerCase()}. Ориентир по формуле Миффлина — Сан Жеора, не замена консультации врача.</p></section>`;
+    <p class="hint">${c.sex === 'm' ? 'Мужчина' : 'Женщина'}, ${r.age} ${plural(r.age, 'год', 'года', 'лет')}, ${c.height_cm} см, ${kgf(c.weight_kg)} кг · активность: ${ACT[c.activity][1].toLowerCase()}. Ориентир по формуле Миффлина — Сан Жеора, не замена консультации врача.</p>${hintBox(c)}</section>`;
+}
+/** После записи веса: рацион больше не по норме — клиенту предложен другой (в кабинете, «Новостях» и push). */
+function hintToast(r) { if (r && r.hint && !r.hint.skipped) toast(`Клиенту предложили «${r.hint.rec_name}» — по новому весу`); }
+/** Рацион под новый вес (server/planhint.js): клиент похудел или набрал, и рацион подписки уже не по норме.
+    Клиенту совет показан в кабинете — здесь видно, что предложили и не отложил ли он. */
+function hintBox(c) {
+  const h = (S.data.planHints || []).find((x) => x.client_id === c.id);
+  if (!h) return '';
+  return `<div class="kc-hint"><div class="small mute">Совет клиенту в кабинете</div>${h.lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+    <p class="small">${h.skipped ? '<span class="pill">Клиент ответил «Не сейчас»</span>' : '<span class="pill info">ждёт ответа клиента</span>'} <span class="mute">Сменить рацион клиент может сам — в кабинете, раздел «Подписка».</span></p></div>`;
 }
 function bodyForm(id) {
   const c = S.clients.get(id) || {}, age = c.birth_year ? +S.data.today.slice(0, 4) - c.birth_year : '';
@@ -2307,7 +2317,7 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'checkin') {
       const r = await act('POST', `/api/clients/${id}/checkin`, { weight_kg: String(fdat.weight_kg || '').trim(), text: fdat.text || '' }, 'Опрос записан');
-      if (r) { if (f.dataset.back) openClient(id); else closeSheet(); }
+      if (r) { if (f.dataset.back) openClient(id); else closeSheet(); hintToast(r); }
     }
     if (kind === 'swaps') {
       const r = await act('PUT', `/api/clients/${id}/swaps`, { swaps: new FormData(f).getAll('sw') }, 'Замены сохранены');
@@ -2321,7 +2331,7 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'body') {
       const b = bodyFromForm(f);
       const r = await act('PUT', `/api/clients/${id}/body`, { sex: b.sex, age: num(fdat.age), height_cm: num(fdat.height_cm), weight_kg: String(fdat.weight_kg || '').trim(), activity: b.activity, goal: b.goal }, 'Данные сохранены');
-      if (r) openClient(id);
+      if (r) { openClient(id); hintToast(r); }
     }
     if (kind === 'note') { const r = await act('POST', `/api/clients/${id}/notes`, { text: fdat.text }, 'Записано'); if (r) openClient(id); }
     if (kind === 'order') {

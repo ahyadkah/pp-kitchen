@@ -578,3 +578,14 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Отправить запрос ¦ So‘rov yuborish ¦ Send request
 Данные удалены ¦ Ma’lumotlar o‘chirildi ¦ Data deleted
 чаще выбирают ¦ ko‘pincha tanlashadi ¦ most popular
+# 1.56.0 — рацион под новый вес (server/planhint.js, карточка в кабинете и трекере, «Новости», push)
+Рацион под новый вес ¦ Yangi vaznga mos ratsion ¦ A meal plan for your new weight
+Вы похудели на {1} кг — норма теперь около {2} ккал. ¦ Siz {1} kg ozdingiz — endi me’yoringiz taxminan {2} kkal. ¦ You’ve lost {1} kg — your norm is now about {2} kcal.
+Вы набрали {1} кг — норма теперь около {2} ккал. ¦ Siz {1} kg vazn qo‘shdingiz — endi me’yoringiz taxminan {2} kkal. ¦ You’ve gained {1} kg — your norm is now about {2} kcal.
+Вес вырос на {1} кг — для цели {2} рацион великоват. ¦ Vazn {1} kg ga oshdi — {2} maqsadi uchun ratsion biroz ko‘plik qiladi. ¦ Your weight is up {1} kg — for the {2} goal your plan is a bit too much.
+Вес снизился на {1} кг — для цели {2} рациона не хватает. ¦ Vazn {1} kg ga kamaydi — {2} maqsadi uchun ratsion yetmayapti. ¦ Your weight is down {1} kg — for the {2} goal your plan isn’t enough.
+Вес снизился на {1} кг, ИМТ ниже {2} — худеть дальше не советуем. ¦ Vazn {1} kg ga kamaydi, TVI {2} dan past — bundan keyin ozishni tavsiya qilmaymiz. ¦ Your weight is down {1} kg and your BMI is below {2} — we don’t recommend losing more.
+Вместо {1} подойдёт {2} (~{3} ккал). ¦ {1} o‘rniga {2} mos keladi (~{3} kkal). ¦ Instead of {1}, {2} will suit you better (~{3} kcal).
+Сменить можно в кабинете: {1} → {2}. ¦ Kabinetda almashtirish mumkin: {1} → {2}. ¦ You can switch in your account: {1} → {2}.
+Не сейчас ¦ Hozir emas ¦ Not now
+Хорошо, рацион оставляем ¦ Mayli, ratsion o‘zgarmaydi ¦ OK, keeping your plan

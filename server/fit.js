@@ -172,6 +172,7 @@ function state(ctx) {
     GROUP BY name, ifnull(food_id, ''), ifnull(grams, 0) ORDER BY at DESC LIMIT 12`, cl.id);
   const live = ws.find((w) => !w.ended_at) || null;
   return {
+    planHint: require('./planhint').of(cl), // рацион под новый вес (карточка и в трекере)
     today: T, profile: profileOf(cl), norm, days: totals(food, ritmo, from, T), food, ritmo, weights: weights.map((w) => ({ ...w, by_client: !!w.by_client })), body,
     workouts: ws.filter((w) => w.ended_at), live, ex: exStats(cl.id), week: weekOf(cl, T, norm), lastWeek: weekOf(cl, time.addDays(T, -7), norm), recent,
     rems: rems.list(cl.id), remDay: rems.dayOf(cl.id, T),
@@ -230,7 +231,7 @@ function saveProfile(ctx) {
     if (!last || Math.abs(last.kg - kg) >= 0.05) putWeight(cl.id, T, kg);
     putBody(cl.id, T, meas);
     dom.bump(); auth.audit(null, 'fit_profile', 'client', cl.id, 'ok', { goal, steps, train });
-    return { ok: true, norm: normOf(db.get('SELECT * FROM clients WHERE id = ?', cl.id)) };
+    return { ok: true, norm: normOf(db.get('SELECT * FROM clients WHERE id = ?', cl.id)), hint: require('./planhint').check(cl.id) };
   });
 }
 /** Программа тренировок: ответы опросника и дни. Сколько дней выбрано — столько тренировок в неделю (и активность для нормы). */
@@ -357,7 +358,7 @@ function saveBody(ctx) {
     if (kg !== null) putWeight(cl.id, date, kg);
     putBody(cl.id, date, vals);
     dom.bump();
-    return { ok: true };
+    return { ok: true, hint: kg !== null ? require('./planhint').check(cl.id) : null }; // рацион под новый вес
   });
 }
 function delBody(ctx) {

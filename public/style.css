@@ -430,6 +430,9 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .kc>.row{margin-top:12px}
 .kc-prev{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);color:var(--ink);font-size:15px;font-weight:400}
 .kc-prev>.i{color:var(--brand);flex:none}
+/* рацион под новый вес — совет клиенту (1.56.0) */
+.kc-hint{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--brand-soft);box-shadow:inset 4px 0 0 var(--brand)}
+.kc-hint p{margin:4px 0 0}
 @media (max-width:640px){.kc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc-grid b{font-size:21px}.kc-plans{grid-template-columns:1fr}}
 .dlv-presets .btn{flex:0 0 auto}
 .kc-k{font-variant-numeric:tabular-nums;white-space:nowrap}

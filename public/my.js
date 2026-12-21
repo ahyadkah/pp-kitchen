@@ -181,7 +181,7 @@ const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' :
 const app = $('#app');
 /* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
 function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
-const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin }) : null;
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin, hintCard: () => hintCard() }) : null;
 let toastT = null;
 function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -409,6 +409,7 @@ function vSub() {
     ${chain.slice(1).map((x) => `<div class="chgline">${ic('right', 's')}<span>Новый рацион — с ${esc(fdl(x.first))}:</span> <b data-raw>${esc(x.name)}</b></div>`).join('')}
     ${canChange ? `<div class="row mt"><button class="btn sm light" type="button" data-act="chg" data-id="${esc(cur0.id)}">${ic('edit', 's')} Сменить рацион</button></div>` : ''}
   </section>
+  ${hintCard()}
   ${nx ? `<section class="tile lime next">
     <div class="lbl">${ic('truck')} Ближайшая доставка</div>
     <div class="big m">${esc(relDay(nx.eve))}</div>
@@ -428,6 +429,15 @@ function vSub() {
 function histCard(list) {
   const t = { done: 'завершена', stopped: 'остановлена' };
   return `<section class="card"><details><summary>История подписок · ${list.length}</summary><ul class="list mt">${list.map((s) => `<li><span class="sp"><span class="t">${esc(s.name)}${s.trial ? ' · пробные' : ''}</span><br><span class="small mute">${fdl(s.first)} — ${fdl(s.last)}</span></span><span class="small mute">${esc(t[s.status] || '')} · ${s.ok}/${s.cal.length}</span></li>`).join('')}</ul></details></section>`;
+}
+/** Рацион под новый вес: клиент похудел или набрал, и рацион уже не по норме — совет и смена в одно нажатие
+    (сервер: server/planhint.js). Та же карточка — в трекере, на главной и в «Весе». */
+function hintCard() {
+  const h = S.d && S.d.planHint;
+  if (!h) return '';
+  return `<section class="card phint"><div class="phh">${ic('weight')}<h2>Рацион под новый вес</h2></div>
+    ${h.lines.map((l) => `<p>${esc(l)}</p>`).join('')}
+    <div class="row mt"><button class="btn pri sm" type="button" data-act="chg" data-id="${esc(h.sub_id)}" data-plan="${esc(h.rec)}">Сменить на «${esc(h.rec_name)}»</button><button class="btn sm ghost" type="button" data-act="hint-skip" data-id="${esc(h.sub_id)}" data-k="${esc(h.rec)}">Не сейчас</button></div></section>`;
 }
 function contactCard() {
   const p = S.d.contact; if (!p) return '';
@@ -593,7 +603,7 @@ function vBal() {
 }
 
 /* ---------- смена рациона по ходу подписки ---------- */
-async function changeSheet(id) {
+async function changeSheet(id, pre) {
   sheet(`<div class="sh"><div><h2 id="sh-title">Сменить рацион</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div><p class="mt mute">Считаем…</p>`);
   let o;
   try { o = await api('GET', `/api/my/change?sub_id=${encodeURIComponent(id)}${S.d.cid ? '&cid=' + encodeURIComponent(S.d.cid) : ''}`); } catch (e) { return toast(e.message); }
@@ -601,7 +611,7 @@ async function changeSheet(id) {
     return sheet(`<div class="sh"><div><h2 id="sh-title">Сменить рацион</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
       <p class="mt">${o.reason === 'trial' ? 'Пробные дни поменять нельзя — после них выберите рацион в разделе Купить.' : o.reason === 'partial' ? 'Сначала дождёмся доплаты за прошлую смену рациона — потом можно сменить ещё раз.' : 'Ближайшие дни уже готовятся, а других впереди нет. Напишите нам — поможем.'}</p>${contactCard()}`);
   }
-  S.chg = { o, plan: null, id };
+  S.chg = { o, plan: pre && o.list.some((p) => p.k === pre) ? pre : null, id }; // из совета «рацион под новый вес» — сразу выбран
   chgPaint();
 }
 /** Сколько стоит смена — словами. */
@@ -862,7 +872,12 @@ document.addEventListener('click', async (e) => {
     const on = RtSound.toggle(); toast(on ? 'Звуки включены' : 'Звуки выключены'); if (on) RtSound.play('take');
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
-  if (a === 'chg') return changeSheet(t.dataset.id);
+  if (a === 'chg') return changeSheet(t.dataset.id, t.dataset.plan);
+  if (a === 'hint-skip') {
+    try { await api('POST', '/api/my/plan-hint/skip', { cid: S.d.cid, sub_id: t.dataset.id, k: t.dataset.k }); } catch (err) { return toast(err.message); }
+    S.d.planHint = null; if (S.f) S.f.planHint = null;
+    toast('Хорошо, рацион оставляем'); return redraw();
+  }
   if (a === 'erase') return eraseSheet();
   if (a === 'erase-ok') {
     t.disabled = true;

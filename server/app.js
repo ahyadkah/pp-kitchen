@@ -150,6 +150,7 @@ route('GET', '/api/my/geo/reverse', (c) => cabinet.geoReverse(c), MY);
 route('POST', '/api/my/buy', (c) => cabinet.buy(c), MY);
 route('GET', '/api/my/change', (c) => require('./change').options(c), MY);
 route('POST', '/api/my/change', (c) => require('./change').request(c), MY);
+route('POST', '/api/my/plan-hint/skip', (c) => require('./planhint').skip(c), MY);
 route('POST', '/api/my/balance/topup', (c) => require('./balance').topup(c), MY);
 route('POST', '/api/my/sub/pay-balance', (c) => require('./balance').myPaySub(c), MY);
 route('GET', '/api/my/checkout/:no', (c) => cabinet.checkout(c), MY);

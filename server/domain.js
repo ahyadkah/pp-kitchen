@@ -213,6 +213,7 @@ function state(me) {
     out.payments = db.all('SELECT id, date, amount, method, kind, ref_id, who, cancelled_at, cancel_reason, demo FROM payments WHERE date >= ?', time.addDays(T, -800));
     out.expenses = db.all('SELECT id, date, cat, amount, note, cancelled_at, cancel_reason, demo FROM expenses WHERE date >= ?', time.addDays(T, -800));
     out.weights = db.all('SELECT client_id, date, kg, waist_cm, by_client FROM weights ORDER BY date');
+    out.planHints = require('./planhint').forStaff(); // рацион под новый вес — в карточке клиента
   }
   return out;
 }
@@ -302,7 +303,7 @@ function checkin(me, id, body) {
     if (w !== null) logWeight(id, w);
     db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), parts.join(' · '), me.id, now());
     bump(); auth.audit(me.id, 'client_checkin', 'client', id, 'ok');
-    return { ok: true };
+    return { ok: true, hint: w !== null ? require('./planhint').check(id, { push: true }) : null };
   });
 }
 /** Отметка «написали клиенту»: опрос, продление, после пробных дней, об оплате (pay); skip — «не продлевает», больше не напоминать. */
@@ -352,10 +353,14 @@ function kcalNorm(cl, c = cfg()) {
   const { target, goal } = n;
   const plans = PLANS.filter((k) => MEALS_N[k] >= 4 && +c.kcal[k] > 0 && +c.prices[k] > 0).map((k) => ({ k, kcal: +c.kcal[k], diff: +c.kcal[k] - target })).sort((a, b) => a.kcal - b.kcal);
   if (!plans.length) return null;
-  const near = plans.reduce((a, x) => (Math.abs(x.diff) < Math.abs(a.diff) ? x : a));
-  const under = plans.filter((p) => p.diff <= 50), over = plans.filter((p) => p.diff >= -50);
-  const best = goal === 'lose' ? (under.length ? under[under.length - 1] : plans[0]) : goal === 'gain' ? (over.length ? over[0] : plans[plans.length - 1]) : near;
-  return { ...n, best, plans };
+  return { ...n, best: pickAt(plans, target, goal), plans };
+}
+/** Рацион из plans (по возрастанию калорий) для нормы target и цели goal — правило kcalNorm. */
+function pickAt(plans, target, goal) {
+  const ps = plans.map((p) => ({ ...p, diff: p.kcal - target }));
+  const near = ps.reduce((a, x) => (Math.abs(x.diff) < Math.abs(a.diff) ? x : a));
+  const under = ps.filter((p) => p.diff <= 50), over = ps.filter((p) => p.diff >= -50);
+  return goal === 'lose' ? (under.length ? under[under.length - 1] : ps[0]) : goal === 'gain' ? (over.length ? over[0] : ps[ps.length - 1]) : near;
 }
 const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 /** Дневник веса (его видит и клиент в кабинете): одна запись в день; текущий вес клиента — последняя по дате. */
@@ -407,7 +412,7 @@ function saveBody(me, id, body) {
     else if (Math.abs(c.weight_kg - weight) >= 0.05) { const d = weight - c.weight_kg; text = `Вес: ${kg(c.weight_kg)} → ${kg(weight)} кг (${d > 0 ? '+' : '−'}${kg(Math.abs(d))})`; }
     if (text) { db.run('INSERT INTO client_notes(id, client_id, date, text, staff_id, created_at) VALUES (?,?,?,?,?,?)', uuid(), id, time.today(), text, me.id, now()); logWeight(id, weight); }
     bump(); auth.audit(me.id, 'client_body', 'client', id, 'ok');
-    return { ok: true };
+    return { ok: true, hint: require('./planhint').check(id, { push: true }) };
   });
 }
 
@@ -472,8 +477,9 @@ function updateSub(me, id, body) {
   if (f.sun !== (s.sun ? 1 : 0) && s.start <= time.today()) throw err.validation('Питание в воскресенье можно поменять только до первого дня подписки', { sun: 'started' });
   const fe = f.start === s.start && f.sun === (s.sun ? 1 : 0) ? s.first_eve : firstEveOf({ id, start: f.start, days: f.days, stop_at: s.stop_at, sun: f.sun }, cfg());
   return db.tx(() => {
-    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, first_eve=?, sun=?, updated_at=? WHERE id=?',
-      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, fe, f.sun, now(), id);
+    db.run('UPDATE subs SET plan=?, days=?, start=?, trial=?, price=?, note=?, goal=?, collect=?, first_eve=?, sun=?, plan_at=?, updated_at=? WHERE id=?',
+      f.plan, f.days, f.start, b(f.trial), f.price, f.note, f.goal || s.goal || GOAL_PLAN[f.plan], s.collect > 0 && !s.paid ? f.price : s.collect, fe, f.sun,
+      f.plan !== s.plan ? now() : s.plan_at || null, now(), id); // plan_at — для совета «рацион под новый вес»
     if (s.paid) syncPayment(me, 'sub', id, true, f.price, s.pay_method || 'наличные', client(s.client_id).name, null, 'цена подписки изменена');
     bump(); return { id };
   });
@@ -1167,5 +1173,5 @@ module.exports = {
   saveOrder, payOrder, deleteOrder, createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark, setPool,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
+  METHODS, ECAT, PLANS, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

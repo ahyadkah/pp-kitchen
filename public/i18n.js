@@ -100,7 +100,11 @@
       const parts = t.split('|'); t = one ? parts[0] : parts[1];
     }
     if (lang === 'uzc') t = toCyr(t);
-    return t.replace(/\{(\d+)\}/g, (m, i) => { const x = vals[+i - 1]; if (!x) return m; const v = val(x, lang === 'uzc' ? 'uz' : lang); return lang === 'uzc' && (x.t === 'd' || x.t === 'w') ? toCyr(v) : v; });
+    return t.replace(/\{(\d+)\}/g, (m, i) => { const x = vals[+i - 1]; if (!x) return m; const v = val(x, lang === 'uzc' ? 'uz' : lang); if (lang !== 'uzc') return v;
+      if (x.t === 'd' || x.t === 'w') return toCyr(v);
+      // «Подписка» → «Обуна»: переведённое слово в кавычках — тоже кириллицей; не найденное в словаре (название) — как есть
+      if (x.t === 'q' && v.slice(1, -1) !== x.v) return `«${toCyr(v.slice(1, -1))}»`;
+      return v; });
   }
   // если целой фразы нет в словаре — переводим по предложениям, потом по частям между «·» и «—»
   const SEP1 = /([.!?:;]\s+)/;
