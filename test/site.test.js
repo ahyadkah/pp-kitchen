@@ -43,7 +43,7 @@ before(async () => {
 });
 after(() => { server.close(); db.close(); fs.rmSync(dir, { recursive: true, force: true }); time.setTestNow(null); });
 
-test('главная страница по-русски: рационы, цены, меню недели, кнопки в кабинет', async () => {
+test('главная страница по-русски: рационы, цены, кнопки в кабинет, выбор языка, вопросы', async () => {
   const r = await get('/');
   assert.equal(r.status, 200);
   assert.match(r.headers['content-type'], /text\/html/);
@@ -55,24 +55,29 @@ test('главная страница по-русски: рационы, цен�
   assert.ok(r.body.includes('href="https://app.test/?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
   assert.ok(r.body.includes('href="https://app.test/?lang=ru"'), 'вход в кабинет');
   assert.ok(r.body.includes('href="https://app.test/?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
-  // меню: неделя, где ближайший день заказа; 6 рабочих дней по 5 приёмов
-  assert.equal((r.body.match(/<li class="day">/g) || []).length, 6);
-  assert.match(r.body, /Меню на неделю <span class="nw">1–6 февраля<\/span>/);
-  assert.match(r.body, /≈1 \d{3} ккал · белки \d+ г/);
+  // 1.59.0: первый экран во весь экран — заказ в кабинете; меню на неделю убрано; язык — списком; вопросы раскрываются
+  assert.match(r.body, /<a class="btn lime lg" href="https:\/\/app\.test\/\?buy=1&(amp;)?lang=ru">Заказать в личном кабинете/);
+  assert.ok(r.body.includes('Вход в кабинет — по номеру телефона и коду из SMS'));
+  assert.match(r.body, /<a class="btn pri sm cab-btn" href="https:\/\/app\.test\/\?lang=ru">.*Личный кабинет/);
+  assert.ok(!r.body.includes('id="menu"') && !r.body.includes('Меню на неделю'), 'меню на неделю убрано');
+  assert.match(r.body, /<details class="lpick"><summary class="lsel" aria-label="Язык: Русский">/);
+  for (const l of ['/uz', '/en']) assert.ok(r.body.includes(`<a class="lm-o" href="${l}"`), l);
+  assert.equal((r.body.match(/<details class="qa">/g) || []).length, 7, 'каждый вопрос раскрывается');
+  assert.ok(!/class="small mute">Телефон/.test(r.body), 'в «Как это работает» без телефона');
   // онлайн-оплаты нет — честно пишем, что оформляем по телефону
   assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
   assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-food\.uz\/uz"/);
   assert.equal(r.headers['cache-control'], 'no-cache');
 });
 
-test('узбекская и английская версии переведены целиком, включая блюда', async () => {
-  for (const [l, h1, dish] of [['uz', 'Namanganda to‘g‘ri ovqat yetkazib berish', 'Nonushta'], ['en', 'Healthy meal delivery in Namangan', 'Breakfast']]) {
+test('узбекская и английская версии переведены целиком, включая приёмы пищи', async () => {
+  for (const [l, h1, dish] of [['uz', 'Namanganda to‘g‘ri ovqat yetkazib berish', 'nonushta, tamaddi, tushlik'], ['en', 'Healthy meal delivery in Namangan', 'breakfast, snack, lunch']]) {
     const r = await get('/' + l);
     assert.equal(r.status, 200);
     assert.match(r.body, new RegExp(`<html lang="${l}"`));
     assert.ok(r.body.includes(h1), h1);
     assert.ok(r.body.includes(dish), dish);
-    const ru = texts(r.body).filter((t) => /[А-Яа-яЁё]/.test(t));
+    const ru = texts(r.body).filter((t) => /[А-Яа-яЁё]/.test(t) && t !== 'Русский'); // название языка в списке — по-русски
     assert.deepEqual(ru, [], `${l}: остался русский текст`);
     assert.ok(r.body.includes(`href="https://app.test/?plan=bal&lang=${l}"`));
   }
@@ -96,7 +101,7 @@ test('заказ по звонку: кнопка, телефон в шапке, 
   const put = (x) => db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, ...x }), time.nowIso());
   put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' } });
   let r = await get('/');
-  assert.ok(r.body.includes('<a class="btn ghost lg" href="tel:+998872508888" title="+998 87 250 88 88">'), 'кнопка «Заказать по звонку» на первом экране');
+  assert.ok(r.body.includes('<a class="btn ghost-l lg" href="tel:+998872508888" title="+998 87 250 88 88">'), 'кнопка «Заказать по звонку» на первом экране');
   assert.ok(r.body.includes('Заказать по звонку'));
   assert.match(r.body, /<a class="hcall" href="tel:\+998872508888"/, 'телефон в шапке');
   assert.match(r.body, /<section class="band deep call" id="contacts"/, 'блок «Заказ по телефону»');
@@ -183,7 +188,7 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   // все картинки страницы есть, с хешем
   const page = (await get('/en')).body;
   const urls = [...new Set([...page.matchAll(/(\/site\/img\/[a-z0-9-]+\.webp)\?v=([0-9a-f]+)/g)].map((m) => m[1]))];
-  assert.ok(urls.length >= 15, String(urls.length));
+  assert.ok(urls.length >= 10, String(urls.length));
   assert.ok(!/\?v=0["\s,]/.test(page), 'нет ссылок на несуществующие файлы');
   for (const u of urls) assert.equal((await get(u)).status, 200, u);
   assert.ok(urls.includes('/site/img/cab-en-600.webp'), 'снимок кабинета на языке страницы');

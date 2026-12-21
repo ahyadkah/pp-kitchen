@@ -56,11 +56,6 @@
 Личный кабинет Ritmo на телефоне ¦ Telefondagi Ritmo shaxsiy kabineti ¦ The Ritmo account on a phone
 
 # ---------- меню ----------
-Меню на неделю ¦ Haftalik menyu ¦ Weekly menu
-Так выглядит день в рационе Balance. В других рационах те же блюда, меняются только порции. Меню повторяется раз в две недели. ¦ Balance ratsionidagi bir kun shunday ko‘rinadi. Boshqa ratsionlarda taomlar o‘sha, faqat porsiyalar farq qiladi. Menyu ikki haftada bir takrorlanadi. ¦ This is one day on the Balance plan. Other plans have the same dishes, only the portions differ. The menu repeats every two weeks.
-Повар нарезает зелень ¦ Oshpaz ko‘kat to‘g‘rayapti ¦ A cook chopping herbs
-Боул с курицей и овощами в руке ¦ Qo‘ldagi tovuq va sabzavotli boul ¦ A chicken and vegetable bowl in hand
-Тарелки с овощным салатом ¦ Sabzavotli salat solingan likopchalar ¦ Plates of vegetable salad
 ≈{1} ккал · белки {2} г ¦ ≈{1} kkal · oqsil {2} g ¦ ≈{1} kcal · protein {2} g
 
 # ---------- подбор рациона ----------
@@ -127,3 +122,7 @@ Ritmo: правильное питание с доставкой в Наманг
 Чаще выбирают ¦ Ko‘pincha tanlashadi ¦ Most popular
 Курьер привозит еду каждый вечер накануне, с {1}:{2} до {3}:{4}. Заказ до {5}:{6} — можно привезти уже сегодня. ¦ Kuryer ovqatni har kuni kechqurun, bir kun oldin soat {1}:{2} dan {3}:{4} gacha olib keladi. Soat {5}:{6} gacha buyurtma bersangiz, bugunoq olib kelishimiz mumkin. ¦ The courier brings your food every evening, the day before, {1}:{2}–{3}:{4}. Order by {5}:{6} and it can arrive today.
 Каждый вечер накануне, с {1}:{2} до {3}:{4}: ¦ Har kuni kechqurun, bir kun oldin, soat {1}:{2} dan {3}:{4} gacha: ¦ Every evening, the day before, {1}:{2}–{3}:{4}:
+Язык сайта ¦ Sayt tili ¦ Site language
+Кабинет ¦ Kabinet ¦ Account
+Заказать в личном кабинете ¦ Shaxsiy kabinetda buyurtma berish ¦ Order in your account
+Вход в кабинет — по номеру телефона и коду из SMS ¦ Kabinetga telefon raqami va SMS-kod orqali kirasiz ¦ Sign in with your phone number and an SMS code

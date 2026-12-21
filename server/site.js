@@ -8,7 +8,6 @@ const cabinet = require('./cabinet');
 const pay = require('./pay');
 const time = require('./time');
 const I = require('./i18n');
-const MENU = require('./menu.json');
 
 const LANGS = ['ru', 'uz', 'en'];
 const PATH = { ru: '/', uz: '/uz', en: '/en' };
@@ -22,11 +21,6 @@ const WD = {
   ru: ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'],
   uz: ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'],
   en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-};
-const MON = {
-  ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
-  uz: ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
 };
 /** Рационы: для чего и какие приёмы пищи (как в кабинете клиента, public/my.js). */
 const PLAN_D = { mini: 'Мягкое снижение веса', lite: 'Снижение веса', bal: 'Баланс и поддержание формы', bal2: 'Поддержание при активном дне', sport: 'Для тренировок', max: 'Много движения и набор', mass: 'Набор массы', ou: 'Обед и ужин', brk: 'Завтрак и перекус' };
@@ -42,21 +36,6 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&'
 /** Число по-русски: «89 000» (неразрывный пробел); переводчик сам сделает «89,000» для английского. */
 const nf = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
-const dayOf = (d) => +d.slice(8, 10);
-const monOf = (d) => +d.slice(5, 7) - 1;
-/** «8 декабря» · «8-dekabr» · «December 8». */
-function dateTxt(d, lang) {
-  if (lang === 'en') return `${MON.en[monOf(d)]} ${dayOf(d)}`;
-  if (lang === 'uz') return `${dayOf(d)}-${MON.uz[monOf(d)]}`;
-  return `${dayOf(d)} ${MON.ru[monOf(d)]}`;
-}
-/** «8–13 декабря» · «8–13-dekabr» · «December 8–13»; через границу месяца — две даты. */
-function rangeTxt(a, b, lang) {
-  if (monOf(a) !== monOf(b)) return `${dateTxt(a, lang)} – ${dateTxt(b, lang)}`;
-  if (lang === 'en') return `${MON.en[monOf(a)]} ${dayOf(a)}–${dayOf(b)}`;
-  if (lang === 'uz') return `${dayOf(a)}–${dayOf(b)}-${MON.uz[monOf(a)]}`;
-  return `${dayOf(a)}–${dayOf(b)} ${MON.ru[monOf(a)]}`;
-}
 const dn = (n) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'день' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'дня' : 'дней'}`; };
 /** «N час / часа / часов» — для срока хранения. */
 const hn = (n) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'час' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'часа' : 'часов'}`; };
@@ -73,21 +52,6 @@ function menuIdx(D, c) {
   if (!c.workdays.includes(wdOf(D))) n += 7;
   return ((n % 14) + 14) % 14;
 }
-/** Неделя для меню: та, где ближайший день, на который ещё можно заказать. */
-function menuWeek(c) {
-  const first = cabinet.minStart(c);
-  const mon = time.addDays(first, -((wdOf(first) + 6) % 7));
-  const days = [];
-  for (let i = 0; i < 7; i++) { const d = time.addDays(mon, i); if (c.workdays.includes(wdOf(d))) days.push(d); }
-  return days;
-}
-/** Калории и белки дня рациона Balance — по техкартам (как на наклейках). */
-function dayNutr(day, M) {
-  let kcal = 0, prot = 0;
-  for (const [, , ing] of day) for (const [name, g] of ing) { const n = M.nutr[name]; if (n) { kcal += n[0] * g / 100; prot += n[1] * g / 100; } }
-  return { kcal: Math.round(kcal / 10) * 10, prot: Math.round(prot) };
-}
-
 /** Данные страницы: всё живое — из настроек и меню программы. */
 function data(c = dom.cfg()) {
   const sell = dom.SALE.filter((k) => +c.prices[k] > 0 && +c.kcal[k] > 0); // Duo и Morning сняты с продажи (1.57.0)
@@ -95,10 +59,8 @@ function data(c = dom.cfg()) {
   const full = sell.map(plan), all = full;
   const cab = { cash: false, cutoff: 15, on: true, signup: true, ...(c.cabinet || {}) };
   const prov = pay.available(c);
-  const M = MENU;
-  const week = menuWeek(c).map((d) => { const day = M.days[menuIdx(d, c)] || []; return { d, meals: day.map(([meal, dish]) => ({ meal, dish })), ...dayNutr(day, M) }; });
   return {
-    c, full, all, cab, week,
+    c, full, all, cab,
     online: prov.filter((p) => p.online).map((p) => p.name), cash: prov.some((p) => p.id === 'cash'),
     minDay: full.length ? Math.min(...full.map((p) => p.day)) : 0,
     kcalMin: full.length ? Math.min(...full.map((p) => p.kcal)) : 0, kcalMax: full.length ? Math.max(...full.map((p) => p.kcal)) : 0,
@@ -135,6 +97,7 @@ const MARK = '<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" he
 const ICON = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   phone: '<path d="M6.6 3.5h2.6l1.4 4-1.9 1.3a12 12 0 0 0 6.5 6.5l1.3-1.9 4 1.4v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>',
   send: '<path d="M21 3.5L10.2 14.3M21 3.5l-6.6 17-4.2-6.2L4 10.1z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.6 4.2-5.4 7.5-5.4s6.1 1.8 7.5 5.4"/>',
@@ -144,6 +107,14 @@ const ICON = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z"/>',
 };
 const ic = (n, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
+
+/** Выбор языка — как в программе и кабинете: глобус, код языка и стрелка; список языков открывается по нажатию
+    (<details> работает и без скрипта; site.js закрывает список по Esc и нажатию мимо). */
+function langPicker(lang, hrefOf) {
+  const T = (x) => esc(I.tr(x, lang));
+  const opts = LANGS.map((l) => `<a class="lm-o${l === lang ? ' sel' : ''}" href="${hrefOf(l)}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''}><span>${esc(LNAME[l])}</span><small>${LCODE[l]}</small>${l === lang ? ic('check', 's') : ''}</a>`).join('');
+  return `<details class="lpick"><summary class="lsel" aria-label="${T('Язык')}: ${esc(LNAME[lang])}">${ic('globe')}<span class="lc">${LCODE[lang]}</span>${ic('down', 'dn')}</summary><div class="lmenu"><p class="lm-h">${T('Язык сайта')}</p>${opts}</div></details>`;
+}
 
 /** Картинка с вариантами ширины: браузер берёт нужный размер сам. */
 function img(asset, name, widths, sizes, alt, { cls = '', eager = false, w, h } = {}) {
@@ -159,42 +130,34 @@ function render(lang, o) {
   const N = (v) => (lang === 'en' ? nf(v).replace(/\u00a0/g, ',') : nf(v)); // число вне переводимой фразы
   const login = `${app}/?lang=${lang}`;
   const P = pick(q || {}, D.c);
-  const W = D.week;
   const tel = D.phone ? telHref(D.phone) : '';
   const tg = D.phone ? tgHref(D.phone) : ''; // «Написать в Telegram» — чат с номером
   const tgc = D.tg ? `https://t.me/${D.tg}` : ''; // Telegram-канал
   const ig = D.ig ? `https://instagram.com/${D.ig}` : '';
   const callBtn = (cls) => (D.phone ? `<a class="btn ${cls}" href="${tel}" title="${esc(D.phone)}">${ic('phone')}${T('Заказать по звонку')}</a>` : '');
 
-  const nav = [['#plans', 'Рационы'], ['#how', 'Как это работает'], ['#menu', 'Меню'], ['#pick', 'Подбор'], ['#faq', 'Вопросы']];
-  const langs = LANGS.map((l) => `<a href="${PATH[l]}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''} title="${esc(LNAME[l])}">${LCODE[l]}</a>`).join('');
+  const nav = [['#plans', 'Рационы'], ['#how', 'Как это работает'], ['#pick', 'Подбор'], ['#faq', 'Вопросы']];
 
   // ---------- шапка и первый экран ----------
   const head = `<header class="top"><div class="wrap top-in">
     <a class="brand" href="${PATH[lang]}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
     <nav class="links" aria-label="${T('Разделы')}">${nav.filter(([h]) => h !== '#how').map(([h, n]) => `<a href="${h}">${T(n)}</a>`).join('')}</nav>
     <span class="sp"></span>
-    <nav class="langs" aria-label="${T('Язык')}">${langs}</nav>
+    ${langPicker(lang, (l) => PATH[l])}
     ${D.phone ? `<a class="hcall" href="${tel}" aria-label="${T('Позвонить')}: ${esc(D.phone)}">${ic('phone')}<span>${esc(D.phone)}</span></a>` : ''}
-    <a class="login" href="${login}">${ic('user')}<span>${T('Войти')}</span></a>
-    <a class="btn pri sm" href="${order()}"><span class="t-full">${T('Заказать питание')}</span><span class="t-short">${T('Заказать')}</span></a>
+    <a class="btn pri sm cab-btn" href="${login}">${ic('user')}<span class="t-full">${T('Личный кабинет')}</span><span class="t-short">${T('Кабинет')}</span></a>
   </div></header>`;
 
-  const hero = `<section class="hero" aria-labelledby="h1"><div class="wrap hero-in">
-    <div class="hero-txt">
+  const hero = `<section class="hero" aria-labelledby="h1">
+    <div class="hero-bg">${img(asset, 'hero', [640, 1000, 1600], '100vw', T('Контейнеры с готовой едой на день'), { eager: true, w: 1600, h: 1200 })}</div>
+    <div class="wrap hero-in"><div class="hero-txt">
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
       <p class="price">${T(`от ${nf(D.minDay)} сум в день`)}</p>
-      <div class="acts"><a class="btn pri lg" href="${order()}">${T('Заказать питание')}${ic('arrow')}</a>${D.phone ? callBtn('ghost lg') : `<a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a>`}</div>
-      ${D.phone ? `<p class="alt"><a href="#pick">${T('Не знаете, что выбрать? Подберём рацион')}${ic('arrow', 's')}</a></p>` : ''}
-      <ul class="facts">
-        <li><b>${T('14 дней')}</b><span>${T('меню без повторов')}</span></li>
-        <li><b>19:00–22:00</b><span>${T('доставка накануне')}</span></li>
-        <li><b>${D.trialPct ? `−${pct(D.trialPct)}%` : T('2 дня')}</b><span>${T('на пробные 2 дня')}</span></li>
-      </ul>
-    </div>
-    <div class="hero-pic ph">${img(asset, 'hero', [640, 1000, 1600], '(min-width: 960px) 46vw, 100vw', T('Контейнеры с готовой едой на день'), { eager: true, w: 1600, h: 1200 })}</div>
-  </div></section>`;
+      <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a>${D.phone ? callBtn('ghost-l lg') : ''}</div>
+      <p class="via">${ic('user', 's')}<span>${T('Вход в кабинет — по номеру телефона и коду из SMS')}</span></p>
+    </div></div>
+  </section>`;
 
   // ---------- рационы и цены ----------
   const row = (p) => `<li class="plan${p.k === dom.POPULAR ? ' hit' : ''}">
@@ -232,7 +195,6 @@ function render(lang, o) {
     <div class="how-txt">
       <h2 id="h-how">${T('Как это работает')}</h2>
       <ol class="steps">${steps.map(([h, p], i) => `<li><span class="n">${i + 1}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>
-      ${D.online.length ? '' : D.phone ? `<p class="small mute">${T('Телефон')}: <a href="${tel}">${esc(D.phone)}</a></p>` : ''}
     </div>
     <div class="ph how-pic">${img(asset, 'box', [800, 1200], '(min-width: 960px) 44vw, 100vw', T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 })}</div>
   </div></section>`;
@@ -248,21 +210,6 @@ function render(lang, o) {
     </div>
     <div class="phone">${img(asset, `cab-${lang}`, [390, 600], '(min-width: 960px) 300px, 70vw', T('Личный кабинет Ritmo на телефоне'), { w: 600, h: 1298 })}</div>
   </div></section>`;
-
-  // ---------- меню недели ----------
-  const menu = W.length ? `<section class="band" id="menu" aria-labelledby="h-menu"><div class="wrap">
-    <div class="sec-head">
-      <h2 id="h-menu">${T('Меню на неделю')} <span class="nw">${esc(rangeTxt(W[0].d, W[W.length - 1].d, lang))}</span></h2>
-      <p class="lead">${T('Так выглядит день в рационе Balance. В других рационах те же блюда, меняются только порции. Меню повторяется раз в две недели.')}</p>
-    </div>
-    <div class="strip">${[['kitchen', 'Повар нарезает зелень'], ['bowl', 'Боул с курицей и овощами в руке'], ['close', 'Тарелки с овощным салатом']].map(([n, a]) => `<div class="ph">${img(asset, n, [800, 1200], '(min-width: 960px) 30vw, 90vw', T(a), { w: 1200, h: 800 })}</div>`).join('')}</div>
-    <ol class="days">${W.map((x) => `<li class="day">
-      <h3><span>${esc(WD[lang][wdOf(x.d)])}</span><small>${esc(dateTxt(x.d, lang))}</small></h3>
-      <dl>${x.meals.map((m) => `<div><dt>${T(m.meal)}</dt><dd>${T(m.dish)}</dd></div>`).join('')}</dl>
-      <p class="nutr">${T(`≈${nf(x.kcal)} ккал · белки ${x.prot} г`)}</p>
-    </li>`).join('')}</ol>
-    <div class="acts"><a class="btn ghost lg" href="#pick">${T('Подобрать рацион')}</a></div>
-  </div></section>` : '';
 
   // ---------- подбор рациона ----------
   const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n, h]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span class="t">${T(n)}</span>${h ? `<span class="h">${T(h)}</span>` : ''}</label>`).join('')}</div>`;
@@ -291,7 +238,7 @@ function render(lang, o) {
 
   // ---------- вопросы ----------
   const wdl = (d) => (lang === 'ru' ? WD.ru[d].toLowerCase() : WD[lang][d]);
-  const sched = D.delivery.map((x) => `<li><b>${esc(WD[lang][x.eve])}</b> ${ic('arrow', 's')} ${x.days.map((d) => esc(wdl(d))).join(', ')}</li>`).join('');
+  const sched = [...D.delivery].sort((a, b) => ((a.eve + 6) % 7) - ((b.eve + 6) % 7)).map((x) => `<li><b>${esc(WD[lang][x.eve])}</b> ${ic('arrow', 's')} ${x.days.map((d) => esc(wdl(d))).join(', ')}</li>`).join('');
   const off = [0, 1, 2, 3, 4, 5, 6].filter((d) => !D.c.workdays.includes(d)).map(wdl);
   const faq = [
     [T('Когда привозите?'), `<p>${T(D.daily ? 'Каждый вечер накануне, с 19:00 до 22:00:' : 'Вечером накануне, с 19:00 до 22:00, сразу на один-два дня:')}</p><ul class="sched">${sched}</ul>${off.length ? `<p>${T('Выходной')}: ${esc(off.join(', '))}.</p>` : ''}`],
@@ -304,7 +251,7 @@ function render(lang, o) {
   ];
   const faqSec = `<section class="band" id="faq" aria-labelledby="h-faq"><div class="wrap">
     <h2 id="h-faq">${T('Частые вопросы')}</h2>
-    <div class="faq">${faq.map(([qq, a]) => `<div class="qa"><h3>${qq}</h3>${a}</div>`).join('')}</div>
+    <div class="faq">${faq.map(([qq, a]) => `<details class="qa"><summary><h3>${qq}</h3>${ic('down', 'chev')}</summary><div class="qa-a">${a}</div></details>`).join('')}</div>
   </div></section>`;
 
   // ---------- заказ по телефону и подвал ----------
@@ -397,7 +344,7 @@ function render(lang, o) {
   <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">
   <link rel="icon" href="${asset('/icon-192.png')}" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">${verify ? '\n  ' + verify : ''}
-  <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="(min-width: 960px) 46vw, 100vw">
+  <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="100vw">
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
@@ -411,7 +358,6 @@ ${hero}
 ${plans}
 ${how}
 ${cab}
-${menu}
 ${pickSec}
 ${faqSec}
 ${call}
@@ -429,7 +375,6 @@ function renderPrivacy(lang, { asset, site, home, langHref }) {
   const PV = require('./privacy');
   const L = PV.TEXT[lang];
   const url = site + PRIV[lang];
-  const langs = LANGS.map((l) => `<a href="${langHref(l)}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''} title="${esc(LNAME[l])}">${LCODE[l]}</a>`).join('');
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -444,12 +389,13 @@ function renderPrivacy(lang, { asset, site, home, langHref }) {
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
+  <script src="${asset('/site/site.js')}" defer></script>
 </head>
 <body class="docpage">
 <header class="top"><div class="wrap top-in">
   <a class="brand" href="${home}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
   <span class="sp"></span>
-  <nav class="langs" aria-label="${esc(I.tr('Язык', lang))}">${langs}</nav>
+  ${langPicker(lang, langHref)}
 </div></header>
 <main id="main" class="wrap doc">
 ${PV.body(lang, { legal: D.c.legal || {}, phone: D.phone })}

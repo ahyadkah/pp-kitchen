@@ -52,3 +52,22 @@
     }
   });
 })();
+(function () {
+  'use strict';
+  // выбор языка: список закрывается нажатием мимо него и клавишей Esc
+  const pk = document.querySelector('details.lpick');
+  if (!pk) return;
+  document.addEventListener('click', (e) => { if (pk.open && !pk.contains(e.target)) pk.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pk.open) { pk.open = false; pk.querySelector('summary').focus(); } });
+  // список не уходит за край экрана: сдвигаем внутрь, если не помещается
+  pk.addEventListener('toggle', () => {
+    const m = pk.querySelector('.lmenu'); if (!m) return;
+    m.style.translate = '';
+    if (!pk.open) return;
+    const r = m.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    let dx = 0;
+    if (r.right > vw - 8) dx = vw - 8 - r.right;
+    if (r.left + dx < 8) dx = 8 - r.left;
+    if (dx) m.style.translate = Math.round(dx) + 'px 0';
+  });
+})();
