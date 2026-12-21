@@ -5,6 +5,7 @@ body.my{background:var(--bg)}
 .auth .brand,.mtop .brand{display:flex;align-items:center;gap:10px}
 .auth .ah{font-size:30px;margin-bottom:4px}
 .auth .stack{gap:14px}
+.auth .consent{font-size:13px;line-height:1.45;margin-top:-4px}.auth .consent a{color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 .auth .staffin{text-align:center;font-size:13px;margin-top:2px}.auth .staffin a{color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 .auth .form{gap:14px 12px}
 input.code{font-size:26px;letter-spacing:.35em;text-align:center;font-weight:700;height:58px}

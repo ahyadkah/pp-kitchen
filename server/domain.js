@@ -48,6 +48,8 @@ const DEF_CFG = {
   cabinet: { on: true, cash: false, cutoff: 15, signup: true },
   // соцсети на сайте: имя аккаунта Instagram и Telegram-канала; пусто — не показываем («Написать в Telegram» — всегда чат с номером)
   social: { instagram: '', telegram: '' },
+  // политика конфиденциальности: кто оператор персональных данных (ИП или ООО), ИНН, адрес и e-mail для вопросов о данных
+  legal: { name: '', inn: '', addr: '', email: '' },
   // точка кухни: отсюда курьер начинает вечерний маршрут (порядок адресов — public/route.js)
   kitchen: { lat: null, lng: null },
 };
@@ -109,7 +111,7 @@ function cfg() {
   const d = r ? JSON.parse(r.value) : {};
   // скидки 3/5/8% из первой версии, которые никто не менял, переходят на новую лесенку
   if (!d.ver && d.disc && Object.keys(OLD_DISC).every((k) => +d.disc[k] === OLD_DISC[k])) delete d.disc;
-  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) }, social: { ...DEF_CFG.social, ...(d.social || {}) }, kitchen: { ...DEF_CFG.kitchen, ...(d.kitchen || {}) } };
+  return { ...DEF_CFG, ...d, prices: { ...DEF_CFG.prices, ...(d.prices || {}) }, disc: { ...DEF_CFG.disc, ...(d.disc || {}) }, kcal: { ...DEF_CFG.kcal, ...(d.kcal || {}) }, ingPrices: { ...(d.ingPrices || {}) }, label: { ...DEF_CFG.label, ...(d.label || {}) }, sms: smsCfg(d.sms), cabinet: { ...DEF_CFG.cabinet, ...(d.cabinet || {}) }, social: { ...DEF_CFG.social, ...(d.social || {}) }, legal: { ...DEF_CFG.legal, ...(d.legal || {}) }, kitchen: { ...DEF_CFG.kitchen, ...(d.kitchen || {}) } };
 }
 function menu() {
   const c = cfg();
@@ -180,7 +182,7 @@ function state(me) {
   }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
     const pn = isO ? sms.normPhone(c.phone) : null;
-    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, credit: c.credit || 0, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '' };
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, credit: c.credit || 0, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '', erase_req_at: c.erase_req_at || null };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -201,6 +203,7 @@ function state(me) {
     pool: db.all('SELECT date, item, brought, sold, written_off, demo FROM pool_days WHERE date >= ?', time.addDays(T, -800)),
   };
   if (isO || me.role === 'courier') out.deliveries = db.all('SELECT date, kind, ref_id, status, note, cash, cash_accepted, days, meals, updated_at FROM deliveries WHERE date BETWEEN ? AND ?', from, to);
+  if (isO) out.backupDl = db.getMeta('backup_dl_at') || null; // когда владелец последний раз скачал копию базы себе
   if (isO || me.role === 'cook') out.marks = db.all('SELECT date, type, key FROM kitchen_marks WHERE date BETWEEN ? AND ?', from, to);
   if (isO) {
     out.notes = db.all('SELECT id, client_id, date, text FROM client_notes ORDER BY created_at');
@@ -786,6 +789,15 @@ function socialCfg(b) {
     telegram: socialName(b.telegram, /^(t|telegram)\.me\//i, /^[A-Za-z][A-Za-z0-9_]{3,31}$/, 'Telegram: имя канала — латиница, цифры и _, от 4 до 32 знаков (например, ritmo_uz)'),
   };
 }
+/** Оператор персональных данных для политики конфиденциальности: название ИП или ООО, ИНН, адрес, e-mail. */
+function legalCfg(b) {
+  if (!b || typeof b !== 'object') return cfg().legal || DEF_CFG.legal;
+  const t = (k, max) => (typeof b[k] === 'string' ? b[k].replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const inn = t('inn', 20).replace(/\s/g, ''), email = t('email', 120);
+  if (inn && !/^\d{9,14}$/.test(inn)) throw err.validation('ИНН: 9 цифр (у ИП — ПИНФЛ, 14 цифр)');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw err.validation('E-mail для вопросов о данных: проверьте адрес');
+  return { name: t('name', 160), inn, addr: t('addr', 200), email };
+}
 function smsPhone(c) {
   if (c.sms.phone) return c.sms.phone;
   const o = db.get("SELECT phone FROM staff WHERE role = 'owner' ORDER BY created_at LIMIT 1");
@@ -978,6 +990,7 @@ function saveSettings(me, body) {
       return { on: x.on !== false, cash: !!x.cash, signup: x.signup !== false, cutoff: Math.round(num(x.cutoff ?? DEF_CFG.cabinet.cutoff, 8, 20, 'Заказ на завтра в кабинете — до какого часа')) };
     })(),
     social: socialCfg(body.social),
+    legal: legalCfg(body.legal),
     kitchen: (body.kitchen && typeof body.kitchen === 'object' && geo.read(body.kitchen, false)) || cfg().kitchen,
     ingPrices: Object.fromEntries(Object.entries(body.ingPrices || {}).filter(([k]) => Object.prototype.hasOwnProperty.call(MENU.prices, k)).map(([k, v]) => [k, Math.round(num(v, 0, 10000000, 'Цена продукта'))])),
   };

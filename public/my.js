@@ -59,6 +59,7 @@ const P = {
   send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>',
   truck: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.4-3 8.1-7 9-4-.9-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
   logout: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
@@ -209,6 +210,7 @@ function renderLogin() {
       <p class="err" id="err" hidden></p>
       <button class="btn pri block" type="submit">Получить код в SMS</button>
       <p class="hint">Номер — тот же, что вы оставляли при заказе. Впервые у нас? После входа заполните имя — адрес нужен, только если заказываете питание.</p>
+      <p class="consent"><a href="/privacy?lang=${esc(I18.lang)}" target="_blank" rel="noopener">Входя в кабинет, вы соглашаетесь с политикой конфиденциальности</a></p>
       <p class="staffin"><a href="/staff">Вход для сотрудников</a></p>
     </form>` : `<form class="stack" data-form="code" novalidate>
       <p>Отправили код на <b class="nw">${esc(fmtPhone(L.phone))}</b></p>
@@ -773,8 +775,29 @@ function profileSheet() {
       ${go1('button', 'type="button" data-tab="inbox"', 'bell', 'Уведомления', 'Настраиваются в разделе Новости')}
     </div>
     ${S.d.contact ? `<div class="plist">${go1('a', `href="${esc(telHref(S.d.contact))}"`, 'phone', 'Позвонить нам', esc(phoneMask(S.d.contact).n === 9 ? phoneMask(S.d.contact).v : S.d.contact), true)}${go1('a', `href="${esc(tgHref(S.d.contact))}" target="_blank" rel="noopener"`, 'send', 'Написать в Telegram', '')}</div>` : ''}
+    <div class="plist">
+      ${go1('a', `href="/privacy?lang=${esc(I18.lang)}" target="_blank" rel="noopener"`, 'shield', 'Политика конфиденциальности', 'Какие данные храним и зачем')}
+      ${go1('button', 'type="button" data-act="erase"', 'trash', 'Удалить мои данные', S.d.erase ? `Запрос отправлен ${fdl(S.d.erase.slice(0, 10))}` : 'Попросить удалить всё, что мы о вас храним')}
+    </div>
     ${!standalone() ? `<p class="ptip">${ic('info', 's')}<span>${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</span></p>` : ''}
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти из кабинета</button>`);
+}
+/** «Удалить мои данные»: запрос владельцу (политика конфиденциальности, раздел 7). Есть оплаченная подписка или деньги
+ *  на балансе — сначала позвоним и договоримся о возврате, поэтому сразу не стираем. */
+function eraseSheet() {
+  const d = S.d, at = d.erase;
+  const head = (t) => `<div class="sh"><div><h2 id="sh-title">${t}</h2></div><button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>`;
+  if (at) return sheet(`${head('Запрос отправлен')}
+    <p class="mt">Вы попросили удалить данные ${fdl(at.slice(0, 10))}. Мы удалим их в течение 30 дней.</p>
+    <p class="mute">Передумали — позвоните или напишите нам.</p>
+    <button class="btn pri block mt" type="button" data-act="close">Понятно</button>`);
+  const money = (d.subs || []).some((x) => x.status !== 'done' && x.status !== 'stopped' && x.pay === 'paid') || ((d.balance && d.balance.credit) || 0) > 0;
+  sheet(`${head('Удалить мои данные?')}
+    <p class="mt">Удалим имя, телефон, адрес, историю доставок, данные трекера и уведомления. Суммы оплат останутся без имени — они нужны для учёта.</p>
+    ${money ? '<div class="warnbox">У вас есть оплаченная подписка или деньги на балансе. Перед удалением позвоним и договоримся о возврате.</div>' : ''}
+    <p class="mute">Удаляем в течение 30 дней. Вернуть данные потом будет нельзя.</p>
+    <button class="btn danger block mt" type="button" data-act="erase-ok">Отправить запрос</button>
+    <button class="btn ghost block" type="button" data-act="close">Отмена</button>`);
 }
 /** Радость: звук и салют (оплата, оформление, смена рациона). */
 const yay = (sound) => { if (window.RtSound) RtSound.play(sound); if (window.RtFx) setTimeout(() => RtFx.celebrate($('#sheet h2') || null, 48), 120); };
@@ -823,6 +846,16 @@ document.addEventListener('click', async (e) => {
     if (t.closest('#sheet')) profileSheet(); else redraw(); return;
   }
   if (a === 'chg') return changeSheet(t.dataset.id);
+  if (a === 'erase') return eraseSheet();
+  if (a === 'erase-ok') {
+    t.disabled = true;
+    try {
+      const r = await api('POST', '/api/my/erase', { cid: S.d.cid });
+      if (r.done) { lsSet('rt_cid', null); lsSet('rt_phone', null); S.d = null; S.buy = null; if (FIT) FIT.reset(); S.login = { phone: '', step: 'phone', until: 0, test: false }; closeSheet(); toast('Данные удалены'); return renderLogin(); }
+      S.d.erase = r.at; eraseSheet();
+    } catch (err) { toast(err.message); t.disabled = false; }
+    return;
+  }
   if (a === 'paybal') return payBalSheet(t.dataset.id);
   if (a === 'paybal-ok') {
     t.disabled = true;

@@ -872,3 +872,47 @@ QR-код на кабинет ¦ Kabinetga QR-kod ¦ QR code to the account
 Офисы, предзаказы, Uzum Tezkor ¦ Ofislar, oldindan buyurtmalar, Uzum Tezkor ¦ Offices, pre-orders, Uzum Tezkor
 Что готовить и наклейки на коробки ¦ Nima tayyorlash va qutilarga yorliqlar ¦ What to cook and box labels
 Маршрут курьера на вечер ¦ Kuryerning kechki marshruti ¦ Courier’s evening route
+# 1.54.0 — политика конфиденциальности и удаление данных
+Оператор данных — ИП или ООО ¦ Ma’lumotlar operatori — YaTT yoki MChJ ¦ Data operator — sole trader or LLC
+ИП Иванов Иван Иванович ¦ YaTT Ivanov Ivan Ivanovich ¦ Sole trader John Smith
+Как в свидетельстве о регистрации ¦ Ro‘yxatdan o‘tish guvohnomasidagidek ¦ As in the registration certificate
+Если пусто, в политике будет указан сервис Ritmo, Наманган ¦ Bo‘sh bo‘lsa, siyosatda Ritmo xizmati, Namangan ko‘rsatiladi ¦ If empty, the policy names the Ritmo service, Namangan
+ИНН или ПИНФЛ ¦ STIR yoki JShShIR ¦ TIN or PINFL
+E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savollar uchun e-mail ¦ E-mail for data questions
+Юридический адрес ¦ Yuridik manzil ¦ Legal address
+Политика открыта на сайте (ritmo-food.uz/privacy) и в кабинете клиента ¦ Siyosat saytda (ritmo-food.uz/privacy) va mijoz kabinetida ochiq ¦ The policy is published on the website (ritmo-food.uz/privacy) and in the client account
+Клиент соглашается с ней, когда входит в кабинет ¦ Mijoz kabinetga kirganda unga rozilik bildiradi ¦ Clients accept it when they sign in to their account
+Телефон для связи — тот же, что на сайте ¦ Aloqa telefoni — saytdagi bilan bir xil ¦ The contact phone is the same as on the website
+Клиент попросил удалить свои данные ¦ Mijoz o‘z ma’lumotlarini o‘chirishni so‘radi ¦ The client asked to delete their data
+Запрос из кабинета от {1} ¦ Kabinetdan {1} sanasidagi so‘rov ¦ Request from the account on {1}
+Удалите данные в течение {1} дней ¦ Ma’lumotlarni {1} kun ichida o‘chiring ¦ Delete the data within {1} days
+Если есть оплаченная подписка или баланс, сначала договоритесь о возврате ¦ To‘langan obuna yoki balans bo‘lsa, avval pulni qaytarish haqida kelishing ¦ If there is a paid subscription or balance, agree on a refund first
+Удалить данные ¦ Ma’lumotlarni o‘chirish ¦ Delete data
+Клиент передумал ¦ Mijoz fikridan qaytdi ¦ The client changed their mind
+Удалить данные навсегда ¦ Ma’lumotlarni butunlay o‘chirish ¦ Delete data permanently
+Удалить данные клиента навсегда? ¦ Mijoz ma’lumotlari butunlay o‘chirilsinmi? ¦ Delete the client’s data permanently?
+Сотрём имя, телефон, адрес, заметки, данные трекера, уведомления и вход в кабинет ¦ Ism, telefon, manzil, izohlar, treker ma’lumotlari, bildirishnomalar va kabinetga kirish o‘chiriladi ¦ We will erase the name, phone, address, notes, tracker data, notifications and account access
+Суммы оплат останутся без имени — для учёта ¦ To‘lov summalari ismsiz qoladi — hisob uchun ¦ Payment amounts stay without the name — for accounting
+Вернуть данные будет нельзя ¦ Ma’lumotlarni qaytarib bo‘lmaydi ¦ The data cannot be restored
+У клиента есть идущая или будущая подписка — она тоже будет удалена ¦ Mijozda davom etayotgan yoki kelgusi obuna bor — u ham o‘chiriladi ¦ The client has a current or upcoming subscription — it will be deleted too
+На балансе {1} сум — сначала верните или спишите ¦ Balansda {1} so‘m — avval qaytaring yoki hisobdan chiqaring ¦ The balance is {1} UZS — refund or write it off first
+Удалить навсегда ¦ Butunlay o‘chirish ¦ Delete permanently
+Данные клиента удалены ¦ Mijoz ma’lumotlari o‘chirildi ¦ Client data deleted
+Запрос на удаление снят ¦ O‘chirish so‘rovi bekor qilindi ¦ Deletion request withdrawn
+Просят удалить данные ¦ Ma’lumotlarni o‘chirishni so‘rashmoqda ¦ Asked to delete data
+осталось {1} дней ¦ yana {1} kun ¦ {1} days left
+осталось {1} дня ¦ yana {1} kun ¦ {1} days left
+осталось {1} день ¦ yana {1} kun ¦ {1} day left
+срок прошёл ¦ muddat o‘tdi ¦ overdue
+В карточке клиента удалите данные или отметьте, что клиент передумал ¦ Mijoz kartasida ma’lumotlarni o‘chiring yoki mijoz fikridan qaytganini belgilang ¦ In the client card, delete the data or mark that the client changed their mind
+Копия делается каждый день после {1}:{2}, хранятся {3} последних ¦ Nusxa har kuni {1}:{2} dan keyin olinadi, oxirgi {3} tasi saqlanadi ¦ A backup is made every day after {1}:{2}; the last {3} are kept
+Копии старше {1} дней удаляются — так обещано в политике конфиденциальности ¦ {1} kundan eski nusxalar o‘chiriladi — maxfiylik siyosatida shunday va’da qilingan ¦ Backups older than {1} days are deleted, as promised in the privacy policy
+Эти копии лежат на том же диске, что и база, поэтому раз в неделю скачивайте свежую копию себе ¦ Bu nusxalar baza bilan bir diskda turadi, shuning uchun haftada bir marta yangi nusxani o‘zingizga yuklab oling ¦ These backups sit on the same disk as the database, so download a fresh copy once a week
+Копия базы у вас ¦ Bazaning nusxasi sizda ¦ Database copy on your side
+Вы ещё ни разу не скачивали копию базы ¦ Siz hali bazaning nusxasini yuklab olmagansiz ¦ You have never downloaded a database copy
+Последний раз скачивали {1} дней назад ¦ Oxirgi marta {1} kun oldin yuklab olingan ¦ Last downloaded {1} days ago
+Последний раз скачивали {1} дня назад ¦ Oxirgi marta {1} kun oldin yuklab olingan ¦ Last downloaded {1} days ago
+Последний раз скачивали {1} день назад ¦ Oxirgi marta {1} kun oldin yuklab olingan ¦ Last downloaded {1} day ago
+Сохраните файл на компьютер или в облако ¦ Faylni kompyuterga yoki bulutga saqlang ¦ Save the file to your computer or cloud storage
+если с сервером что-то случится, данные клиентов останутся у вас ¦ server bilan biror narsa yuz bersa, mijozlar ma’lumotlari sizda qoladi ¦ if anything happens to the server, your clients’ data stays with you
+Скачать ¦ Yuklab olish ¦ Download

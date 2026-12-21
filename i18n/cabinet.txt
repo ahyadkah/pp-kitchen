@@ -558,3 +558,22 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Вы выбрали питание без воскресений — выберите первым днём другой день ¦ Siz yakshanbasiz ovqatni tanladingiz — birinchi kun sifatida boshqa kunni tanlang ¦ You chose meals without Sundays — pick another first day
 # 1.53.0 — кабинет на ritmo-app.uz, программа сотрудников на /staff
 Вход для сотрудников ¦ Xodimlar uchun kirish ¦ Staff sign-in
+# 1.54.0 — политика конфиденциальности и удаление данных
+Входя в кабинет, вы соглашаетесь с политикой конфиденциальности ¦ Kabinetga kirib, siz maxfiylik siyosatiga rozilik bildirasiz ¦ By signing in, you agree to the privacy policy
+Какие данные храним и зачем ¦ Qanday ma’lumotlarni va nima uchun saqlaymiz ¦ What data we keep and why
+Удалить мои данные ¦ Ma’lumotlarimni o‘chirish ¦ Delete my data
+Удалить мои данные? ¦ Ma’lumotlarim o‘chirilsinmi? ¦ Delete my data?
+Попросить удалить всё, что мы о вас храним ¦ Siz haqingizda saqlaydigan hamma narsani o‘chirishni so‘rash ¦ Ask us to delete everything we keep about you
+Запрос отправлен ¦ So‘rov yuborildi ¦ Request sent
+Запрос отправлен {1} ¦ So‘rov {1} yuborildi ¦ Request sent on {1}
+Вы попросили удалить данные {1} ¦ Siz ma’lumotlarni {1} o‘chirishni so‘radingiz ¦ You asked us to delete your data on {1}
+Мы удалим их в течение {1} дней ¦ Ularni {1} kun ichida o‘chiramiz ¦ We will delete it within {1} days
+Передумали — позвоните или напишите нам ¦ Fikringiz o‘zgardimi — qo‘ng‘iroq qiling yoki yozing ¦ Changed your mind? Call or message us
+Удалим имя, телефон, адрес, историю доставок, данные трекера и уведомления ¦ Ism, telefon, manzil, yetkazishlar tarixi, treker ma’lumotlari va bildirishnomalarni o‘chiramiz ¦ We will delete your name, phone, address, delivery history, tracker data and notifications
+Суммы оплат останутся без имени — они нужны для учёта ¦ To‘lov summalari ismsiz qoladi — ular hisob uchun kerak ¦ Payment amounts stay without your name — they are needed for accounting
+У вас есть оплаченная подписка или деньги на балансе ¦ Sizda to‘langan obuna yoki balansda pul bor ¦ You have a paid subscription or money on your balance
+Перед удалением позвоним и договоримся о возврате ¦ O‘chirishdan oldin qo‘ng‘iroq qilib, pulni qaytarish haqida kelishamiz ¦ Before deleting, we will call you to agree on a refund
+Удаляем в течение {1} дней ¦ {1} kun ichida o‘chiramiz ¦ We delete within {1} days
+Вернуть данные потом будет нельзя ¦ Keyin ma’lumotlarni qaytarib bo‘lmaydi ¦ The data cannot be restored afterwards
+Отправить запрос ¦ So‘rov yuborish ¦ Send request
+Данные удалены ¦ Ma’lumotlar o‘chirildi ¦ Data deleted

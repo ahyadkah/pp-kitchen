@@ -95,6 +95,8 @@ route('GET', '/api/rev', () => ({ rev: dom.rev(), today: time.today(), ...versio
 route('POST', '/api/clients', (c) => dom.createClient(c.me, c.body));
 route('PUT', '/api/clients/:id', (c) => dom.updateClient(c.me, c.params.id, c.body));
 route('POST', '/api/clients/:id/delete', (c) => dom.deleteClient(c.me, c.params.id));
+route('POST', '/api/clients/:id/erase', (c) => require('./erase').erase(c.me, c.params.id, c.body));
+route('POST', '/api/clients/:id/erase/cancel', (c) => require('./erase').cancel(c.me, c.params.id));
 route('PUT', '/api/clients/:id/body', (c) => dom.saveBody(c.me, c.params.id, c.body));
 route('PUT', '/api/clients/:id/swaps', (c) => dom.saveSwaps(c.me, c.params.id, c.body));
 route('POST', '/api/clients/:id/checkin', (c) => dom.checkin(c.me, c.params.id, c.body));
@@ -134,7 +136,7 @@ route('POST', '/api/staff/:id/reset-password', (c) => dom.resetPassword(c.me, c.
 route('POST', '/api/demo/load', (c) => dom.loadDemo(c.me));
 route('POST', '/api/demo/clear', (c) => dom.clearDemo(c.me));
 route('GET', '/api/money.csv', (c) => { const r = dom.moneyCsv(c.me, c.query); return { __raw: { type: 'text/csv; charset=utf-8', filename: r.filename, body: r.body } }; });
-route('GET', '/api/export.json', (c) => ({ __raw: { type: 'application/json; charset=utf-8', filename: `pp-export-${time.today()}.json`, body: JSON.stringify(dom.exportJson(c.me)) } }));
+route('GET', '/api/export.json', (c) => { const body = JSON.stringify(dom.exportJson(c.me)); system.markDownloaded(); return { __raw: { type: 'application/json; charset=utf-8', filename: `pp-export-${time.today()}.json`, body } }; });
 route('GET', '/api/cabinet', (c) => cabinet.ownerStatus(c));
 
 // ---------- кабинет клиента (/my): свой вход по коду из SMS, свои сеансы ----------
@@ -153,6 +155,7 @@ route('POST', '/api/my/sub/pay-balance', (c) => require('./balance').myPaySub(c)
 route('GET', '/api/my/checkout/:no', (c) => cabinet.checkout(c), MY);
 route('POST', '/api/my/prefs', (c) => cabinet.savePrefs(c), MY);
 route('POST', '/api/my/lang', (c) => cabinet.setLang(c), MY);
+route('POST', '/api/my/erase', (c) => require('./erase').request(c), MY);
 route('POST', '/api/my/weight', (c) => cabinet.addWeight(c), MY);
 route('POST', '/api/my/weight/delete', (c) => cabinet.delWeight(c), MY);
 route('POST', '/api/my/notices/read', (c) => cabinet.readNotices(c), MY);
@@ -191,6 +194,7 @@ route('POST', '/api/pay/click/complete', (c) => pay.click(c.raw, true), EXT);
 
 route('GET', '/api/system', (c) => system.status(c.me));
 route('POST', '/api/system/backup', (c) => system.manualBackup(c.me));
+route('GET', '/api/system/backup-latest', (c) => ({ __file: system.latestFile(c.me) }));
 route('GET', '/api/system/backups/:name', (c) => ({ __file: system.backupFile(c.me, c.params.name) }));
 
 // ---------- Обработка запросов ----------
@@ -253,6 +257,14 @@ async function handle(req, res) {
   if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] === 'http' && pathname !== '/api/health') {
     res.writeHead(301, { Location: `https://${req.headers.host}${req.url}` }); return res.end();
   }
+  // политика конфиденциальности для кабинета: та же страница, что на сайте, но на адресе кабинета (не уходим из приложения)
+  if (pathname === '/privacy' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const lang = site.LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ru';
+    const sh = process.env.PP_SITE_HOST;
+    const html = site.renderPrivacy(lang, { asset: assetUrl, site: sh ? `https://${sh}` : `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`, home: '/', langHref: (l) => `/privacy?lang=${l}` });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': lang });
+    return res.end(req.method === 'HEAD' ? undefined : html);
+  }
   // программа сотрудников (/staff) в поиске не нужна — в ней стоит noindex; кабинет клиента пусть находят
   if (pathname === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
@@ -268,7 +280,9 @@ async function handle(req, res) {
   ctx.clearCookie = () => ctx.cookies.push(auth.clearCookieHeader(secure));
   ctx.setMyCookie = (token) => ctx.cookies.push(cabinet.cookieHeader(token, secure));
   ctx.clearMyCookie = () => ctx.cookies.push(cabinet.clearCookieHeader(secure));
-  ctx.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  // адрес клиента для ограничений на SMS-коды: X-Real-IP ставит край сети Railway (присланный клиентом заменяется);
+  // без него — самый правый в X-Forwarded-For (его добавил ближайший прокси, левые клиент может вписать сам)
+  ctx.ip = (String(req.headers['x-real-ip'] || '').trim() || String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean).pop() || String(req.socket.remoteAddress || '')).slice(0, 64);
   ctx.origin = `${secure ? 'https' : 'http'}://${process.env.PP_CANONICAL_HOST || req.headers.host || 'ritmo-app.uz'}`;
   let status = 200;
   try {
@@ -386,6 +400,7 @@ function startScheduler() {
   // раз в минуту: резервная копия по расписанию и SMS клиентам, которые пора отправить
   const tick = () => {
     system.dailyBackupIfDue(logFn);
+    require('./erase').retentionIfDue(logFn); // сроки хранения из политики конфиденциальности
     dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message)));
     cabinet.tick().catch((e) => logFn('Уведомления: ' + (e && e.message)));
     require('./rems').tick().catch((e) => logFn('Напоминания: ' + (e && e.message)));

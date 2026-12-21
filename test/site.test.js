@@ -175,7 +175,8 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   r = await get('/robots.txt');
   assert.match(r.body, /Sitemap: http:\/\/ritmo-food\.uz\/sitemap\.xml/);
   r = await get('/sitemap.xml');
-  assert.equal((r.body.match(/<url>/g) || []).length, 3);
+  assert.equal((r.body.match(/<url>/g) || []).length, 6, 'главная и политика конфиденциальности на трёх языках');
+  assert.match(r.body, /<loc>http:\/\/ritmo-food\.uz\/uz\/privacy<\/loc>/);
   r = await get('/api/health');
   assert.equal(r.status, 200); assert.equal(JSON.parse(r.body).ok, true);
   // все картинки страницы есть, с хешем

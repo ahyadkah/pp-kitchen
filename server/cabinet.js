@@ -107,6 +107,7 @@ async function login(ctx) {
     db.run('UPDATE client_codes SET used_at = ? WHERE id = ?', nowIso(), row.id);
     if (i18n.LANGS.includes(ctx.body.lang)) saveLang(phone, ctx.body.lang);
     ctx.setMyCookie(createSession(phone));
+    require('./erase').consent(phone, ctx.ip); // вход по коду = согласие с политикой конфиденциальности (текст под кнопкой)
     auth.audit(null, 'cabinet_login', 'phone', phone, 'ok');
     return { ok: true };
   });
@@ -511,6 +512,7 @@ function me(ctx) {
     phone: fmtPhone(ctx.my.phone), brand: c.brand, contact: dom.smsPhone(c), today: time.today(), now: nowIso(),
     profiles: list.map((x) => ({ id: x.id, name: x.name })), signup: cab(c).signup, smsTest: sms.mode() === 'test',
     push: { key: push.publicKey(), n: db.get('SELECT count(*) AS n FROM push_subs WHERE phone = ?', ctx.my.phone).n },
+    erase: list.map((x) => x.erase_req_at).filter(Boolean).sort()[0] || null, // клиент попросил удалить данные
   };
   if (!list.length) return { ...base, cid: null };
   const cid = typeof ctx.query.cid === 'string' && list.some((x) => x.id === ctx.query.cid) ? ctx.query.cid : list[0].id;

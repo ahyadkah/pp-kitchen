@@ -488,6 +488,8 @@ function alertCount() {
   const T = S.date; let n = 0;
   n += renewList(T).filter((x) => !x.wait && !x.done).length + weeklyList(T).filter((x) => !x.wait).length;
   n += debtList(T).filter((x) => x.over && !x.wait && x.kind === 'sub').length;
+  n += eraseList().length;
+  if (backupStale()) n++;
   for (const [k, v] of S.dlv) if (v.kind === 'ev' && v.cash > 0 && !v.cash_accepted && k.startsWith(T)) n++;
   return n;
 }
@@ -585,6 +587,26 @@ function debtRow(x, T) {
   if (x.kind === 'order') return `<li><span class="sp"><span class="t">${esc(x.who)}</span> <span class="mute small">· ${esc(x.txt)}</span></span><span class="row nw">${amt}${x.o.phone ? `<a class="btn sm" href="${esc(telHref(x.o.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}<button class="btn sm pri" data-act="payorder" data-id="${x.id}">Оплачено</button></span></li>`;
   if (x.courier) return `<li><span class="sp"><span class="t">${esc(x.c.name || '—')}</span> <span class="mute small">· ${esc(x.txt)}</span> <span class="pill">курьер возьмёт наличными</span></span><span class="row nw">${amt}<button class="btn sm" data-act="openclient" data-id="${x.s.client_id}">Карточка</button></span></li>`;
   return `<li><span class="sp"><span class="t">${esc(x.c.name || '—')}</span> <span class="mute small">· ${esc(x.txt)}</span> ${remPill(x.rem, T)}</span><span class="row nw">${amt}<button class="btn sm" data-act="paynote" data-id="${x.id}">${ic('send', 's')}Напомнить</button><button class="btn sm pri" data-act="subpay" data-id="${x.id}">Оплачено</button></span></li>`;
+}
+/** Копия базы у владельца: все копии на сервере лежат на том же диске, что и база, — раз в неделю напоминаем скачать себе. */
+const backupDays = () => (S.data && S.data.backupDl ? Math.floor((Date.now() - Date.parse(S.data.backupDl)) / 864e5) : null);
+const backupStale = () => isOwner() && !!S.data && (backupDays() === null || backupDays() >= 7);
+function backupTile() {
+  if (!backupStale()) return '';
+  const d = backupDays();
+  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">Копия базы у вас</span><a class="btn sm" href="/api/system/backup-latest" download data-bkdl>${ic('download', 's')}Скачать</a></div>
+    <p class="small mute">${d === null ? 'Вы ещё ни разу не скачивали копию базы.' : `Последний раз скачивали ${d} ${plural(d, 'день', 'дня', 'дней')} назад.`} Сохраните файл на компьютер или в облако: если с сервером что-то случится, данные клиентов останутся у вас.</p></div>`;
+}
+// скачали копию: убрать напоминание сразу, не дожидаясь обновления данных
+document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[data-bkdl]'); if (a && S.data) { S.data.backupDl = new Date().toISOString(); setTimeout(() => { const open = !!document.querySelector('#sheet:not([hidden]) [data-bkdl]'); render(true); if (open) alertsSheet(); }, 400); } });
+/** Клиенты, которые попросили удалить свои данные (политика конфиденциальности: удаляем в течение 30 дней). */
+const eraseList = () => (isOwner() ? [...S.clients.values()].filter((c) => c.erase_req_at).sort((a, b) => a.erase_req_at.localeCompare(b.erase_req_at)) : []);
+function eraseTile() {
+  const list = eraseList();
+  if (!list.length) return '';
+  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">Просят удалить данные · ${list.length}</span></div>
+    <ul class="list">${list.map((c) => { const left = 30 - Math.floor((Date.now() - Date.parse(c.erase_req_at)) / 864e5); return `<li><span class="sp"><span class="t">${esc(c.name)}</span> <span class="small ${left <= 5 ? 'erlate' : 'mute'}">· ${left > 0 ? `осталось ${left} ${plural(left, 'день', 'дня', 'дней')}` : 'срок прошёл'}</span></span><span class="row nw"><button class="btn sm" data-act="openclient" data-id="${c.id}">Карточка</button></span></li>`; }).join('')}</ul>
+    <p class="small mute">В карточке клиента удалите данные или отметьте, что клиент передумал.</p></div>`;
 }
 function debtTile(T) {
   const list = debtList(T), owe = list.filter((x) => !x.courier), top = list.slice(0, 6);
@@ -920,6 +942,8 @@ function openClient(id, quiet) {
   const c = S.clients.get(id); if (!c) { if (quiet) closeSheet(); return; }
   const T = S.date, ss = clientSubs(id), notes = S.notes.filter((n) => n.client_id === id).slice(-8).reverse();
   sheet(`<div class="sh"><div><h2 id="sh-title">${esc(c.name)}</h2><div class="sub">${esc(c.src || '')}${c.promo ? ' · промокод ' + esc(c.promo) : ''}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  ${c.erase_req_at ? `<div class="warnbox erasebox"><b>Клиент попросил удалить свои данные</b><br><span>Запрос из кабинета от ${esc(fds(c.erase_req_at.slice(0, 10)))}.</span> <span>Удалите данные в течение 30 дней. Если есть оплаченная подписка или баланс, сначала договоритесь о возврате.</span>
+    <div class="row mt"><button class="btn sm danger" data-act="eraseclient" data-id="${id}">Удалить данные</button><button class="btn sm" data-act="erasecancel" data-id="${id}">Клиент передумал</button></div></div>` : ''}
   <div class="row">${c.phone ? `<a class="btn sm" href="${esc(telHref(c.phone))}">${ic('phone', 's')}Позвонить</a><a class="btn sm" href="${esc(tgHref(c.phone))}" target="_blank" rel="noopener">${ic('send', 's')}Telegram</a>` : ''}${hasGeo(c) ? `<a class="btn sm" href="${esc(yRoute(c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : c.addr ? `<a class="btn sm" href="${esc(mapHref([c.district, c.addr].filter(Boolean).join(', ')))}" target="_blank" rel="noopener">${ic('pin', 's')}На карте</a>` : ''}<button class="btn sm" data-act="client" data-id="${id}">Изменить</button></div>
   <dl class="info-grid card">
     <dt>Телефон</dt><dd>${esc(c.phone || '—')}</dd><dt>Адрес</dt><dd>${esc([c.district, c.addr].filter(Boolean).join(', ') || '—')}</dd>
@@ -938,7 +962,7 @@ function openClient(id, quiet) {
   <section class="card"><header><h2>Контакты и самочувствие</h2><div class="row"><button class="btn sm" data-act="askweek" data-id="${id}">${ic('send', 's')}Спросить</button><button class="btn sm pri" data-act="checkin" data-id="${id}">Опрос</button></div></header>${weekStatus(id)}
   <form class="row" data-form="note" data-id="${id}"><input name="text" placeholder="Заметка: например, просит меньше гречки" required class="sp"><button class="btn" type="submit">Записать</button></form>
   ${notes.length ? `<ul class="list">${notes.map((n) => `<li><span class="sp">${esc(n.text)}</span><span class="small mute nw">${esc(fds(n.date))}</span></li>`).join('')}</ul>` : ''}</section>
-  <div class="row"><span class="sp"></span><button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
+  <div class="row"><span class="sp"></span>${isOwner() ? `<button class="btn sm ghost danger" data-act="eraseclient" data-id="${id}">Удалить данные навсегда</button>` : ''}<button class="btn sm danger" data-act="delclient" data-id="${id}">Удалить клиента</button></div>`, { client: id, quiet });
 }
 /** Дневник веса в карточке клиента: записи владельца (опрос, «Калории») и самого клиента из кабинета. */
 function weightSection(c) {
@@ -1498,6 +1522,16 @@ function socialFields(c) {
     <label class="f">Instagram<input name="soc_ig" value="${esc(s.instagram || '')}" placeholder="ritmo_uz" autocomplete="off" spellcheck="false"><span class="hint">Имя аккаунта, можно с @ или ссылкой. Пусто — на сайте Instagram не показываем</span></label>
     <label class="f">Telegram-канал<input name="soc_tg" value="${esc(s.telegram || '')}" placeholder="ritmo_uz" autocomplete="off" spellcheck="false"><span class="hint">Имя канала, можно с @ или ссылкой. Кнопка «Написать в Telegram» на сайте открывает чат с номером «Телефон для ответа» из SMS — этот же номер показан на сайте</span></label>`;
 }
+/** Политика конфиденциальности: кто оператор персональных данных — показывается в разделе 1 политики на сайте и в кабинете. */
+function legalFields(c) {
+  const g = c.legal || {};
+  return `<header class="wide"><h2>Политика конфиденциальности</h2><a class="btn sm" href="/privacy" target="_blank" rel="noopener">${ic('send', 's')}Открыть</a></header>
+    <label class="f wide">Оператор данных — ИП или ООО<input name="lg_name" value="${esc(g.name || '')}" placeholder="ИП Иванов Иван Иванович" autocomplete="off"><span class="hint">Как в свидетельстве о регистрации. Если пусто, в политике будет указан сервис Ritmo, Наманган.</span></label>
+    <label class="f">ИНН или ПИНФЛ<input name="lg_inn" value="${esc(g.inn || '')}" inputmode="numeric" autocomplete="off"></label>
+    <label class="f">E-mail для вопросов о данных<input name="lg_email" type="email" value="${esc(g.email || '')}" autocomplete="off" spellcheck="false"></label>
+    <label class="f wide">Юридический адрес<input name="lg_addr" value="${esc(g.addr || '')}" autocomplete="off"></label>
+    <p class="wide hint">Политика открыта на сайте (ritmo-food.uz/privacy) и в кабинете клиента. Клиент соглашается с ней, когда входит в кабинет. Телефон для связи — тот же, что на сайте.</p>`;
+}
 /** Карточка «Кабинет клиента»: ссылка, кто пользуется, подключение Payme и Click, онлайн-заказы. */
 function cabCard() {
   const x = cabCache;
@@ -1618,6 +1652,7 @@ function vSettings() {
     ${smsFields(c)}
     ${cabFields(c)}
     ${socialFields(c)}
+    ${legalFields(c)}
     <header class="wide"><h2>Рабочие дни и доставка</h2></header>
     <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
     <div class="f wide">Когда привозим каждый день питания
@@ -1635,7 +1670,7 @@ function vSettings() {
     ${sysCache ? `<p>${sysCache.backup.status === 'ok' ? `Последняя копия: ${esc(new Date(sysCache.backup.last_ok_at).toLocaleString('ru-RU', { timeZone: 'Asia/Tashkent' }))}` : sysCache.backup.status === 'failed' ? `<span class="err">Ошибка копирования: ${esc(sysCache.backup.last_error || '')}</span>` : 'Копий ещё не было.'}</p>
     ${sysCache.backups.length ? `<ul class="list">${sysCache.backups.slice(0, 8).map((b) => `<li><span class="sp small">${esc(b.name)}</span><span class="mute small">${(b.size / 1024).toFixed(0)} КБ</span><a class="btn sm" href="/api/system/backups/${encodeURIComponent(b.name)}" download>${ic('download', 's')}Скачать</a></li>`).join('')}</ul>` : ''}` : '<p class="mute">Загружаю…</p>'}
     <div class="row mt"><a class="btn" href="/api/export.json" download>${ic('download', 's')}Все данные в JSON</a></div>
-    <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Для копии вне сервера включите Backups у тома в Railway.</p></section>
+    <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Копии старше 90 дней удаляются — так обещано в политике конфиденциальности. Эти копии лежат на том же диске, что и база, поэтому раз в неделю скачивайте свежую копию себе.</p></section>
   <section class="card"><header><h2>Пример данных</h2></header><p class="mute">Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает.</p><div class="row"><button class="btn" data-act="demoload">Загрузить пример</button><button class="btn danger" data-act="democlear">Удалить пример</button></div></section>
   ${verLine()}`;
 }
@@ -1925,6 +1960,8 @@ function cashTile(T) {
 function alertsSheet() {
   const T = S.date;
   sheet(`<div class="sh"><div><h2 id="sh-title">Нужно внимание</h2><div class="sub">${esc(fd(T))}</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  ${eraseTile()}
+  ${backupTile()}
   ${cashTile(T)}
   ${remTile('Продления', renewList(T), renewRow, 'renew', 'Ни у кого подписка не заканчивается в ближайшие 3 дня, недавно закончившихся без продления нет.', T)}
   ${debtTile(T)}
@@ -2054,6 +2091,16 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'delsub': { const s = S.subs.get(id); if (!s) break; if (await ask('Удалить подписку?', 'Её оплата тоже будет отменена.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/subs/${id}/delete`, {}, 'Подписка удалена')) openClient(s.client_id); } else openClient(s.client_id); break; }
+    case 'eraseclient': {
+      const c = S.clients.get(id); if (!c) break;
+      const live = clientSubs(id).some((x) => { const k = subState(x, S.date).k; return k === 'on' || k === 'soon'; });
+      const warn = [live ? 'У клиента есть идущая или будущая подписка — она тоже будет удалена.' : '', c.credit ? `На балансе ${c.credit < 0 ? '−' : ''}${nf(Math.abs(c.credit))} сум — сначала верните или спишите.` : ''].filter(Boolean).join(' ');
+      if (await ask('Удалить данные клиента навсегда?', `Сотрём имя, телефон, адрес, заметки, данные трекера, уведомления и вход в кабинет. Суммы оплат останутся без имени — для учёта. Вернуть данные будет нельзя.${warn ? ' ' + warn : ''}`, { okText: 'Удалить навсегда', danger: true })) {
+        if (await act('POST', `/api/clients/${id}/erase`, { confirm: true }, 'Данные клиента удалены')) closeSheet();
+      } else openClient(id);
+      break;
+    }
+    case 'erasecancel': { if (await act('POST', `/api/clients/${id}/erase/cancel`, {}, 'Запрос на удаление снят')) openClient(id); break; }
     case 'delclient': { if (await ask('Удалить клиента?', 'Вместе с ним уйдут его подписки.', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/clients/${id}/delete`, {}, 'Клиент удалён')) closeSheet(); } else openClient(id); break; }
     case 'payorder': orderPayForm(id); break;
     case 'delorder': { if (await ask('Удалить заказ?', '', { okText: 'Удалить', danger: true })) { if (await act('POST', `/api/orders/${id}/delete`, {}, 'Заказ удалён')) closeSheet(); } else orderForm(id); break; }
@@ -2272,7 +2319,8 @@ document.addEventListener('submit', async (e) => {
         sms: { on: 'sms_on' in fdat, phone: fdat.sms_phone || '', delivery: { on: 'sms_d_on' in fdat, hour: +fdat.sms_d_h, text: fdat.sms_d_t, tx: { uz: fdat.sms_d_uz || '', en: fdat.sms_d_en || '' } },
           renew: { on: 'sms_r_on' in fdat, hour: +fdat.sms_r_h, days: +fdat.sms_r_d, text: fdat.sms_r_t, tx: { uz: fdat.sms_r_uz || '', en: fdat.sms_r_en || '' } }, welcome: { on: 'sms_w_on' in fdat, text: fdat.sms_w_t, tx: { uz: fdat.sms_w_uz || '', en: fdat.sms_w_en || '' } } },
         cabinet: { on: 'cab_on' in fdat, signup: 'cab_signup' in fdat, cash: 'cab_cash' in fdat, cutoff: +fdat.cab_cutoff || 15 },
-        social: { instagram: fdat.soc_ig || '', telegram: fdat.soc_tg || '' } };
+        social: { instagram: fdat.soc_ig || '', telegram: fdat.soc_tg || '' },
+        legal: { name: fdat.lg_name || '', inn: fdat.lg_inn || '', email: fdat.lg_email || '', addr: fdat.lg_addr || '' } };
       S.dirty = false;
       await act('PUT', '/api/settings', body, 'Настройки сохранены');
       cabCache = null;

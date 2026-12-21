@@ -708,3 +708,5 @@ button.prow,a.prow{cursor:pointer}
 .pout:active{filter:brightness(.86)}
 .prow>.sp>.linkbtn{justify-self:start;margin-top:4px;padding:4px 0}
 .prow .neg{color:var(--red);font-weight:700}
+.erasebox{margin-bottom:12px}.erasebox .row{flex-wrap:wrap;gap:8px}
+.erlate{color:var(--red);font-weight:600}

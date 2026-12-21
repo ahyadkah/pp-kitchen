@@ -63,9 +63,12 @@ function listBackups() {
     return { name: f, size: st.size, created_at: st.mtime.toISOString(), kind: f.split('-')[1] };
   }).sort((a, b) => (a.name < b.name ? 1 : -1));
 }
+const MAX_AGE_DAYS = 90; // политика конфиденциальности: резервные копии — до 90 дней (удалённые данные уходят и из них)
 function prune() {
   const all = listBackups();
-  for (const x of [...all.filter((b) => b.kind === 'daily').slice(DAILY_KEEP), ...all.filter((b) => b.kind !== 'daily').slice(OTHER_KEEP)]) {
+  const old = new Date(Date.now() - MAX_AGE_DAYS * 86400000).toISOString();
+  const drop = new Set([...all.filter((b) => b.kind === 'daily').slice(DAILY_KEEP), ...all.filter((b) => b.kind !== 'daily').slice(OTHER_KEEP), ...all.filter((b) => b.created_at < old)]);
+  for (const x of drop) {
     try { fs.unlinkSync(path.join(backupDir(), x.name)); } catch (_) { /* уже удалён */ }
   }
 }
@@ -94,12 +97,24 @@ function manualBackup(me) {
   auth.audit(me.id, 'backup_manual', 'system', null, 'ok', { name: r.name });
   return r;
 }
+/** Владелец скачал копию себе — копия есть не только на сервере (напоминание в «Нужно внимание» раз в неделю). */
+function markDownloaded() { db.setMeta('backup_dl_at', new Date().toISOString()); }
 function backupFile(me, name) {
   if (me.role !== 'owner') throw err.forbidden();
   if (!BACKUP_NAME.test(name)) throw err.notFound();
   const f = path.join(backupDir(), name);
   if (!fs.existsSync(f)) throw err.notFound('Копия не найдена');
+  markDownloaded();
   return f;
+}
+/** Свежая копия для скачивания: делаем новую, чтобы владелец увёз сегодняшние данные. */
+function latestFile(me) {
+  if (me.role !== 'owner') throw err.forbidden();
+  const r = backupNow('manual');
+  if (!r) throw err.conflict('no_file', 'База в памяти: копия не нужна');
+  auth.audit(me.id, 'backup_download', 'system', null, 'ok', { name: r.name });
+  markDownloaded();
+  return path.join(backupDir(), r.name);
 }
 
 // Восстановление: имя копии в PP_RESTORE_FROM и то же имя в PP_RESTORE_CONFIRM, затем Redeploy.
@@ -132,4 +147,5 @@ function consumeRestoreFlag() {
   return true;
 }
 
-module.exports = { backupNow, listBackups, dailyBackupIfDue, status, manualBackup, backupFile, restoreAtStartup, consumeRestoreFlag };
+module.exports = {
+  latestFile, markDownloaded, backupNow, listBackups, dailyBackupIfDue, status, manualBackup, backupFile, restoreAtStartup, consumeRestoreFlag };

@@ -14,6 +14,7 @@ const LANGS = ['ru', 'uz', 'en'];
 const PATH = { ru: '/', uz: '/uz', en: '/en' };
 const LCODE = { ru: 'RU', uz: 'UZ', en: 'EN' };
 const LNAME = { ru: 'Русский', uz: 'O‘zbekcha', en: 'English' };
+const PRIV = { ru: '/privacy', uz: '/uz/privacy', en: '/en/privacy' }; // политика конфиденциальности
 const OG_LOCALE = { ru: 'ru_RU', uz: 'uz_UZ', en: 'en_US' };
 /** Как ещё пишут название — для поиска (schema.org alternateName). */
 const ALIASES = ['Ritmo Food', 'ritmo-food.uz', 'Ритмо', 'Ritmo Namangan', 'Ritmo Наманган'];
@@ -347,6 +348,8 @@ function render(lang, o) {
     </div>
     <div class="fbar">
       <span>© ${time.today().slice(0, 4)} Ritmo · ${T('Наманган')}</span>
+      <span class="sp"></span>
+      <a href="${PRIV[lang]}">${T('Политика конфиденциальности')}</a>
     </div>
   </div></footer>`;
 
@@ -414,6 +417,45 @@ ${faqSec}
 ${call}
 </main>
 ${end}
+</body>
+</html>
+`;
+}
+
+/** Политика конфиденциальности: та же шапка-логотип и стили сайта, текст — server/privacy.js.
+ *  На сайте — /privacy, /uz/privacy, /en/privacy; в кабинете — ritmo-app.uz/privacy?lang=… (home — куда ведёт логотип). */
+function renderPrivacy(lang, { asset, site, home, langHref }) {
+  const D = data();
+  const PV = require('./privacy');
+  const L = PV.TEXT[lang];
+  const url = site + PRIV[lang];
+  const langs = LANGS.map((l) => `<a href="${langHref(l)}" hreflang="${l}" lang="${l}"${l === lang ? ' aria-current="true"' : ''} title="${esc(LNAME[l])}">${LCODE[l]}</a>`).join('');
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(L.title)} — Ritmo</title>
+  <meta name="description" content="${esc(L.intro.slice(0, 155))}">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="${url}">
+  ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${site}${PRIV[l]}">`).join('\n  ')}
+  <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">
+  <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
+  <link rel="stylesheet" href="${asset('/site/site.css')}">
+  <script src="${asset('/tap.js')}" defer></script>
+</head>
+<body class="docpage">
+<header class="top"><div class="wrap top-in">
+  <a class="brand" href="${home}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
+  <span class="sp"></span>
+  <nav class="langs" aria-label="${esc(I.tr('Язык', lang))}">${langs}</nav>
+</div></header>
+<main id="main" class="wrap doc">
+${PV.body(lang, { legal: D.c.legal || {}, phone: D.phone })}
+<p class="back"><a class="btn ghost" href="${home}">${esc(L.home)}</a></p>
+</main>
+<footer class="docfoot"><div class="wrap">© ${time.today().slice(0, 4)} Ritmo · ${esc(I.tr('Наманган', lang))}</div></footer>
 </body>
 </html>
 `;
@@ -498,6 +540,13 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
     res.end(req.method === 'HEAD' ? undefined : html);
     return true;
   }
+  const priv = { '/privacy': 'ru', '/uz/privacy': 'uz', '/en/privacy': 'en' }[pathname];
+  if (priv) {
+    const html = renderPrivacy(priv, { asset, site: origin, home: PATH[priv], langHref: (l) => PRIV[l] });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': priv, Vary: 'Accept-Encoding' });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return true;
+  }
   if (pathname === '/robots.txt') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
     res.end(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`); return true;
@@ -505,7 +554,8 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   if (pathname === '/sitemap.xml') {
     const alt = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${PATH[l]}"/>`).join('');
     res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
-    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.map((l) => `<url><loc>${origin}${PATH[l]}</loc>${alt}</url>`).join('\n')}\n</urlset>\n`);
+    const altp = LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${origin}${PRIV[l]}"/>`).join('');
+    res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${LANGS.map((l) => `<url><loc>${origin}${PATH[l]}</loc>${alt}</url>`).join('\n')}\n${LANGS.map((l) => `<url><loc>${origin}${PRIV[l]}</loc>${altp}</url>`).join('\n')}\n</urlset>\n`);
     return true;
   }
   if (pathname === `/${indexNowKey()}.txt`) {
@@ -521,4 +571,4 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   return true;
 }
 
-module.exports = { hostOf, handle, render, pick, data, menuIdx, indexNowKey, indexNowPing, LANGS, PATH };
+module.exports = { hostOf, handle, render, renderPrivacy, pick, data, menuIdx, indexNowKey, indexNowPing, LANGS, PATH, PRIV };
