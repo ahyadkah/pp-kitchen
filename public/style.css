@@ -30,6 +30,10 @@
   --shadow:0 1px 2px rgba(0,0,0,.3);--pop:0 16px 40px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ea89f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1a11' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}}
+/* узор и звезда из нашей иконки — как на сайте (public/site/site.css): восьмиконечные звёзды, связанные линиями */
+:root{--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%23b5e36b' fill-opacity='0.22'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
+  --orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232e7d32' stroke-opacity='0.1' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%232e7d32' fill-opacity='0.1'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
+  --star:polygon(50% 0%,64.64% 14.64%,85.36% 14.64%,85.36% 35.36%,100% 50%,85.36% 64.64%,85.36% 85.36%,64.64% 85.36%,50% 100%,35.36% 85.36%,14.64% 85.36%,14.64% 64.64%,0% 50%,14.64% 35.36%,14.64% 14.64%,35.36% 14.64%);}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 /* касание = нажатие с первого раза: без ожидания двойного касания (зум) у кнопок и ссылок */
@@ -118,6 +122,10 @@ svg.i.s{width:18px;height:18px}
 .tile.lime{background:#b5e36b;color:#163a1a}
 .tile.deep{background:var(--deep);color:#fff}
 .tile.amber{background:var(--amber-soft);color:var(--amber)}
+.tile.green,.tile.deep,.tile.lime{isolation:isolate}
+.tile.green::before,.tile.deep::before,.tile.lime::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:var(--orn) 100% 0/120px 120px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 90% at 100% 0%,#000 0%,rgba(0,0,0,.5) 40%,transparent 72%);mask-image:radial-gradient(ellipse 80% 90% at 100% 0%,#000 0%,rgba(0,0,0,.5) 40%,transparent 72%)}
+.tile.lime::before{background-image:var(--orn-l)}
 .tile .lbl{font-size:15.5px;font-weight:700}
 .tile:has(.go) .lbl{padding-right:52px}
 .tile .sub{font-size:14px;opacity:.82}
@@ -180,6 +188,8 @@ svg.i.s{width:18px;height:18px}
 .pill.ok{background:var(--brand-soft);color:var(--brand)}.pill.bad{background:var(--red-soft);color:var(--red)}.pill.warn{background:var(--amber-soft);color:var(--amber)}.pill.info{background:var(--blue-soft);color:var(--blue)}
 .badge{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:var(--red);color:#fff;font-size:12.5px;font-weight:600;display:inline-grid;place-items:center}
 .empty{padding:28px 18px;text-align:center;color:var(--mute);background:var(--surface);border-radius:var(--radius);display:grid;gap:12px;justify-items:center}
+.empty::before{content:'';width:30px;height:30px;background:var(--lime);clip-path:var(--star)}
+.empty.small::before{width:22px;height:22px}
 .note{font-size:14px;color:var(--mute);margin-top:10px}
 .card>*+*{margin-top:12px}
 .card>h3{margin-top:20px}
@@ -278,7 +288,7 @@ input.vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pad
 .stop{background:var(--surface);border:0;border-radius:24px;padding:18px;display:grid;gap:8px}
 .stop+.stop{margin-top:10px}
 .stop.done{opacity:.6}
-.stop .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);font-weight:700;font-size:14px;flex:none}
+.stop .n{width:34px;height:34px;display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);font-weight:700;font-size:13.5px;flex:none;clip-path:var(--star)}
 .stop .t{font-weight:600;font-size:17px}
 .stop .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .progress{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}
@@ -319,7 +329,9 @@ input.vh{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pad
 .list>li.stack{display:grid;gap:10px;align-items:start}
 
 /* вход */
-.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,var(--brand-deep),#1f5a24 60%,#2e7d32)}
+.auth{position:relative;isolation:isolate;min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,var(--brand-deep),#1f5a24 60%,#2e7d32)}
+.auth::before{content:'';position:fixed;inset:0;z-index:-1;background:var(--orn) 50% 50%/120px 120px;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 60% 55% at 50% 50%,rgba(0,0,0,.25) 0%,#000 100%);mask-image:radial-gradient(ellipse 60% 55% at 50% 50%,rgba(0,0,0,.25) 0%,#000 100%)}
 .auth .box{width:min(420px,100%);background:var(--bg);border-radius:28px;padding:28px 24px;box-shadow:0 30px 80px rgba(0,0,0,.35);display:grid;gap:16px}
 .ver{font-size:12px;color:var(--mute);text-align:center}
 
