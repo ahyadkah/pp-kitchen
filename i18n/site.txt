@@ -125,3 +125,5 @@ Ritmo: правильное питание с доставкой в Наманг
 # 1.54.0 — политика конфиденциальности
 Политика конфиденциальности ¦ Maxfiylik siyosati ¦ Privacy policy
 Чаще выбирают ¦ Ko‘pincha tanlashadi ¦ Most popular
+Курьер привозит еду каждый вечер накануне, с {1}:{2} до {3}:{4}. Заказ до {5}:{6} — можно привезти уже сегодня. ¦ Kuryer ovqatni har kuni kechqurun, bir kun oldin soat {1}:{2} dan {3}:{4} gacha olib keladi. Soat {5}:{6} gacha buyurtma bersangiz, bugunoq olib kelishimiz mumkin. ¦ The courier brings your food every evening, the day before, {1}:{2}–{3}:{4}. Order by {5}:{6} and it can arrive today.
+Каждый вечер накануне, с {1}:{2} до {3}:{4}: ¦ Har kuni kechqurun, bir kun oldin, soat {1}:{2} dan {3}:{4} gacha: ¦ Every evening, the day before, {1}:{2}–{3}:{4}:

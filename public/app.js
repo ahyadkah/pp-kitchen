@@ -224,17 +224,27 @@ function menuIdx(D) {
   if (!isWork(D)) n += 7; // воскресенье (у тех, кто ест и в него) — блюда из другой недели меню
   const r = ((n % 14) + 14) % 14; idxCache.set(key, r); return r;
 }
-function eveDates(E) {
-  const r = (C().delivery || []).find((x) => x.eve === wd(E));
+function datesOf(E, R) {
+  const r = (R || []).find((x) => x.eve === wd(E));
   if (!r) return [];
   return r.days.map((w) => { let d = addD(E, 1); for (let i = 0; i < 7 && wd(d) !== w; i++) d = addD(d, 1); return d; }).sort();
 }
+/** График для дня питания D: дни, которые по прежнему графику уже отвезли или везут сегодня, остаются при нём
+    (cfg.dlvPast — как rulesOf на сервере). */
+function rulesOf(D) { const c = C(); for (const p of c.dlvPast || []) if (D < p.until) return p.delivery || []; return c.delivery || []; }
+/** Дни питания, которые везут вечером E (с учётом смены графика). */
+function eveDates(E) {
+  const c = C(), out = new Set();
+  for (const R of [c.delivery || [], ...(c.dlvPast || []).map((p) => p.delivery || [])]) for (const d of datesOf(E, R)) if (rulesOf(d) === R) out.add(d);
+  return [...out].sort();
+}
 /** Вечер, когда везут день питания D (как schedEveOf на сервере). Воскресенье — вместе со следующим рабочим днём, в субботу вечером. */
 function deliveredOn(D) {
-  for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (eveDates(E).includes(D)) return E; }
+  const R = rulesOf(D);
+  for (let i = 1; i <= 7; i++) { const E = addD(D, -i); if (datesOf(E, R).includes(D)) return E; }
   if (isWork(D)) return null;
-  const n = nextWork(D);
-  for (let i = 1; i <= 7; i++) { const E = addD(n, -i); if (eveDates(E).includes(n)) return E < D ? E : addD(D, -1); }
+  const n = nextWork(D), Rn = rulesOf(n);
+  for (let i = 1; i <= 7; i++) { const E = addD(n, -i); if (datesOf(E, Rn).includes(n)) return E < D ? E : addD(D, -1); }
   return addD(D, -1);
 }
 /** День питания подписки: рабочий день кухни; воскресенье — только у подписок «с воскресеньями» (как eatsOn на сервере). */
@@ -1518,7 +1528,7 @@ function dlvMapFromCfg(c) { const m = {}; for (const r of c.delivery || []) for 
 function dlvDefault(w, work) { for (let n = 1; n <= 3; n++) if (work.includes(back(w, n))) return back(w, n); return back(w, 1); }
 function dlvPreset(kind, work) {
   const m = {}, P = { 2: 1, 3: 1, 4: 3, 5: 3, 6: 5, 1: 6 };
-  for (const w of work) m[w] = kind === 'plan' && P[w] !== undefined && work.includes(P[w]) ? P[w] : dlvDefault(w, work);
+  for (const w of work) m[w] = kind === 'plan' && P[w] !== undefined && work.includes(P[w]) ? P[w] : kind === 'daily' ? (back(w, 1) === 0 ? back(w, 2) : back(w, 1)) : dlvDefault(w, work);
   return m;
 }
 function dlvRows(work, m) {
@@ -1534,8 +1544,13 @@ function dlvRows(work, m) {
   const far = days.filter((w) => (w - (m[w] ?? dlvDefault(w, work)) + 7) % 7 === 3);
   const off = trips.filter((e) => !work.includes(e));
   return `<div class="dlv">${rows}</div>
-    <div class="dlv-sum"><b>Курьер выезжает ${trips.length} ${plural(trips.length, 'раз', 'раза', 'раз')} в неделю:</b> ${trips.map((e) => `<span class="nw"><b>${WD[e]}</b> → ${by.get(e).map((w) => WD[w]).join(', ')}</span>`).join(' · ')}</div>
+    <div class="dlv-sum"><b>Курьер выезжает ${trips.length} ${plural(trips.length, 'раз', 'раза', 'раз')} в неделю:</b> ${trips.map((e) => `<span class="nw"><b>${WD[e]}</b> → ${by.get(e).sort((a, b) => back(a, e) - back(b, e)).map((w) => WD[w]).join(', ')}</span>`).join(' · ')}</div>
     ${far.length ? `<p class="hint warn-t">За 3 дня привозим питание на ${far.map((w) => WD[w]).join(', ')} — уточните в СЭС срок хранения.</p>` : ''}${off.length ? `<p class="hint warn-t">Кухня и курьер работают в выходной: ${off.map((e) => WD[e]).join(', ')}.</p>` : ''}`;
+}
+/** Новый график ещё не начался: дни до него везём по прежнему — их уже отвезли или везут сегодня. */
+function dlvSwitchNote(c) {
+  const p = (c.dlvPast || []).filter((x) => x.until > S.data.today).pop();
+  return p ? `<p class="hint">Новый график — с питания на ${esc(fd(p.until))}. Дни раньше везём по прежнему графику: их уже отвезли или везут сегодня, второй раз не повезём.</p>` : '';
 }
 function dlvBody(fdat) {
   const work = W7.filter((w) => fdat['w_' + w]), by = new Map();
@@ -1587,8 +1602,8 @@ function vSettings() {
     <details class="wide grp" data-g="dlv"${grpAttr('dlv')}><summary><span class="sp"><b>Доставка</b><span class="hint">Дни питания, когда привозим, точка кухни, оплата курьеру</span></span>${ic('down', 's gch')}</summary><div class="form grpb">
     <div class="f wide">Дни питания — когда клиенты едят наши рационы<div class="seg week">${W7.map((w) => `<label class="btn sm tog"><input type="checkbox" class="vh" name="w_${w}"${c.workdays.includes(w) ? ' checked' : ''}>${WD[w]}</label>`).join('')}</div></div>
     <div class="f wide">Когда привозим каждый день питания
-      <div class="seg dlv-presets"><span class="hint">Быстро:</span><button type="button" class="btn sm" data-act="dlvpreset" data-k="plan">Через день — сразу на 2 дня</button><button type="button" class="btn sm" data-act="dlvpreset" data-k="daily">Каждый вечер — на завтра</button></div>
-      <div data-dlv>${dlvRows(c.workdays, dlvMapFromCfg(c))}</div></div>
+      <div class="seg dlv-presets"><span class="hint">Быстро:</span><button type="button" class="btn sm" data-act="dlvpreset" data-k="plan">Через день — сразу на 2 дня</button><button type="button" class="btn sm" data-act="dlvpreset" data-k="daily">Каждый вечер, кроме воскресенья</button></div>
+      <div data-dlv>${dlvRows(c.workdays, dlvMapFromCfg(c))}</div>${dlvSwitchNote(c)}</div>
     <label class="f">Курьеру за адрес<input name="courierRate" inputmode="numeric" value="${esc(nf(c.courierRate))}"></label>
     ${geoField(c.kitchen || {}, 'kitchen')}
     </div></details>

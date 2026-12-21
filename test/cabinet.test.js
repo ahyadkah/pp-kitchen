@@ -115,18 +115,18 @@ test('подписка в кабинете: дни, доставлено, ост
   assert.equal(s.pay, 'paid');
   assert.equal(s.status, 'soon');
   assert.equal(s.left, 12);
-  assert.deepEqual(s.next, { eve: '2027-02-01', days: ['2027-02-02', '2027-02-03'] });
+  assert.deepEqual(s.next, { eve: '2027-02-01', days: ['2027-02-02'] }); // каждый вечер — на завтра
   // курьер отметил доставку — в кабинете «доставлено» и уведомление
   const cr = await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: subId, status: 'ok' });
   assert.equal(cr.status, 200);
   const me2 = (await nig('GET', '/api/my')).body;
-  assert.equal(me2.subs[0].ok, 2);
-  assert.equal(me2.subs[0].left, 10);
-  assert.deepEqual(me2.subs[0].next.days, ['2027-02-04', '2027-02-05']);
+  assert.equal(me2.subs[0].ok, 1);
+  assert.equal(me2.subs[0].left, 11);
+  assert.deepEqual(me2.subs[0].next, { eve: '2027-02-02', days: ['2027-02-03'] });
   const n = me2.notices.find((x) => x.kind === 'delivered');
   assert.ok(n, 'уведомление о доставке');
-  assert.match(n.body, /2 и 3 фев/);
-  assert.match(n.body, /Осталось доставить 10 дней/);
+  assert.match(n.body, /2 фев/);
+  assert.match(n.body, /Осталось доставить 11 дней/);
   assert.equal(me2.unread >= 1, true);
   assert.equal((await nig('POST', '/api/my/notices/read', { cid })).status, 200);
   assert.equal((await nig('GET', '/api/my')).body.unread, 0);
@@ -188,7 +188,7 @@ test('новый номер: регистрация в кабинете', async 
 test('первый день: до 15:00 — завтра, позже — ближайший день по графику', () => {
   const c = require('../server/domain').cfg();
   assert.equal(cabinet.minStart(c, '2027-02-01', 10), '2027-02-02'); // пн утром → вт (везём сегодня вечером)
-  assert.equal(cabinet.minStart(c, '2027-02-01', 16), '2027-02-04'); // пн после 15:00 → чт (везём в среду)
+  assert.equal(cabinet.minStart(c, '2027-02-01', 16), '2027-02-03'); // пн после 15:00 → ср (везём во вторник)
   assert.equal(cabinet.minStart(c, '2027-02-02', 16), '2027-02-04'); // вт вечером → чт, его везут в среду
   assert.equal(cabinet.priceOf(c, 'bal', 12, false), Math.round(99000 * 12 * 0.93 / 100) * 100);
 });
@@ -363,7 +363,7 @@ test('уведомления по расписанию: доставка сег�
   const n = await cabinet.tick({ hour: 17 });
   assert.ok(n >= 1);
   const row = db.get("SELECT * FROM notices WHERE kind = 'delivery' AND client_id = ?", cid);
-  assert.match(row.body, /11 и 12 фев/);
+  assert.match(row.body, /на 11 фев\./); // каждый вечер — на завтра
   assert.equal(await cabinet.tick({ hour: 17 }), 0, 'второй раз не пишем');
   assert.equal(await cabinet.tick({ hour: 23 }), 0, 'ночью молчим');
 });

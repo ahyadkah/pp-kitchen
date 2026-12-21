@@ -32,7 +32,8 @@ const DEF_CFG = {
   kcal: { mini: 1000, lite: 1250, bal: 1500, bal2: 1750, sport: 2000, max: 2250, mass: 2500, ou: 820, brk: 550 },
   menuStart: '2027-01-18',
   workdays: [1, 2, 3, 4, 5, 6],
-  delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
+  // каждый вечер — на завтра; воскресным вечером не возим: в субботу — и на понедельник (с 1.58.0, раньше — через день на 2 дня)
+  delivery: [{ eve: 1, days: [2] }, { eve: 2, days: [3] }, { eve: 3, days: [4] }, { eve: 4, days: [5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }],
   courierRate: 8000, poolPct: 10, variant: 'A', taxLow: 1, taxHigh: 4, taxThr: 1000000000, vatThr: 4944000000,
   ingPrices: {},
   // наклейки для термопринтера: размер, мм; срок годности, часов от дня готовки; условия хранения
@@ -577,11 +578,53 @@ function cancelExpense(me, id, body) {
 /** Сколько приёмов пищи в дне рациона: Start и Lite без полдника, Duo — обед и ужин, Morning — завтрак и перекус. */
 const MEALS_N = { mini: 4, lite: 4, bal: 5, bal2: 5, sport: 5, max: 5, mass: 5, ou: 2, brk: 2 };
 const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
-/** Дни питания по доставке вечера E — как в программе (настройка «График доставки»). */
-function eveDatesOf(E, c) {
-  const r = (c.delivery || []).find((x) => x.eve === wdOf(E));
+/** Дни питания, которые по графику R ([{ eve, days }] — как настройка «График доставки») везут вечером E. */
+function eveDatesOf(E, R) {
+  const r = (R || []).find((x) => x.eve === wdOf(E));
   if (!r) return [];
   return r.days.map((w) => { let d = time.addDays(E, 1); for (let i = 0; i < 7 && wdOf(d) !== w; i++) d = time.addDays(d, 1); return d; }).sort();
+}
+/** График доставки для дня питания d. Когда график меняют, дни, которые по прежнему графику уже отвезли
+    или везут сегодня, остаются при нём: c.dlvPast — [{ until, delivery }], прежний график для дней питания раньше until.
+    Так ничего не везём дважды и не пропускаем, а прошлые доставки не пересчитываются. */
+function rulesOf(d, c) { for (const p of c.dlvPast || []) if (d < p.until) return p.delivery || []; return c.delivery || []; }
+const dlvKey = (R) => { const m = {}; for (const r of R || []) for (const w of r.days || []) m[w] = r.eve; return JSON.stringify(m); };
+/** dlvPast после смены графика cur → next: новый график — с первого дня питания, который по прежнему графику
+    ещё не везли и сегодня не везут, а по новому его вечер ещё впереди. */
+function dlvPastFor(cur, next, T = time.today()) {
+  const keep = (cur.dlvPast || []).filter((p) => p && p.until > time.addDays(T, -120));
+  if (dlvKey(cur.delivery) === dlvKey(next.delivery)) return keep;
+  const nx = { ...next, dlvPast: [] };
+  let from = time.addDays(T, 1);
+  for (let i = 1; i <= 10; i++) {
+    const d = time.addDays(T, i), a = schedEveOf(d, cur), b = schedEveOf(d, nx);
+    if ((a && a <= T) || (b && b <= T)) from = time.addDays(d, 1);
+  }
+  const out = keep.map((p) => ({ until: p.until < from ? p.until : from, delivery: p.delivery })).filter((p, i, a) => i === 0 || p.until > a[i - 1].until);
+  if (!out.length || out[out.length - 1].until < from) out.push({ until: from, delivery: cur.delivery || [] });
+  return out.slice(-12);
+}
+/** График «каждый вечер — на завтра» для дней питания work; воскресным вечером не возим — в субботу и на понедельник. */
+function dailyRules(work) {
+  const by = new Map();
+  for (const w of [...work].sort()) { let e = (w + 6) % 7; if (e === 0) e = 6; if (!by.has(e)) by.set(e, []); by.get(e).push(w); }
+  return [...by].map(([eve, days]) => ({ eve, days: days.sort() }));
+}
+/** 1.58.0: доставка каждый вечер вместо «через день сразу на 2 дня». Сохранённый график переводим один раз
+    при запуске — по тем же правилам, что и смену в «Настройках». */
+function dailyOnce(T = time.today()) {
+  if (db.get("SELECT 1 FROM settings WHERE key = 'dlv_daily'")) return false;
+  const r = db.get("SELECT value FROM settings WHERE key = 'cfg'");
+  return db.tx(() => {
+    db.run("INSERT INTO settings(key, value, updated_at) VALUES ('dlv_daily', '1', ?)", now());
+    if (!r) return false;
+    const cur = cfg(), d = JSON.parse(r.value), delivery = dailyRules(cur.workdays);
+    if (dlvKey(cur.delivery) === dlvKey(delivery)) return false;
+    d.dlvPast = dlvPastFor(cur, { ...cur, delivery }, T); d.delivery = delivery;
+    db.run("UPDATE settings SET value = ?, updated_at = ? WHERE key = 'cfg'", JSON.stringify(d), now());
+    bump(); auth.audit(null, 'settings', 'settings', 'cfg', 'ok', { delivery: 'daily', from: d.dlvPast[d.dlvPast.length - 1].until });
+    return d.dlvPast[d.dlvPast.length - 1].until;
+  });
 }
 /** День питания для подписки: рабочий день кухни; воскресенье — только у тех, кто его выбрал (s.sun),
     даже если кухня в воскресенье работает. Если по настройкам воскресенье выходной — везём его в субботу (schedEveOf). */
@@ -596,10 +639,12 @@ function eatDaysOf(s, c) {
 /** Вечер, когда по графику везут день питания d: ближайший за 1–7 дней до него.
     Воскресенье (кухня в этот день не работает) везём вместе со следующим рабочим днём — в субботу вечером; если тот вечер не раньше воскресенья — накануне. */
 function schedEveOf(d, c) {
-  for (let i = 1; i <= 7; i++) { const e = time.addDays(d, -i); if (eveDatesOf(e, c).includes(d)) return e; }
+  const R = rulesOf(d, c);
+  for (let i = 1; i <= 7; i++) { const e = time.addDays(d, -i); if (eveDatesOf(e, R).includes(d)) return e; }
   if (c.workdays.includes(wdOf(d))) return null;
   let n = time.addDays(d, 1); for (let i = 0; i < 7 && !c.workdays.includes(wdOf(n)); i++) n = time.addDays(n, 1);
-  for (let i = 1; i <= 7; i++) { const e = time.addDays(n, -i); if (eveDatesOf(e, c).includes(n)) return e < d ? e : time.addDays(d, -1); }
+  const Rn = rulesOf(n, c);
+  for (let i = 1; i <= 7; i++) { const e = time.addDays(n, -i); if (eveDatesOf(e, Rn).includes(n)) return e < d ? e : time.addDays(d, -1); }
   return time.addDays(d, -1);
 }
 /** Вечер доставки дня питания подписки: если по графику он раньше первой доставки (first_eve) — везём в first_eve. */
@@ -947,6 +992,7 @@ function saveSettings(me, body) {
   const byEve = new Map();
   for (const w of out.workdays) { const e = cover.get(w); if (!byEve.has(e)) byEve.set(e, []); byEve.get(e).push(w); }
   out.delivery = [...byEve].map(([eve, days]) => ({ eve, days: days.sort() }));
+  out.dlvPast = dlvPastFor(cur0, out);
   return db.tx(() => {
     db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", JSON.stringify(out), now());
     bump(); auth.audit(me.id, 'settings', 'settings', 'cfg', 'ok');
@@ -1090,6 +1136,6 @@ module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
-  fillBags, bagOf, MEALS_N, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
+  fillBags, bagOf, MEALS_N, dailyOnce, dailyRules, dlvPastFor, rulesOf, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
   METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

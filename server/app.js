@@ -382,6 +382,8 @@ function init({ dbFile, log } = {}) {
   if (system.consumeRestoreFlag()) logFn('Восстановление завершено: все сеансы отозваны, нужно войти заново.');
   const applied = db.migrate({ backupFn: (kind) => system.backupNow(kind) });
   if (applied.length) logFn('Применены миграции: ' + applied.join(', '));
+  const daily = dom.dailyOnce();
+  if (daily) logFn(`График доставки: каждый вечер, с питания на ${daily}`);
   const bags = dom.fillBags();
   if (bags) logFn(`Досчитаны приёмы в ${bags} старых отметках доставки`);
   const ws = dom.fillWeights();

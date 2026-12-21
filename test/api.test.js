@@ -429,14 +429,14 @@ test('доставленные приёмы: сервер считает сум�
   const sid = s.body.id;
   const got = async () => (await owner('GET', '/api/state')).body.subs.find((x) => x.id === sid).got;
   assert.deepEqual(await got(), { ok: 0, okDays: 0, fail: 0, failDays: 0 });
-  // понедельник 1 февраля везём вторник и среду: 2 дня × 4 приёма
+  // каждый вечер — на завтра: в понедельник 1 февраля везём вторник, 1 день × 4 приёма
   const r = await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, status: 'ok' });
-  assert.equal(r.status, 200); assert.equal(r.body.days, 2); assert.equal(r.body.meals, 8);
-  assert.equal((await owner('POST', '/api/deliveries', { date: '2027-02-03', kind: 'ev', ref_id: sid, status: 'fail' })).body.meals, 8);
-  assert.deepEqual(await got(), { ok: 8, okDays: 2, fail: 8, failDays: 2 });
+  assert.equal(r.status, 200); assert.equal(r.body.days, 1); assert.equal(r.body.meals, 4);
+  assert.equal((await owner('POST', '/api/deliveries', { date: '2027-02-03', kind: 'ev', ref_id: sid, status: 'fail' })).body.meals, 4);
+  assert.deepEqual(await got(), { ok: 4, okDays: 1, fail: 4, failDays: 1 });
   // комментарий не меняет счёт; снятая отметка уходит из «доставлено»
   await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, note: 'у ворот' });
-  assert.equal((await got()).ok, 8);
+  assert.equal((await got()).ok, 4);
   await owner('POST', '/api/deliveries', { date: '2027-02-01', kind: 'ev', ref_id: sid, status: '' });
   assert.equal((await got()).ok, 0);
   // курьер не может отметить чужой день
@@ -445,7 +445,7 @@ test('доставленные приёмы: сервер считает сум�
   db.run("INSERT INTO deliveries(date, kind, ref_id, status, note, cash, cash_accepted, updated_at) VALUES ('2027-02-05', 'ev', ?, 'ok', '', 0, 0, '2027-02-05T15:00:00Z')", sid);
   const dom = require('../server/domain');
   assert.equal(dom.fillBags(), 1);
-  assert.deepEqual(await got(), { ok: 4, okDays: 1, fail: 8, failDays: 2 });
+  assert.deepEqual(await got(), { ok: 4, okDays: 1, fail: 4, failDays: 1 });
   // приёмов в дне — как в интерфейсе: у каждого рациона своё число
   assert.deepEqual(Object.keys(dom.MEALS_N).sort(), ['bal', 'bal2', 'brk', 'mass', 'max', 'mini', 'lite', 'ou', 'sport'].sort());
   assert.equal(dom.MEALS_N.ou, 2); assert.equal(dom.MEALS_N.mini, 4); assert.equal(dom.MEALS_N.bal, 5);
@@ -580,6 +580,11 @@ test('клиент: имя и фамилия раздельно, старый з
 test('подписка на завтра: если доставку завтрашнего дня уже отвезли, первый день едет сегодня вечером', async () => {
   const time = require('../server/time');
   time.setTestNow('2027-02-02T05:00:00Z'); // вторник 2 февраля 2027, 10:00 по Ташкенту
+  // прежний график «через день, сразу на 2 дня» — при нём первый день бывает уже отвезён
+  const keepCfg = (db.get("SELECT value FROM settings WHERE key = 'cfg'") || {}).value;
+  const dom0 = require('../server/domain');
+  db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    JSON.stringify({ ...dom0.cfg(), dlvPast: [], delivery: [{ eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }, { eve: 6, days: [1] }] }), time.nowIso());
   // через два месяца сеансы истекли — входим заново
   assert.equal((await owner('POST', '/api/auth/login', { phone: '+998 90 111 22 33', password: 'password1' })).status, 200);
   assert.equal((await cook('POST', '/api/auth/login', { phone: '+998 93 111 22 33', password: 'cookpass99' })).status, 200);
@@ -608,5 +613,8 @@ test('подписка на завтра: если доставку завтра
     const st = (await owner('GET', '/api/state')).body;
     const due = dom.smsDue({ ...st.cfg, sms: { ...st.cfg.sms, on: true } }, '2027-02-02', 18).filter((j) => j.client && j.client.id === c.body.id && j.kind === 'delivery');
     assert.equal(due.length, 1); assert.match(due[0].text, /3 фев/);
-  } finally { time.setTestNow(null); }
+  } finally {
+    time.setTestNow(null);
+    if (keepCfg) db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", keepCfg); else db.run("DELETE FROM settings WHERE key = 'cfg'");
+  }
 });

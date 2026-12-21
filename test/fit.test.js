@@ -319,11 +319,11 @@ test('рацион Ritmo записывается сам; «половину» �
   const sub = db.get("SELECT * FROM subs WHERE client_id = ?", nigId);
   const kLite = fit.kOf('lite', dom.cfg(), dom.menu());
   assert.ok(kLite > 0.8 && kLite < 1, String(kLite));
-  // «не застали дома» в понедельник вечером (везли на вторник и среду) — среда не считается
-  db.run("INSERT INTO deliveries(date, kind, ref_id, status, updated_at) VALUES ('2027-02-01', 'ev', ?, 'fail', '2027-02-01T15:00:00Z')", sub.id);
+  // «не застали дома» во вторник вечером (везли на среду) — среда не считается
+  db.run("INSERT INTO deliveries(date, kind, ref_id, status, updated_at) VALUES ('2027-02-02', 'ev', ?, 'fail', '2027-02-02T15:00:00Z')", sub.id);
   const st2 = (await nig('GET', '/api/my/fit')).body;
   assert.equal(st2.ritmo['2027-02-03'], undefined);
-  db.run("DELETE FROM deliveries WHERE ref_id = ? AND date = '2027-02-01'", sub.id);
+  db.run("DELETE FROM deliveries WHERE ref_id = ? AND date = '2027-02-02'", sub.id);
 });
 
 test('тело: вес в дневник веса, обхваты и умные весы; удаление записи за день', async () => {

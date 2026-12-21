@@ -386,3 +386,45 @@ test('кухня работает и в воскресенье: подписка
     assert.equal((await a7('POST', '/api/my/buy', { plan: 'bal', days: 6, start: '2027-03-07', sun: true })).status, 200);
   } finally { db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", keep || '{}'); }
 });
+
+test('смена графика доставки: что уже отвезли по прежнему, второй раз не везём; переход на «каждый вечер» — один раз', async () => {
+  const keep = (db.get("SELECT value FROM settings WHERE key = 'cfg'") || {}).value;
+  const OLD = [{ eve: 6, days: [0, 1] }, { eve: 1, days: [2, 3] }, { eve: 3, days: [4, 5] }, { eve: 5, days: [6] }];
+  const put = (v) => db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify(v), time.nowIso());
+  put({ ...dom.cfg(), workdays: [0, 1, 2, 3, 4, 5, 6], delivery: OLD, dlvPast: [] });
+  db.run("DELETE FROM settings WHERE key = 'dlv_daily'");
+  try {
+    const DAILY = [{ eve: 6, days: [0, 1] }, { eve: 1, days: [2] }, { eve: 2, days: [3] }, { eve: 3, days: [4] }, { eve: 4, days: [5] }, { eve: 5, days: [6] }];
+    assert.deepEqual(dom.dailyRules([0, 1, 2, 3, 4, 5, 6]), DAILY);
+    // вторник 2 февраля 2027: среду уже отвезли в понедельник — новый график с четверга
+    assert.equal(dom.dailyOnce('2027-02-02'), '2027-02-04');
+    assert.equal(dom.dailyOnce('2027-02-02'), false, 'второй раз не переводим');
+    const c = dom.cfg();
+    assert.deepEqual(c.delivery, DAILY);
+    assert.deepEqual(c.dlvPast, [{ until: '2027-02-04', delivery: OLD }]);
+    assert.equal(dom.schedEveOf('2027-02-03', c), '2027-02-01'); // среда — как и везли, в понедельник
+    assert.equal(dom.schedEveOf('2027-02-04', c), '2027-02-03'); // четверг — накануне
+    assert.equal(dom.schedEveOf('2027-02-05', c), '2027-02-04'); // пятница — уже не в среду, а в четверг
+    assert.equal(dom.schedEveOf('2027-02-08', c), '2027-02-06'); // понедельник — в субботу: воскресным вечером не возим
+    // подписка с понедельника: каждый день питания ровно в одной сумке, во вторник вечером везти нечего
+    const id = (await owner('POST', '/api/clients', { first_name: 'Камола', phone: '+998 93 444 55 66', addr: 'ул. Бобур, 5' })).body.id;
+    const s = subOf((await owner('POST', '/api/subs', { client_id: id, plan: 'bal', days: 6, start: '2027-02-01', price: 500000, pay: 'later' })).body.id);
+    const bags = {};
+    for (let E = '2027-01-29'; E <= '2027-02-07'; E = time.addDays(E, 1)) { const n = dom.bagOf(s, E, c).days; if (n) bags[E] = n; }
+    assert.deepEqual(bags, { '2027-01-30': 1, '2027-02-01': 2, '2027-02-03': 1, '2027-02-04': 1, '2027-02-05': 1 });
+    // снова поменяли во вторник 9-го: прежние границы сохраняются, новая — с первого ещё не отвезённого дня
+    const nx = dom.dlvPastFor(c, { ...c, delivery: OLD }, '2027-02-09');
+    assert.deepEqual(nx, [{ until: '2027-02-04', delivery: OLD }, { until: '2027-02-11', delivery: DAILY }]);
+    const c2 = { ...c, delivery: OLD, dlvPast: nx };
+    assert.deepEqual(['2027-02-03', '2027-02-10', '2027-02-11', '2027-02-12'].map((d) => dom.schedEveOf(d, c2)), ['2027-02-01', '2027-02-09', '2027-02-10', '2027-02-10']);
+    assert.deepEqual(dom.dlvPastFor(c, { ...c, delivery: [...DAILY].reverse() }, '2027-02-09'), c.dlvPast, 'тот же график в другом порядке — не смена');
+    // смена в «Настройках» сама ставит границу
+    put({ ...dom.cfg(), delivery: OLD, dlvPast: [] });
+    const st = (await owner('GET', '/api/state')).body.cfg;
+    const r = await owner('PUT', '/api/settings', { ...st, delivery: DAILY });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const c3 = (await owner('GET', '/api/state')).body.cfg, T = time.today();
+    assert.equal(c3.dlvPast.length, 1); assert.deepEqual(c3.dlvPast[0].delivery, OLD);
+    assert.ok(c3.dlvPast[0].until > T && c3.dlvPast[0].until <= time.addDays(T, 5), c3.dlvPast[0].until);
+  } finally { db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", keep || '{}'); }
+});

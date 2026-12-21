@@ -955,3 +955,5 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Сегодня готовить нечего: рационов по графику нет. ¦ Bugun tayyorlash kerak emas: jadval bo‘yicha ratsion yo‘q. ¦ Nothing to cook today: no scheduled meal plans.
 Взять коробок ¦ Olinadigan qutilar ¦ Boxes to take
 по одной на каждый день питания ¦ har bir ovqat kuni uchun bittadan ¦ one for each day of meals
+Каждый вечер, кроме воскресенья ¦ Har kuni kechqurun, yakshanbadan tashqari ¦ Every evening except Sunday
+Новый график — с питания на {1}, {2}. Дни раньше везём по прежнему графику: их уже отвезли или везут сегодня, второй раз не повезём. ¦ Yangi jadval — {1}, {2} ovqatidan boshlab. Undan oldingi kunlar eski jadval bo‘yicha: ular allaqachon yetkazilgan yoki bugun yetkaziladi, ikkinchi marta olib bormaymiz. ¦ The new schedule starts with meals for {1}, {2}. Earlier days follow the old schedule: they have already been delivered or go out today, so nothing is delivered twice.
