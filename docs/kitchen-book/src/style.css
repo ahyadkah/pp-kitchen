@@ -1,0 +1,56 @@
+@page { size: A4; margin: 0; }
+@page land { size: A4 landscape; margin: 0; }
+@page flow { size: A4; margin: 14mm 15mm 14mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: 'Inter', 'DejaVu Sans', sans-serif; font-size: 10.2pt; line-height: 1.42; color: #1b1d1f;
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; font-feature-settings: "tnum" 1, "cv11" 1; }
+.page { width: 210mm; height: 297mm; padding: 15mm 16mm 18mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; }
+.page.land { page: land; width: 297mm; height: 210mm; padding: 12mm 13mm 15mm; }
+.page.flow { page: flow; width: auto; height: auto; padding: 0; overflow: visible; page-break-after: auto; break-after: auto; break-before: page; }
+.kicker { font-size: 8.6pt; letter-spacing: .06em; text-transform: uppercase; color: #2f6b55; margin-bottom: 1.5mm; }
+.kicker b { font-weight: 700; }
+h1 { font-size: 19pt; line-height: 1.15; margin: 0 0 3mm; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .07em; color: #2f6b55; margin: 6mm 0 2.2mm; font-weight: 700;
+     border-bottom: 1.2pt solid #2f6b55; padding-bottom: 1mm; }
+p { margin: 0 0 2.5mm; }
+.badge { display: inline-block; background: #eef5f1; border: .6pt solid #c9ddd2; border-radius: 2mm; padding: 1.4mm 3mm; font-size: 9.6pt; }
+table.grid { width: 100%; border-collapse: collapse; }
+table.grid th { text-align: left; font-size: 8.4pt; text-transform: uppercase; letter-spacing: .04em; color: #5a6168; font-weight: 600;
+                border-bottom: 1pt solid #1b1d1f; padding: 1.2mm 1.6mm; }
+table.grid td { border-bottom: .5pt solid #d5d9dd; padding: 1.25mm 1.6mm; vertical-align: top; }
+.r { text-align: right; white-space: nowrap; }
+.b { font-weight: 600; }
+table.tk td { font-size: 10.2pt; }
+table.tk tr.tot td { font-weight: 700; border-top: 1pt solid #1b1d1f; border-bottom: none; }
+ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+ol.steps li { counter-increment: s; position: relative; padding: 0 0 2.4mm 10mm; font-size: 10.6pt; line-height: 1.45; }
+ol.steps li::before { content: counter(s); position: absolute; left: 0; top: -.2mm; width: 6.2mm; height: 6.2mm; border-radius: 50%;
+                      background: #2f6b55; color: #fff; font-weight: 700; font-size: 9pt; text-align: center; line-height: 6.2mm; }
+.help { margin-top: 3mm; border: .8pt solid #c9ddd2; background: #f6faf8; border-radius: 2mm; padding: 2.5mm 3.5mm 1mm; font-size: 9.2pt; }
+.help .ht { font-size: 8.2pt; text-transform: uppercase; letter-spacing: .06em; color: #2f6b55; font-weight: 700; margin-bottom: 1.2mm; }
+.help p { margin: 0 0 1.4mm; }
+.foot { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; display: flex; justify-content: space-between; font-size: 8pt; color: #7a8187;
+        border-top: .5pt solid #d5d9dd; padding-top: 1.6mm; }
+.land .foot { left: 13mm; right: 13mm; bottom: 7mm; }
+.note { font-size: 9pt; color: #5a6168; margin-top: 3mm; }
+/* обложка */
+.cover .brand { font-size: 13pt; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: #2f6b55; margin: 8mm 0 6mm; }
+.cover h1 { font-size: 30pt; margin-bottom: 5mm; }
+.cover .lead { font-size: 12pt; color: #3b4045; max-width: 150mm; }
+table.toc { width: 100%; border-collapse: collapse; font-size: 11pt; }
+table.toc td { padding: 1.6mm 0; border-bottom: .5pt dotted #b9bfc5; }
+.cover ul { padding-left: 5mm; margin: 0; }
+.cover li { margin-bottom: 1.8mm; }
+/* меню */
+table.menu td { font-size: 9.1pt; line-height: 1.3; padding: 1.8mm 1.6mm; }
+table.menu td.day { white-space: nowrap; font-size: 9pt; color: #3b4045; }
+table.menu .pg { color: #2f6b55; font-size: 7.8pt; white-space: nowrap; font-weight: 600; }
+table.menu td.kc { font-weight: 700; }
+table.menu td.kc span { font-weight: 400; color: #5a6168; font-size: 8pt; }
+table.tech td { font-size: 10pt; }
+table.prep td { font-size: 9.4pt; }
+table.prod td { font-size: 8.7pt; padding: 1mm 1.4mm; line-height: 1.3; }
+table.prod tr.grp td { font-weight: 700; color: #2f6b55; text-transform: uppercase; font-size: 8.2pt; letter-spacing: .05em; padding-top: 3mm; border-bottom: 1pt solid #2f6b55; }
+table.prod thead { display: table-header-group; }
+table.prod tr { break-inside: avoid; }
