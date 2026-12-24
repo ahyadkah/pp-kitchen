@@ -71,3 +71,23 @@
     if (dx) m.style.translate = Math.round(dx) + 'px 0';
   });
 })();
+(function () {
+  'use strict';
+  // карусели на телефоне (рационы, шаги, фото): точки под лентой показывают, какая карточка на экране
+  for (const car of document.querySelectorAll('.car')) {
+    const box = car.nextElementSibling;
+    if (!box || !box.classList.contains('dots')) continue;
+    const dots = [...box.children];
+    let raf = 0;
+    const mark = () => {
+      raf = 0;
+      const first = car.firstElementChild;
+      if (!first) return;
+      const step = first.getBoundingClientRect().width + (parseFloat(getComputedStyle(car).columnGap) || 0);
+      let i = step ? Math.round(car.scrollLeft / step) : 0;
+      if (car.scrollLeft + car.clientWidth >= car.scrollWidth - 4) i = dots.length - 1; // доехали до конца ленты
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    };
+    car.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
+  }
+})();

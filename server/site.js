@@ -163,6 +163,8 @@ function render(lang, o) {
   </section>`;
 
   // ---------- рационы и цены ----------
+  // точки под лентой-каруселью (видны только на телефоне); какая сейчас на экране — отмечает site.js
+  const dots = (n) => `<div class="dots" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>`;
   const row = (p) => `<li class="plan${p.k === dom.POPULAR ? ' hit' : ''}">
       <div class="p-name"><h3>${esc(p.name)}${p.k === dom.POPULAR ? ` <span class="hitb">${ic('star', 's')}${T('Чаще выбирают')}</span>` : ''}</h3><p>${T(PLAN_D[p.k] || '')}</p>${p.meals >= 4 ? `<p class="mute">${T(mealsOf(p.k))}</p>` : ''}</div>
       <div class="p-kcal"><b>${N(p.kcal)}</b><span>${T('ккал в день')}</span></div>
@@ -179,7 +181,7 @@ function render(lang, o) {
     </div>
     <div class="plans-list">
       <p class="kicker">${T('На весь день')}</p>
-      <ul class="plist">${D.full.map(row).join('')}</ul>
+      <ul class="plist car">${D.full.map(row).join('')}</ul>${dots(D.full.length)}
     </div>
   </div></section>`;
 
@@ -194,10 +196,17 @@ function render(lang, o) {
     [T('Получите вечером'), T(D.daily ? `Курьер привозит еду каждый вечер накануне, с 19:00 до 22:00. Заказ до ${D.cab.cutoff}:00 — можно привезти уже сегодня.` : `Курьер привозит еду накануне с 19:00 до 22:00, сразу на 1–2 дня. Заказ до ${D.cab.cutoff}:00 — можно привезти уже сегодня.`)],
     [T('Ешьте по графику'), T(`Каждый приём — в своём контейнере с наклейкой: блюдо, калории, срок. Храните в холодильнике при ${D.label.store || '+2…+6 °C'}.`)],
   ];
+  // на телефоне фото еды собраны в одну ленту в «Как это работает» (на компьютере они стоят у своих разделов)
+  const gal = [
+    ['salad', [600, 900], T('Свежие овощи и салат на светлом столе'), { w: 900, h: 1125 }],
+    ['box', [800, 1200], T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 }],
+    ['oats', [600, 900], T('Овсянка с ягодами и семечками'), { w: 900, h: 1125 }],
+  ];
   const how = `<section class="band" id="how" aria-labelledby="h-how"><div class="wrap how-in">
     <div class="how-txt">
       <h2 id="h-how">${T('Как это работает')}</h2>
-      <ol class="steps">${steps.map(([h, p], i) => `<li><span class="n">${i + 1}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>
+      <ol class="steps car">${steps.map(([h, p], i) => `<li><span class="n">${i + 1}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>${dots(steps.length)}
+      <div class="gal car">${gal.map(([n, w, a, wh]) => `<div class="ph">${img(asset, n, w, '82vw', a, wh)}</div>`).join('')}</div>${dots(gal.length)}
     </div>
     <div class="ph how-pic">${img(asset, 'box', [800, 1200], '(min-width: 960px) 44vw, 100vw', T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 })}</div>
   </div></section>`;

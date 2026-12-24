@@ -64,6 +64,13 @@ test('главная страница по-русски: рационы, цен�
   for (const l of ['/uz', '/en']) assert.ok(r.body.includes(`<a class="lm-o" href="${l}"`), l);
   assert.equal((r.body.match(/<details class="qa">/g) || []).length, 7, 'каждый вопрос раскрывается');
   assert.ok(!/class="small mute">Телефон/.test(r.body), 'в «Как это работает» без телефона');
+  // на телефоне рационы, шаги и фото листаются вбок, под каждой лентой — точки по числу карточек
+  for (const [cls, n] of [['plist car', 7], ['steps car', 4], ['gal car', 3]]) {
+    const m = r.body.match(new RegExp(`class="${cls}">([\\s\\S]*?)</(?:ul|ol|div)><div class="dots" aria-hidden="true">((?:<i[^>]*></i>)+)</div>`));
+    assert.ok(m, cls);
+    assert.equal((m[2].match(/<i/g) || []).length, n, `${cls}: точек`);
+  }
+  assert.equal((r.body.match(/<div class="gal car">(?:<div class="ph"><img [^>]*alt="[^"]+"[^>]*><\/div>){3}<\/div>/g) || []).length, 1, 'лента фото с подписями');
   // онлайн-оплаты нет — честно пишем, что оформляем по телефону
   assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
   assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-food\.uz\/uz"/);
