@@ -1175,11 +1175,12 @@ function vKitchen() {
 }
 
 /* ================= Фасовка по весу ================= */
-// Повар взвешивает готовое (кастрюлю гарнира, противень мяса, миску салата), программа делит вес по рационам:
-// в контейнер рациона идёт вес × множитель рациона ÷ «Порций Balance» этого блюда (сумма множителей всех контейнеров).
-// Граммы округляем вниз, чтобы последнему контейнеру точно хватило; остаток показываем.
-// Введённые веса хранятся в браузере повара (localStorage) три дня: экран может перерисоваться, телефон — уснуть.
-const FZ_LS = 'rt-fz', FZ_NEW = () => ({ n: '', w: '', t: '' });
+// Шаг 1 — «Сколько заложили»: норма сырого на всё блюдо (граммы Balance из техкарты × «Порций Balance»); повар вписывает,
+// сколько положил на самом деле, если больше нормы. Шаг 2 — взвешивает готовое (всё блюдо или часть: гарнир, мясо…).
+// Если заложено больше нормы, лишняя доля готового (1 − норма ÷ заложено по взвешенным продуктам) остаётся в запас,
+// а в контейнеры идёт ровно техкарта: вес × множитель рациона ÷ «Порций Balance». Граммы — вниз, чтобы последнему хватило.
+// Всё введённое хранится в браузере повара (localStorage) три дня: экран может перерисоваться, телефон — уснуть.
+const FZ_LS = 'rt-fz', FZ_PART = () => ({ s: [], w: '', t: '' });
 function fzAll() {
   if (!S.ui.fz) { try { S.ui.fz = JSON.parse(localStorage.getItem(FZ_LS) || '{}') || {}; } catch (_) { S.ui.fz = {}; } }
   return S.ui.fz;
@@ -1188,44 +1189,97 @@ function fzStore() {
   const lim = addD(S.data.today, -3), o = {};
   for (const [k, v] of Object.entries(fzAll())) if (k.slice(0, 10) >= lim) o[k] = v;
   S.ui.fz = o;
-  try { localStorage.setItem(FZ_LS, JSON.stringify(o)); } catch (_) { /* приватный режим браузера — веса просто не запомнятся */ }
+  try { localStorage.setItem(FZ_LS, JSON.stringify(o)); } catch (_) { /* приватный режим браузера — просто не запомнится */ }
 }
-const fzParts = (k) => (fzAll()[k] || [FZ_NEW()]).map((x) => ({ ...x }));
-/** Граммы на контейнер каждого рациона из готового веса w. */
-function fzSplit(m, w) {
-  const rows = PK.filter((p) => m.n[p] > 0).map((p) => ({ p, n: m.n[p], g: m.eq > 0 ? Math.floor((w * kOf(p)) / m.eq) : 0 }));
-  return { rows, left: w > 0 ? w - sum(rows, (r) => r.n * r.g) : 0 };
+/** Состояние блюда: a — сколько сырого заложили по продуктам (нет записи — по норме), parts — что взвесили (s — продукты части, пусто — всё блюдо). */
+function fzSt(k) {
+  const v = fzAll()[k], part = (x) => ({ s: [...((x && x.s) || [])], w: (x && x.w) || '', t: (x && x.t) || '' });
+  if (Array.isArray(v)) return { a: {}, parts: v.map(part) }; // так хранила 1.63.0: только веса
+  return { a: { ...((v && v.a) || {}) }, parts: v && v.parts && v.parts.length ? v.parts.map(part) : [FZ_PART()] };
 }
-function fzOut(m, x) {
-  const t = num(x.t), w = Math.max(0, num(x.w) - t), { rows, left } = fzSplit(m, w);
-  const tip = !num(x.w) ? 'Введите вес — граммы появятся сразу.'
-    : !w ? 'Посуда весит не меньше, чем всё вместе, — проверьте вес.'
-      : (t ? `Без посуды ${nf(w)} г. ` : '') + (left > 0 ? `Останется ${nf(left)} г — добавьте понемногу в любые контейнеры.` : 'Разложится ровно, без остатка.');
+const fzPut = (k, st) => { fzAll()[k] = st; fzStore(); };
+/** Норма сырого на всё блюдо по продуктам, г. */
+function fzNorm(m) {
+  const o = new Map();
+  for (const [n, g] of m.ing) o.set(n, (o.get(n) || 0) + g * m.eq);
+  return o;
+}
+function fzCalc(m, st, x) {
+  const norm = fzNorm(m), names = x.s.length ? x.s.filter((n) => norm.has(n)) : [...norm.keys()];
+  const nI = sum(names, (n) => norm.get(n)), aI = sum(names, (n) => (num(st.a[n]) > 0 ? num(st.a[n]) : norm.get(n)));
+  const f = nI > 0 && aI > nI ? nI / aI : 1, t = num(x.t), w = Math.max(0, num(x.w) - t), give = w * f;
+  const rows = PK.filter((p) => m.n[p] > 0).map((p) => ({ p, n: m.n[p], g: m.eq > 0 ? Math.floor((give * kOf(p)) / m.eq) : 0 }));
+  const extra = names.filter((n) => num(st.a[n]) > norm.get(n)); // часть продуктов с запасом, а взвесили вместе с остальными
+  return { w, t, rows, res: w - give, left: give - sum(rows, (r) => r.n * r.g), bal: m.eq > 0 ? give / m.eq : 0, short: nI > 0 && aI < nI ? 1 - aI / nI : 0, part: extra.length > 0 && extra.length < names.length };
+}
+function fzOut(m, st, i) {
+  const x = st.parts[i], c = fzCalc(m, st, x), tips = [];
+  if (!num(x.w)) tips.push('Введите вес — граммы появятся сразу.');
+  else if (!c.w) tips.push('Посуда весит не меньше, чем всё вместе, — проверьте вес.');
+  else {
+    if (c.t) tips.push(`Без посуды ${nf(c.w)} г.`);
+    if (c.res >= 1 && c.part) tips.push('Точнее — взвесить продукт с запасом отдельно: нажмите его название выше и добавьте ещё часть для остального.');
+    if (c.res >= 1) tips.push(`Отложите в запас ${nf(c.res)} г — это сверх техкарты, примерно ${kx(Math.round((c.res / c.bal) * 10) / 10)} порции Balance.`);
+    if (c.short >= 0.01) tips.push(`Заложили меньше нормы — порции выйдут на ${Math.round(c.short * 100)}% меньше техкарты.`);
+    tips.push(c.left >= 1 ? `${c.res >= 1 ? 'Кроме запаса останется' : 'Останется'} ${nf(c.left)} г — добавьте понемногу в любые контейнеры.` : 'Разложится ровно, без остатка.');
+  }
+  const tip = `<p class="small mute fz-tip">${tips.map((x2) => `<span>${x2}</span>`).join(' ')}</p>`;
   // до взвешивания — только сколько контейнеров какого рациона, одной строкой: так блок короче
-  if (!w) return `<div class="row">${rows.map((r) => `<span class="pill">${esc(PL[r.p].s)} ${r.n}</span>`).join('')}</div><p class="small mute">${tip}</p>`;
-  return `<div class="fz-rows">${rows.map((r) => `<div class="fz-r"><span class="fz-pl">${esc(PL[r.p].s)}</span><span class="mute">${r.n} ${plural(r.n, 'контейнер', 'контейнера', 'контейнеров')}</span><b class="num">по ${nf(r.g)} г</b></div>`).join('')}</div><p class="small mute">${tip}</p>`;
+  if (!c.w) return `<div class="row">${c.rows.map((r) => `<span class="pill">${esc(PL[r.p].s)} ${r.n}</span>`).join('')}</div>${tip}`;
+  return `<div class="fz-rows">${c.rows.map((r) => `<div class="fz-r"><span class="fz-pl">${esc(PL[r.p].s)}</span><span class="mute">${r.n} ${plural(r.n, 'контейнер', 'контейнера', 'контейнеров')}</span><b class="num">по ${nf(r.g)} г</b></div>`).join('')}</div>${tip}`;
+}
+const fzChip = (k, i, n, label, on) => `<button type="button" class="fz-c${on ? ' on' : ''}" data-act="fzsel" data-k="${k}" data-i="${i}" data-ing="${esc(n)}" aria-pressed="${on}">${esc(label)}</button>`;
+/** Что вписано в «Сколько заложили»: больше нормы, меньше или ровно. */
+function fzMood(m, st) {
+  const norm = fzNorm(m), d = Object.keys(st.a).filter((n) => norm.has(n) && num(st.a[n]) > 0).map((n) => num(st.a[n]) - Math.round(norm.get(n)));
+  return { any: d.length > 0, txt: d.some((x) => x > 0) ? 'с запасом' : d.some((x) => x < 0) ? 'меньше нормы' : 'по норме', warn: d.some((x) => x !== 0) };
+}
+function fzDish(m) {
+  S.fzm.set(m.key, m);
+  const st = fzSt(m.key), norm = fzNorm(m), k = esc(m.key), mood = fzMood(m, st), more = mood.any;
+  const tot = sum([...norm.values()], (g) => g), main = [...norm.keys()].filter((n) => norm.get(n) >= tot * 0.04); // в выбор части — без масла, специй, зелени
+  const inp = (i, f, x) => `<input name="fz_${f}" inputmode="numeric" autocomplete="off" data-fz="${k}" data-i="${i}" data-f="${f}" value="${esc(x[f])}" placeholder="0">`;
+  return `<div class="fz-d"><div class="fz-h"><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><b>${esc(m.dish)}</b></div>
+    <details class="fz-a"${more ? ' open' : ''}><summary><span class="fz-st">1. Сколько заложили</span><span class="pill${mood.warn ? ' warn' : ''}">${mood.txt}</span></summary>
+      <table class="tbl fz-at"><thead><tr><th>Продукт</th><th class="num">Норма, г</th><th class="num">Заложили, г</th></tr></thead><tbody>${[...norm].map(([n, g]) => `<tr><td>${esc(n)}</td><td class="num mute">${nf(g)}</td><td class="num"><input name="fz_a" inputmode="numeric" autocomplete="off" data-fza="${k}" data-ing="${esc(n)}" value="${esc(st.a[n] || '')}" aria-label="Заложили, г"></td></tr>`).join('')}</tbody></table>
+      <p class="small mute">Пусто — заложили ровно по норме. Положили больше — впишите сколько: лишнее программа оставит в запас, а в контейнеры пойдёт ровно по техкарте.</p></details>
+    <div class="fz-st">2. Взвесьте готовое</div>
+    ${st.parts.map((x, i) => `<div class="fz-p"><div class="fz-s"><span class="small mute">Что взвесили:</span>${fzChip(k, i, '', 'всё блюдо', !x.s.length)}${main.map((n) => fzChip(k, i, n, n, x.s.includes(n))).join('')}${st.parts.length > 1 ? `<button class="btn mini noprint" data-act="fzdel" data-k="${k}" data-i="${i}" aria-label="Убрать эту часть">${ic('x', 's')}</button>` : ''}</div>
+      <div class="fz-in"><label class="f">Готовое, г${inp(i, 'w', x)}</label><label class="f">Посуда, г${inp(i, 't', x)}</label></div>
+      <div class="fz-out">${fzOut(m, st, i)}</div></div>`).join('')}
+    <button class="btn sm noprint" data-act="fzadd" data-k="${k}">${ic('plus', 's')}Ещё часть блюда</button></div>`;
 }
 function fzCard(b) {
   const ms = b.meals.filter((m) => m.eq > 0);
   if (!ms.length) return '';
-  const inp = (m, i, f, x) => `<input name="fz_${f}" inputmode="numeric" autocomplete="off" data-fz="${esc(m.key)}" data-i="${i}" data-f="${f}" value="${esc(x[f])}" placeholder="0">`;
-  return `<section class="card fz"><header><div><h2>Фасовка по весу · ${esc(fd(b.D))}</h2><div class="small mute">Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям.</div></div></header>
-    ${ms.map((m) => {
-      S.fzm.set(m.key, m);
-      const ps = fzParts(m.key), many = ps.length > 1;
-      return `<div class="fz-d"><div class="fz-h"><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><b>${esc(m.dish)}</b></div>
-      ${ps.map((x, i) => `<div class="fz-p">${many ? `<div class="fz-n"><input data-fz="${esc(m.key)}" data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="40" autocomplete="off" placeholder="Что взвесили: гарнир, мясо, соус…" aria-label="Что взвесили"><button class="btn mini noprint" data-act="fzdel" data-k="${esc(m.key)}" data-i="${i}" aria-label="Убрать эту часть">${ic('x', 's')}</button></div>` : ''}
-        <div class="fz-in"><label class="f">Готовое, г${inp(m, i, 'w', x)}</label><label class="f">Посуда, г${inp(m, i, 't', x)}</label></div>
-        <div class="fz-out">${fzOut(m, x)}</div></div>`).join('')}
-      <button class="btn sm noprint" data-act="fzadd" data-k="${esc(m.key)}">${ic('plus', 's')}Ещё часть блюда</button></div>`;
-    }).join('')}</section>`;
+  return `<section class="card fz"><header><div><h2>Фасовка по весу · ${esc(fd(b.D))}</h2><div class="small mute">Положили каких-то продуктов больше нормы — сначала впишите сколько, лишнее останется в запас. Потом взвесьте готовое: программа скажет, сколько грамм класть в контейнер каждого рациона.</div></div></header>
+    ${ms.map(fzDish).join('')}</section>`;
+}
+/** Перерисовать одно блюдо, не трогая страницу: не прыгает прокрутка, не закрывается раскрытый шаг 1. */
+function fzRedraw(k, el) {
+  const d = el && el.closest('.fz-d'), m = S.fzm && S.fzm.get(k);
+  if (!d || !m) { render(true); return null; }
+  const open = !!(d.querySelector('details.fz-a') || {}).open, t = document.createElement('div');
+  t.innerHTML = fzDish(m);
+  const nd = t.firstElementChild; d.replaceWith(nd);
+  const det = nd.querySelector('details.fz-a'); if (det && open) det.open = true;
+  return nd;
 }
 function fzInput(t) {
-  const k = t.dataset.fz, i = +t.dataset.i, ps = fzParts(k);
-  if (!ps[i]) return;
-  ps[i][t.dataset.f] = t.value; fzAll()[k] = ps; fzStore();
-  const m = S.fzm && S.fzm.get(k), out = t.closest('.fz-p') && t.closest('.fz-p').querySelector('.fz-out');
-  if (m && out && t.dataset.f !== 'n') out.innerHTML = fzOut(m, ps[i]);
+  const k = t.dataset.fz, i = +t.dataset.i, st = fzSt(k), m = S.fzm && S.fzm.get(k);
+  if (!st.parts[i]) return;
+  st.parts[i][t.dataset.f] = t.value; fzPut(k, st);
+  const out = t.closest('.fz-p') && t.closest('.fz-p').querySelector('.fz-out');
+  if (m && out) out.innerHTML = fzOut(m, st, i);
+}
+function fzAInput(t) {
+  const k = t.dataset.fza, n = t.dataset.ing, st = fzSt(k), m = S.fzm && S.fzm.get(k), d = t.closest('.fz-d');
+  if (num(t.value) > 0) st.a[n] = t.value; else delete st.a[n];
+  fzPut(k, st);
+  if (!m || !d) return;
+  d.querySelectorAll('.fz-out').forEach((o, i) => { o.innerHTML = fzOut(m, st, i); });
+  const mood = fzMood(m, st), pl = d.querySelector('.fz-a .pill');
+  if (pl) { pl.textContent = mood.txt; pl.classList.toggle('warn', mood.warn); }
 }
 
 /* ================= Наклейки для термопринтера ================= */
@@ -2090,12 +2144,18 @@ document.addEventListener('click', async (e) => {
     case 'subcsv': subsCsv(); break;
     case 'kdays': S.ui.kdays = +k; render(true); break;
     case 'fzadd': {
-      const ps = fzParts(k); ps.push(FZ_NEW()); fzAll()[k] = ps; fzStore(); render(true);
-      const ins = [...document.querySelectorAll('input[data-fz][data-f=n]')].filter((x) => x.dataset.fz === k);
+      const st = fzSt(k); st.parts.push(FZ_PART()); fzPut(k, st);
+      const nd = fzRedraw(k, el), ins = nd ? nd.querySelectorAll('input[data-f=w]') : [];
       if (ins.length) ins[ins.length - 1].focus();
       break;
     }
-    case 'fzdel': { const ps = fzParts(k).filter((_, j) => j !== +el.dataset.i); fzAll()[k] = ps.length ? ps : [FZ_NEW()]; fzStore(); render(true); break; }
+    case 'fzdel': { const st = fzSt(k); st.parts = st.parts.filter((_, j) => j !== +el.dataset.i); if (!st.parts.length) st.parts = [FZ_PART()]; fzPut(k, st); fzRedraw(k, el); break; }
+    case 'fzsel': {
+      const st = fzSt(k), x = st.parts[+el.dataset.i], n = el.dataset.ing;
+      if (!x) break;
+      x.s = !n ? [] : x.s.includes(n) ? x.s.filter((y) => y !== n) : [...x.s, n];
+      fzPut(k, st); fzRedraw(k, el); break;
+    }
     case 'mshift': { let y = +S.ui.month.slice(0, 4), m = +S.ui.month.slice(5, 7) + +el.dataset.n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.ui.month = y + '-' + pad(m); render(true); break; }
     case 'client': clientForm(id); break;
     case 'openclient': openClient(id); break;
@@ -2209,7 +2269,7 @@ document.addEventListener('paste', (e) => { const t = e.target; if (t.matches &&
 document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
 document.addEventListener('focusout', (e) => { if (!S.painting && $('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
 /** Поля сумм и чисел с тысячами: пробелы между разрядами ставятся сами, курсор остаётся после той же цифры. */
-const GROUPED = /^(amount|price|total|courierRate|p_.+|ing_.+|k_.+|fz_[wt])$/;
+const GROUPED = /^(amount|price|total|courierRate|p_.+|ing_.+|k_.+|fz_[wta])$/;
 function groupDigits(el) {
   const v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
   const before = v.slice(0, pos).replace(/\D/g, '').length;
@@ -2225,6 +2285,7 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.tagName === 'INPUT' && t.getAttribute('inputmode') === 'numeric' && GROUPED.test(t.name)) groupDigits(t);
   if (t.dataset && t.dataset.fz) { fzInput(t); return; }
+  if (t.dataset && t.dataset.fza) { fzAInput(t); return; }
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }

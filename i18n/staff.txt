@@ -964,12 +964,8 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 ниже, в фасовке по весу. ¦ pastda, vazn bo‘yicha joylashda. ¦ see weight portioning below.
 Фасовка по весу ¦ Vazn bo‘yicha joylash ¦ Portioning by weight
 Фасовка по весу · {1} ¦ Vazn bo‘yicha joylash · {1} ¦ Portioning by weight · {1}
-Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям. ¦ Tayyor ovqatni torting — dastur har bir ratsion konteyneriga necha gramm solishni aytadi. Bir necha qismli taomni (garnir, go‘sht, salat) qismlab torting. ¦ Weigh the cooked food — the app tells you how many grams go into each plan’s container. For a dish with several parts (side, meat, salad), weigh each part separately.
-Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. ¦ Tayyor ovqatni torting — dastur har bir ratsion konteyneriga necha gramm solishni aytadi. ¦ Weigh the cooked food — the app tells you how many grams go into each plan’s container.
-Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям. ¦ Bir necha qismli taomni (garnir, go‘sht, salat) qismlab torting. ¦ For a dish with several parts (side, meat, salad), weigh each part separately.
 Готовое, г ¦ Tayyor, g ¦ Cooked, g
 Посуда, г ¦ Idish, g ¦ Pot, g
-Что взвесили: гарнир, мясо, соус… ¦ Nima tortildi: garnir, go‘sht, sous… ¦ What you weighed: side, meat, sauce…
 Что взвесили ¦ Nima tortildi ¦ What you weighed
 Убрать эту часть ¦ Bu qismni olib tashlash ¦ Remove this part
 Ещё часть блюда ¦ Taomning yana bir qismi ¦ Another part of the dish
@@ -982,8 +978,27 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Без посуды {1} г ¦ Idishsiz {1} g ¦ Without the pot: {1} g
 Останется {1} г — добавьте понемногу в любые контейнеры. ¦ {1} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ {1} g will be left — add a little to any containers.
 Разложится ровно, без остатка. ¦ Qoldiqsiz teng taqsimlanadi. ¦ It divides exactly, nothing left over.
-Без посуды {1} г. Останется {2} г — добавьте понемногу в любые контейнеры. ¦ Idishsiz {1} g. {2} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ Without the pot: {1} g. {2} g will be left — add a little to any containers.
-Без посуды {1} г. Разложится ровно, без остатка. ¦ Idishsiz {1} g. Qoldiqsiz teng taqsimlanadi. ¦ Without the pot: {1} g. It divides exactly, nothing left over.
 замена ¦ almashtirish ¦ swap
 {1} ×{2} (без полдника) ¦ {1} ×{2} (peshin tamaddisiz) ¦ {1} ×{2} (no afternoon snack)
 Коробка — клиент на один день питания, наклейки идут в порядке маршрута курьера ¦ Quti — bir mijozning bir kunlik ovqati, yorliqlar kuryer yo‘nalishi tartibida chiqadi ¦ A box is one client’s food for one day; labels come in the courier’s route order
+
+# ---------- фасовка: сколько заложили и запас (1.64.0) ----------
+Положили каких-то продуктов больше нормы — сначала впишите сколько, лишнее останется в запас. Потом взвесьте готовое: программа скажет, сколько грамм класть в контейнер каждого рациона. ¦ Ba’zi mahsulotlardan me’yordan ko‘p solingan bo‘lsa — avval qancha ekanini yozing, ortig‘i zaxirada qoladi. Keyin tayyor ovqatni torting: dastur har bir ratsion konteyneriga necha gramm solishni aytadi. ¦ If you put in more of some products than the norm, first enter how much — the extra stays in reserve. Then weigh the cooked food: the app tells you how many grams go into each plan’s container.
+Положили каких-то продуктов больше нормы — сначала впишите сколько, лишнее останется в запас. ¦ Ba’zi mahsulotlardan me’yordan ko‘p solingan bo‘lsa — avval qancha ekanini yozing, ortig‘i zaxirada qoladi. ¦ If you put in more of some products than the norm, first enter how much — the extra stays in reserve.
+Потом взвесьте готовое: программа скажет, сколько грамм класть в контейнер каждого рациона. ¦ Keyin tayyor ovqatni torting: dastur har bir ratsion konteyneriga necha gramm solishni aytadi. ¦ Then weigh the cooked food: the app tells you how many grams go into each plan’s container.
+{1}. Сколько заложили ¦ {1}. Qancha solindi ¦ {1}. How much went in
+{1}. Взвесьте готовое ¦ {1}. Tayyor ovqatni torting ¦ {1}. Weigh the cooked food
+с запасом ¦ zaxira bilan ¦ with extra
+по норме ¦ me’yor bo‘yicha ¦ by the norm
+Норма, г ¦ Me’yor, g ¦ Norm, g
+Заложили, г ¦ Solindi, g ¦ Put in, g
+Пусто — заложили ровно по норме. Положили больше — впишите сколько: лишнее программа оставит в запас, а в контейнеры пойдёт ровно по техкарте. ¦ Bo‘sh — aynan me’yor bo‘yicha solingan. Ko‘proq solgan bo‘lsangiz — qanchaligini yozing: dastur ortig‘ini zaxiraga qoldiradi, konteynerlarga esa aynan texnik karta bo‘yicha tushadi. ¦ Empty means exactly the norm went in. Put in more? Enter how much: the app keeps the extra in reserve, and the containers get exactly the recipe card amount.
+Пусто — заложили ровно по норме. ¦ Bo‘sh — aynan me’yor bo‘yicha solingan. ¦ Empty means exactly the norm went in.
+Положили больше — впишите сколько: лишнее программа оставит в запас, а в контейнеры пойдёт ровно по техкарте. ¦ Ko‘proq solgan bo‘lsangiz — qanchaligini yozing: dastur ortig‘ini zaxiraga qoldiradi, konteynerlarga esa aynan texnik karta bo‘yicha tushadi. ¦ Put in more? Enter how much: the app keeps the extra in reserve, and the containers get exactly the recipe card amount.
+Что взвесили: ¦ Nima tortildi: ¦ What you weighed:
+всё блюдо ¦ butun taom ¦ whole dish
+Отложите в запас {1} г — это сверх техкарты, примерно {2} порции Balance. ¦ {1} g ni zaxiraga ajrating — bu texnik kartadan ortiqcha, taxminan {2} Balance porsiyasi. ¦ Set aside {1} g as reserve — this is above the recipe card, about {2} Balance portions.
+Заложили меньше нормы — порции выйдут на {1}% меньше техкарты. ¦ Me’yordan kam solingan — porsiyalar texnik kartadan {1}% kamroq chiqadi. ¦ Less than the norm went in — portions will be {1}% smaller than the recipe card.
+Кроме запаса останется {1} г — добавьте понемногу в любые контейнеры. ¦ Zaxiradan tashqari {1} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ Besides the reserve, {1} g will be left — add a little to any containers.
+меньше нормы ¦ me’yordan kam ¦ below the norm
+Точнее — взвесить продукт с запасом отдельно: нажмите его название выше и добавьте ещё часть для остального. ¦ Aniqroq bo‘lishi uchun — zaxira bilan solingan mahsulotni alohida torting: yuqorida uning nomini bosing va qolgani uchun yana bir qism qo‘shing. ¦ For more accuracy, weigh the product with extra separately: tap its name above and add another part for the rest.
