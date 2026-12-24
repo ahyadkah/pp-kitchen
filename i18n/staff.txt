@@ -957,3 +957,33 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 по одной на каждый день питания ¦ har bir ovqat kuni uchun bittadan ¦ one for each day of meals
 Каждый вечер, кроме воскресенья ¦ Har kuni kechqurun, yakshanbadan tashqari ¦ Every evening except Sunday
 Новый график — с питания на {1}, {2}. Дни раньше везём по прежнему графику: их уже отвезли или везут сегодня, второй раз не повезём. ¦ Yangi jadval — {1}, {2} ovqatidan boshlab. Undan oldingi kunlar eski jadval bo‘yicha: ular allaqachon yetkazilgan yoki bugun yetkaziladi, ikkinchi marta olib bormaymiz. ¦ The new schedule starts with meals for {1}, {2}. Earlier days follow the old schedule: they have already been delivered or go out today, so nothing is delivered twice.
+
+# ---------- фасовка по весу (1.63.0) ----------
+Сколько грамм класть в контейнер каждого рациона — ниже, в фасовке по весу. ¦ Har bir ratsion konteyneriga necha gramm solish — pastda, vazn bo‘yicha joylashda. ¦ How many grams go into each plan’s container — see weight portioning below.
+Сколько грамм класть в контейнер каждого рациона ¦ Har bir ratsion konteyneriga necha gramm solish ¦ How many grams go into each plan’s container
+ниже, в фасовке по весу. ¦ pastda, vazn bo‘yicha joylashda. ¦ see weight portioning below.
+Фасовка по весу ¦ Vazn bo‘yicha joylash ¦ Portioning by weight
+Фасовка по весу · {1} ¦ Vazn bo‘yicha joylash · {1} ¦ Portioning by weight · {1}
+Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям. ¦ Tayyor ovqatni torting — dastur har bir ratsion konteyneriga necha gramm solishni aytadi. Bir necha qismli taomni (garnir, go‘sht, salat) qismlab torting. ¦ Weigh the cooked food — the app tells you how many grams go into each plan’s container. For a dish with several parts (side, meat, salad), weigh each part separately.
+Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. ¦ Tayyor ovqatni torting — dastur har bir ratsion konteyneriga necha gramm solishni aytadi. ¦ Weigh the cooked food — the app tells you how many grams go into each plan’s container.
+Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям. ¦ Bir necha qismli taomni (garnir, go‘sht, salat) qismlab torting. ¦ For a dish with several parts (side, meat, salad), weigh each part separately.
+Готовое, г ¦ Tayyor, g ¦ Cooked, g
+Посуда, г ¦ Idish, g ¦ Pot, g
+Что взвесили: гарнир, мясо, соус… ¦ Nima tortildi: garnir, go‘sht, sous… ¦ What you weighed: side, meat, sauce…
+Что взвесили ¦ Nima tortildi ¦ What you weighed
+Убрать эту часть ¦ Bu qismni olib tashlash ¦ Remove this part
+Ещё часть блюда ¦ Taomning yana bir qismi ¦ Another part of the dish
+{1} контейнер ¦ {1} konteyner ¦ {1} container
+{1} контейнера ¦ {1} konteyner ¦ {1} containers
+по {1} г ¦ {1} g dan ¦ {1} g each
+Введите вес — граммы появятся сразу. ¦ Vaznni kiriting — grammlar darhol chiqadi. ¦ Enter the weight — the grams appear right away.
+Посуда весит не меньше, чем всё вместе, — проверьте вес. ¦ Idish hammasi bilan birga tortilganidan kam emas — vaznni tekshiring. ¦ The pot weighs as much as everything together — check the weight.
+Без посуды {1} г. ¦ Idishsiz {1} g. ¦ Without the pot: {1} g.
+Без посуды {1} г ¦ Idishsiz {1} g ¦ Without the pot: {1} g
+Останется {1} г — добавьте понемногу в любые контейнеры. ¦ {1} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ {1} g will be left — add a little to any containers.
+Разложится ровно, без остатка. ¦ Qoldiqsiz teng taqsimlanadi. ¦ It divides exactly, nothing left over.
+Без посуды {1} г. Останется {2} г — добавьте понемногу в любые контейнеры. ¦ Idishsiz {1} g. {2} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ Without the pot: {1} g. {2} g will be left — add a little to any containers.
+Без посуды {1} г. Разложится ровно, без остатка. ¦ Idishsiz {1} g. Qoldiqsiz teng taqsimlanadi. ¦ Without the pot: {1} g. It divides exactly, nothing left over.
+замена ¦ almashtirish ¦ swap
+{1} ×{2} (без полдника) ¦ {1} ×{2} (peshin tamaddisiz) ¦ {1} ×{2} (no afternoon snack)
+Коробка — клиент на один день питания, наклейки идут в порядке маршрута курьера ¦ Quti — bir mijozning bir kunlik ovqati, yorliqlar kuryer yo‘nalishi tartibida chiqadi ¦ A box is one client’s food for one day; labels come in the courier’s route order

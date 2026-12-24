@@ -1147,6 +1147,7 @@ function kNote(u) {
 }
 function vKitchen() {
   const P = S.date, k = kitchenFor(P);
+  S.fzm = new Map();
   const lk = canMarkOn(P) ? '' : ' disabled';
   const tick = (key) => { const kk = skey(key); return `<input type="checkbox" data-act="kdone" data-k="${esc(kk)}"${S.marks.has(`${P}|done|${kk}`) ? ' checked' : ''}${lk} aria-label="Готово">`; };
   let h = `<div class="head"><div><h1>Кухня · ${esc(fdl(P))}</h1><div class="sub">${k.dates.length ? 'Готовим рационы на ' + esc(k.dates.map(fd).join(' и ')) + ' — доставка сегодня 19:00–22:00' : 'По графику сегодня вечером рационы не везём'}</div></div>
@@ -1159,8 +1160,9 @@ function vKitchen() {
   for (const b of k.blocks) {
     const u = b.used.length ? b.used : ['bal'];
     h += `<section class="card"><header><div><h2>Питание на ${esc(fd(b.D))}</h2><div class="small mute">День меню ${b.idx + 1} из 14</div></div><div class="row">${u.map((p) => `<span class="pill">${esc(PL[p].n)} ${b.r[p].length}</span>`).join('')}</div></header>
-    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th>${u.map((p) => `<th class="num hm">${esc(plCol(p))}</th>`).join('')}<th class="num">Порций<span class="hm"> «${PL.bal.s}»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr${m.zam ? ' class="zam"' : ''}><td><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><br>${esc(m.dish)}${m.zam ? `<br><span class="small mute">вместо «${esc(m.zam)}»</span>` : ''}</td>${u.map((p) => `<td class="num hm">${inPlan(p, m.meal) ? m.n[p] : '—'}</td>`).join('')}<td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">${esc(kNote(u))} Фасуйте по весу из техкарт.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
+    ${rcount(b.r) ? `<table class="tbl ktbl"><thead><tr><th>Блюдо</th>${u.map((p) => `<th class="num hm">${esc(plCol(p))}</th>`).join('')}<th class="num">Порций<span class="hm"> «${PL.bal.s}»</span></th><th class="c">Готово</th></tr></thead><tbody>${b.meals.map((m) => `<tr${m.zam ? ' class="zam"' : ''}><td><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><br>${esc(m.dish)}${m.zam ? `<br><span class="small mute">вместо «${esc(m.zam)}»</span>` : ''}</td>${u.map((p) => `<td class="num hm">${inPlan(p, m.meal) ? m.n[p] : '—'}</td>`).join('')}<td class="num big">${m.eq.toFixed(1).replace('.', ',')}</td><td class="c">${tick(m.key)}</td></tr>`).join('')}</tbody></table><p class="note">${esc(kNote(u))} Сколько грамм класть в контейнер каждого рациона — ниже, в фасовке по весу.</p>` : '<p class="mute">На этот день рационов нет.</p>'}
     ${b.excl.length ? `<div class="warnbox">${b.excl.map((x) => `<b>${esc(x.name)}</b> (${esc(x.plan)}) — ${esc(exclTxt(x))}`).join('<br>')}</div>` : ''}</section>`;
+    h += fzCard(b);
   }
   if (!k.blocks.length) h += '<div class="empty">Сегодня готовить нечего: рационов по графику нет.</div>';
   const n = S.ui.kdays, list = ingFor(P, n), total = sum(list, (x) => x.kg * x.price);
@@ -1170,6 +1172,60 @@ function vKitchen() {
   h += `<details class="card noprint"><summary><b>Меню на 14 дней и себестоимость порции «${PL.bal.n}»</b></summary>${S.data.menu.days.map((d, i) => `<h3 class="mt">День ${i + 1} · ${money(sum(d, (m) => dishCost(m[2])))}</h3><ul class="list">${d.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])}</span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>`).join('')}
   ${bk.length ? `<h3 class="mt">Запасные блюда для замены</h3><ul class="list">${bk.map((m) => `<li><span class="sp"><span class="mute">${esc(m[0])}:</span> ${esc(m[1])} <span class="small mute">· ${esc(m[2].map(([n, g]) => n + ' ' + g).join(', '))}</span></span><span class="num small">${money(dishCost(m[2]))}</span></li>`).join('')}</ul>` : ''}</details>`;
   return h;
+}
+
+/* ================= Фасовка по весу ================= */
+// Повар взвешивает готовое (кастрюлю гарнира, противень мяса, миску салата), программа делит вес по рационам:
+// в контейнер рациона идёт вес × множитель рациона ÷ «Порций Balance» этого блюда (сумма множителей всех контейнеров).
+// Граммы округляем вниз, чтобы последнему контейнеру точно хватило; остаток показываем.
+// Введённые веса хранятся в браузере повара (localStorage) три дня: экран может перерисоваться, телефон — уснуть.
+const FZ_LS = 'rt-fz', FZ_NEW = () => ({ n: '', w: '', t: '' });
+function fzAll() {
+  if (!S.ui.fz) { try { S.ui.fz = JSON.parse(localStorage.getItem(FZ_LS) || '{}') || {}; } catch (_) { S.ui.fz = {}; } }
+  return S.ui.fz;
+}
+function fzStore() {
+  const lim = addD(S.data.today, -3), o = {};
+  for (const [k, v] of Object.entries(fzAll())) if (k.slice(0, 10) >= lim) o[k] = v;
+  S.ui.fz = o;
+  try { localStorage.setItem(FZ_LS, JSON.stringify(o)); } catch (_) { /* приватный режим браузера — веса просто не запомнятся */ }
+}
+const fzParts = (k) => (fzAll()[k] || [FZ_NEW()]).map((x) => ({ ...x }));
+/** Граммы на контейнер каждого рациона из готового веса w. */
+function fzSplit(m, w) {
+  const rows = PK.filter((p) => m.n[p] > 0).map((p) => ({ p, n: m.n[p], g: m.eq > 0 ? Math.floor((w * kOf(p)) / m.eq) : 0 }));
+  return { rows, left: w > 0 ? w - sum(rows, (r) => r.n * r.g) : 0 };
+}
+function fzOut(m, x) {
+  const t = num(x.t), w = Math.max(0, num(x.w) - t), { rows, left } = fzSplit(m, w);
+  const tip = !num(x.w) ? 'Введите вес — граммы появятся сразу.'
+    : !w ? 'Посуда весит не меньше, чем всё вместе, — проверьте вес.'
+      : (t ? `Без посуды ${nf(w)} г. ` : '') + (left > 0 ? `Останется ${nf(left)} г — добавьте понемногу в любые контейнеры.` : 'Разложится ровно, без остатка.');
+  // до взвешивания — только сколько контейнеров какого рациона, одной строкой: так блок короче
+  if (!w) return `<div class="row">${rows.map((r) => `<span class="pill">${esc(PL[r.p].s)} ${r.n}</span>`).join('')}</div><p class="small mute">${tip}</p>`;
+  return `<div class="fz-rows">${rows.map((r) => `<div class="fz-r"><span class="fz-pl">${esc(PL[r.p].s)}</span><span class="mute">${r.n} ${plural(r.n, 'контейнер', 'контейнера', 'контейнеров')}</span><b class="num">по ${nf(r.g)} г</b></div>`).join('')}</div><p class="small mute">${tip}</p>`;
+}
+function fzCard(b) {
+  const ms = b.meals.filter((m) => m.eq > 0);
+  if (!ms.length) return '';
+  const inp = (m, i, f, x) => `<input name="fz_${f}" inputmode="numeric" autocomplete="off" data-fz="${esc(m.key)}" data-i="${i}" data-f="${f}" value="${esc(x[f])}" placeholder="0">`;
+  return `<section class="card fz"><header><div><h2>Фасовка по весу · ${esc(fd(b.D))}</h2><div class="small mute">Взвесьте готовое — программа скажет, сколько грамм класть в контейнер каждого рациона. Блюдо из нескольких частей (гарнир, мясо, салат) взвешивайте по частям.</div></div></header>
+    ${ms.map((m) => {
+      S.fzm.set(m.key, m);
+      const ps = fzParts(m.key), many = ps.length > 1;
+      return `<div class="fz-d"><div class="fz-h"><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><b>${esc(m.dish)}</b></div>
+      ${ps.map((x, i) => `<div class="fz-p">${many ? `<div class="fz-n"><input data-fz="${esc(m.key)}" data-i="${i}" data-f="n" value="${esc(x.n)}" maxlength="40" autocomplete="off" placeholder="Что взвесили: гарнир, мясо, соус…" aria-label="Что взвесили"><button class="btn mini noprint" data-act="fzdel" data-k="${esc(m.key)}" data-i="${i}" aria-label="Убрать эту часть">${ic('x', 's')}</button></div>` : ''}
+        <div class="fz-in"><label class="f">Готовое, г${inp(m, i, 'w', x)}</label><label class="f">Посуда, г${inp(m, i, 't', x)}</label></div>
+        <div class="fz-out">${fzOut(m, x)}</div></div>`).join('')}
+      <button class="btn sm noprint" data-act="fzadd" data-k="${esc(m.key)}">${ic('plus', 's')}Ещё часть блюда</button></div>`;
+    }).join('')}</section>`;
+}
+function fzInput(t) {
+  const k = t.dataset.fz, i = +t.dataset.i, ps = fzParts(k);
+  if (!ps[i]) return;
+  ps[i][t.dataset.f] = t.value; fzAll()[k] = ps; fzStore();
+  const m = S.fzm && S.fzm.get(k), out = t.closest('.fz-p') && t.closest('.fz-p').querySelector('.fz-out');
+  if (m && out && t.dataset.f !== 'n') out.innerHTML = fzOut(m, ps[i]);
 }
 
 /* ================= Наклейки для термопринтера ================= */
@@ -2033,6 +2089,13 @@ document.addEventListener('click', async (e) => {
     case 'paynote': { const s = S.subs.get(id); if (!s) break; await share(payNoteText(id)); await act('POST', '/api/reminders', { client_id: s.client_id, kind: 'pay', ref_id: id }); break; }
     case 'subcsv': subsCsv(); break;
     case 'kdays': S.ui.kdays = +k; render(true); break;
+    case 'fzadd': {
+      const ps = fzParts(k); ps.push(FZ_NEW()); fzAll()[k] = ps; fzStore(); render(true);
+      const ins = [...document.querySelectorAll('input[data-fz][data-f=n]')].filter((x) => x.dataset.fz === k);
+      if (ins.length) ins[ins.length - 1].focus();
+      break;
+    }
+    case 'fzdel': { const ps = fzParts(k).filter((_, j) => j !== +el.dataset.i); fzAll()[k] = ps.length ? ps : [FZ_NEW()]; fzStore(); render(true); break; }
     case 'mshift': { let y = +S.ui.month.slice(0, 4), m = +S.ui.month.slice(5, 7) + +el.dataset.n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.ui.month = y + '-' + pad(m); render(true); break; }
     case 'client': clientForm(id); break;
     case 'openclient': openClient(id); break;
@@ -2146,7 +2209,7 @@ document.addEventListener('paste', (e) => { const t = e.target; if (t.matches &&
 document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
 document.addEventListener('focusout', (e) => { if (!S.painting && $('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });
 /** Поля сумм и чисел с тысячами: пробелы между разрядами ставятся сами, курсор остаётся после той же цифры. */
-const GROUPED = /^(amount|price|total|courierRate|p_.+|ing_.+|k_.+)$/;
+const GROUPED = /^(amount|price|total|courierRate|p_.+|ing_.+|k_.+|fz_[wt])$/;
 function groupDigits(el) {
   const v = el.value, pos = el.selectionStart == null ? v.length : el.selectionStart;
   const before = v.slice(0, pos).replace(/\D/g, '').length;
@@ -2161,6 +2224,7 @@ function groupDigits(el) {
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.tagName === 'INPUT' && t.getAttribute('inputmode') === 'numeric' && GROUPED.test(t.name)) groupDigits(t);
+  if (t.dataset && t.dataset.fz) { fzInput(t); return; }
   if (t.id === 'csearch') { S.ui.q = t.value; render(true); return; }
   if (t.id === 'ssearch') { S.ui.sq = t.value; render(true); return; }
   if (t.closest('[data-form=cfg]')) { S.dirty = true; if (/^(w|dv)_\d$/.test(t.name)) dlvRefresh(t.closest('form')); }

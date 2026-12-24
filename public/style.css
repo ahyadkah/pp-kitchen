@@ -479,6 +479,26 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .swi input{margin-top:1px}
 .swi:has(input:disabled){opacity:.55;cursor:default}
 .ktbl tr.zam td{background:var(--amber-soft)}
+/* фасовка по весу (1.63.0): повар вводит вес готового — граммы на контейнер каждого рациона */
+.fz-d{padding:16px 0;border-top:1px solid var(--line)}
+.fz>header+.fz-d{margin-top:12px}
+.fz-h{display:grid;gap:2px;margin-bottom:10px}
+.fz-h b{font-size:16px;line-height:1.3}
+.fz-p+.fz-p{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.fz-n{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.fz-n input{height:40px;font-size:15px;font-weight:600}
+.fz-n .btn{flex:none;width:40px;height:40px;padding:0;justify-content:center}
+.fz-in{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;max-width:420px}
+.fz-in input{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.fz-out{margin-top:10px}
+.fz-rows{display:grid;gap:6px;max-width:420px}
+.fz-r{display:grid;grid-template-columns:minmax(76px,auto) 1fr auto;gap:10px;align-items:baseline;padding:8px 12px;border-radius:12px;background:var(--soft)}
+.fz-pl{font-weight:700}
+.fz-r .mute{font-size:14px}
+.fz-r b{font-size:18px;white-space:nowrap}
+.fz-out p{margin-top:8px}
+.fz-d>.btn{margin-top:12px}
+@media print{.fz-in input{border:0;padding:0;height:auto}.fz-r{background:none;border-bottom:1px solid #ccc;border-radius:0}}
 @media (min-width:641px){.kc-plans{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (max-width:640px){.kc-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
