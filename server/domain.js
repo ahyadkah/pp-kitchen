@@ -722,9 +722,12 @@ function setDelivery(me, body) {
     // (исправление старых отметок задним числом уведомлений не шлёт)
     if (s && status === 'ok' && cur.status !== 'ok' && bag.days && date >= time.addDays(time.today(), -1)) {
       const c = cfg(), ds = eatDaysOf(s, c), got = ds.filter((d) => eveOfSub(s, d, c) === date), left = ds.filter((d) => { const E = eveOfSub(s, d, c); return E && E > date; }).length;
-      notices.notify(s.client_id, { kind: 'delivered', ref: `${s.id}|${date}`, title: 'Питание доставлено',
-        body: `Привезли «${PLAN_N[s.plan] || ''}» на ${daysTxt(got)}.${left ? ` Осталось доставить ${left} ${left === 1 ? 'день' : left < 5 ? 'дня' : 'дней'}.` : ' Это последняя доставка по подписке.'} Приятного аппетита!` });
+      // push — через 15 секунд: курьер успевает нажать «Вернуть», если отметил не тот адрес (запись в кабинете — сразу)
+      notices.notifyLater(s.client_id, { kind: 'delivered', ref: `${s.id}|${date}`, title: 'Питание доставлено',
+        body: `Привезли «${PLAN_N[s.plan] || ''}» на ${daysTxt(got)}.${left ? ` Осталось доставить ${left} ${left === 1 ? 'день' : left < 5 ? 'дня' : 'дней'}.` : ' Это последняя доставка по подписке.'} Приятного аппетита!` }, Math.max(0, Number(process.env.PP_UNDO_PUSH_MS || 15000)));
     }
+    // отметку «доставлено» сняли («Вернуть» или исправление) — уведомление о доставке убираем, а неотправленный push отменяем
+    if (s && cur.status === 'ok' && status !== 'ok') notices.retract(s.client_id, 'delivered', `${s.id}|${date}`);
     return { ok: true, days: bag.days, meals: bag.meals };
   });
 }
@@ -750,12 +753,17 @@ function setMark(me, body) {
   roles(me, ['cook']);
   const date = V.date(body, 'date', { label: 'Дата' });
   todayOnly(me, date);
-  const type = V.oneOf(body, 'type', ['done', 'bought'], { label: 'Тип' });
-  const key = str(body, 'key', 'Ключ', 160, 1);
+  // done — блюдо готово, bought — продукт куплен, pack — контейнер разложен и закрыт (1.65.0; «все» шлёт сразу несколько ключей)
+  const type = V.oneOf(body, 'type', ['done', 'bought', 'pack'], { label: 'Тип' });
+  const keys = type === 'pack' && Array.isArray(body.keys) ? body.keys : [body.key];
+  if (!keys.length || keys.length > 60) throw err.validation('Ключ: от 1 до 60');
+  const list = keys.map((k) => str({ k }, 'k', 'Ключ', 160, 1));
   const on = V.bool(body, 'on', true);
   return db.tx(() => {
-    if (on) db.run('INSERT OR REPLACE INTO kitchen_marks(date, type, key, staff_id, updated_at) VALUES (?,?,?,?,?)', date, type, key, me.id, now());
-    else db.run('DELETE FROM kitchen_marks WHERE date = ? AND type = ? AND key = ?', date, type, key);
+    for (const key of list) {
+      if (on) db.run('INSERT OR REPLACE INTO kitchen_marks(date, type, key, staff_id, updated_at) VALUES (?,?,?,?,?)', date, type, key, me.id, now());
+      else db.run('DELETE FROM kitchen_marks WHERE date = ? AND type = ? AND key = ?', date, type, key);
+    }
     bump(); return { ok: true };
   });
 }

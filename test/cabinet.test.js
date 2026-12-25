@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 process.env.PP_SETUP_TOKEN = 'test-setup-code-123';
 process.env.PP_SCRYPT_N = '1024';
 process.env.PP_QUIET = '1';
+process.env.PP_UNDO_PUSH_MS = '200'; // push о доставке уходит не сразу — курьер успевает нажать «Вернуть» (в программе 15 с)
 process.env.PP_PUSH_TEST_HOSTS = '127.0.0.1';
 for (const k of ['PP_SMS_EMAIL', 'PP_SMS_PASSWORD', 'PP_PAYME_ID', 'PP_PAYME_KEY', 'PP_CLICK_SERVICE_ID', 'PP_CLICK_MERCHANT_ID', 'PP_CLICK_SECRET', 'PP_CANONICAL_HOST']) delete process.env[k];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-cab-'));
@@ -408,8 +409,16 @@ test('push: подписка браузера, шифрование и подп�
   // уведомление о доставке тоже приходит push-ем
   const before = got.length;
   await owner('POST', '/api/deliveries', { date: '2027-02-10', kind: 'ev', ref_id: subId, status: 'ok' });
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 500));
   assert.equal(got.length, before + 1);
+  // «Вернуть» сразу после отметки: push не уходит, уведомление из кабинета убирается
+  const b2 = got.length;
+  await owner('POST', '/api/deliveries', { date: '2027-02-11', kind: 'ev', ref_id: subId, status: 'ok' });
+  assert.equal(db.get("SELECT count(*) AS n FROM notices WHERE kind = 'delivered' AND ref = ?", `${subId}|2027-02-11`).n, 1);
+  await owner('POST', '/api/deliveries', { date: '2027-02-11', kind: 'ev', ref_id: subId, status: '' });
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(got.length, b2);
+  assert.equal(db.get("SELECT count(*) AS n FROM notices WHERE kind = 'delivered' AND ref = ?", `${subId}|2027-02-11`).n, 0);
   // подписка устарела (410) — удаляется
   ps.removeAllListeners('request');
   ps.on('request', (rq, rs) => { rq.resume(); rq.on('end', () => { rs.writeHead(410); rs.end(); }); });

@@ -59,4 +59,23 @@ function notify(clientId, n) {
   return row;
 }
 
-module.exports = { add, deliver, notify, pushTo, setLog };
+/** Записать сразу, а push отправить через ms: до этого его можно отменить через retract (курьер нажал «Вернуть»). */
+const later = new Map();
+function notifyLater(clientId, n, ms) {
+  const row = add(clientId, n);
+  if (!row) return null;
+  const k = `${clientId}|${n.kind}|${n.ref}`;
+  clearTimeout(later.get(k));
+  const t = setTimeout(() => { later.delete(k); deliver(row).catch((e) => log('Push: ' + (e && e.message))); }, ms);
+  if (t.unref) t.unref();
+  later.set(k, t);
+  return row;
+}
+/** Убрать уведомление из кабинета и отменить push, если он ещё не ушёл. */
+function retract(clientId, kind, ref) {
+  const k = `${clientId}|${kind}|${ref}`;
+  if (later.has(k)) { clearTimeout(later.get(k)); later.delete(k); }
+  db.run('DELETE FROM notices WHERE client_id = ? AND kind = ? AND ref = ?', clientId, kind, ref);
+}
+
+module.exports = { add, deliver, notify, notifyLater, pushTo, retract, setLog };

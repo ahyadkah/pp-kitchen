@@ -71,6 +71,17 @@ test('главная страница по-русски: рационы, цен�
     assert.equal((m[2].match(/<i/g) || []).length, n, `${cls}: точек`);
   }
   assert.equal((r.body.match(/<div class="gal car">(?:<div class="ph"><img [^>]*alt="[^"]+"[^>]*><\/div>){3}<\/div>/g) || []).length, 1, 'лента фото с подписями');
+  // 1.65.0: подбор по шагам (без скрипта форма целиком) и «Рацион на день» — рисунок Hairline
+  for (const n of [1, 2, 3]) assert.match(r.body, new RegExp(`data-step="${n}"`), `шаг ${n}`);
+  assert.match(r.body, /<div class="wiz-top wide" hidden>/);
+  assert.ok(!/name="meals" value="[^"]*"[^>]*type="radio"/.test(r.body), 'выбора «Что привозить» больше нет');
+  const steps = JSON.parse(r.body.match(/data-steps="([^"]+)"/)[1].replace(/&quot;/g, '"'));
+  assert.deepEqual(steps, ['Шаг 1 из 3', 'Шаг 2 из 3', 'Шаг 3 из 3']);
+  const tray = JSON.parse(r.body.match(/data-tray="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  assert.equal(tray.meals.length, 5); assert.match(tray.meals[2], /^Обед · ≈ \d+ ккал/);
+  for (const f of ['hairline.js', 'tray.js']) assert.match(r.body, new RegExp(`<script src="/site/${f.replace('.', '\\.')}\\?v=\\w+" defer></script>`));
+  assert.match(r.body, /<script type="module" src="\/site\/ratsion\.js\?v=\w+"><\/script>/);
+  for (const f of ['hairline.js', 'tray.js', 'ratsion.js']) assert.equal((await get(`/site/${f}`)).status, 200, f);
   // онлайн-оплаты нет — честно пишем, что оформляем по телефону
   assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
   assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-food\.uz\/uz"/);
@@ -161,9 +172,10 @@ test('подбор рациона: запрос со страницы и обы�
   const page = await get('/?goal=gain&meals=full');
   assert.match(page.body, /Вам подходит/);
   assert.match(page.body, /<input type="radio" name="goal" value="gain" checked>/);
-  // «Что привозить» — только «Весь день, 4–5 приёмов», он и выбран
-  assert.match(page.body, /<input type="radio" name="meals" value="full" checked>/);
+  // «Что привозить» убрано (1.65.0): рацион на весь день — скрытым полем; ответ уже есть — подбор открывается на последнем шаге
+  assert.match(page.body, /<input type="hidden" name="meals" value="full">/);
   assert.equal((page.body.match(/name="meals"/g) || []).length, 1);
+  assert.match(page.body, /data-start="2"/);
 });
 
 test('адреса сайта: www, кабинет, файлы, robots, sitemap, проверка здоровья', async () => {

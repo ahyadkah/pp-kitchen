@@ -501,7 +501,16 @@ function alertCount() {
   return n;
 }
 let tt = 0;
-function toast(t) { const el = $('#toast'); if (!el) return; el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2800); }
+function toast(t) { const el = $('#toast'); if (!el) return; el.classList.remove('act'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2800); }
+/** Сообщение с кнопкой, например «Вернуть» (1.65.0): держится ms, кнопку можно нажать, пока сообщение видно. */
+function toastAct(t, label, fn, ms = 8000) {
+  const el = $('#toast'); if (!el) return;
+  const sp = document.createElement('span'), b = document.createElement('button');
+  sp.textContent = t; b.type = 'button'; b.className = 'toast-b'; b.textContent = label;
+  b.addEventListener('click', () => { clearTimeout(tt); el.classList.remove('show', 'act'); fn(); });
+  el.replaceChildren(sp, b); el.classList.add('show', 'act');
+  clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show', 'act'), ms);
+}
 /** Две колонки карточек: на компьютере рядом, на телефоне друг под другом. */
 const cols = (L, R) => (!L.length && !R.length ? '' : !L.length || !R.length ? `<div class="stack">${[...L, ...R].join('')}</div>` : `<div class="cols"><div class="stack">${L.join('')}</div><div class="stack">${R.join('')}</div></div>`);
 const card = (title, body, extra = '') => `<section class="card"><header><h2>${esc(title)}</h2>${extra}</header>${body}</section>`;
@@ -1239,7 +1248,8 @@ function fzDish(m) {
   const st = fzSt(m.key), norm = fzNorm(m), k = esc(m.key), mood = fzMood(m, st), more = mood.any;
   const tot = sum([...norm.values()], (g) => g), main = [...norm.keys()].filter((n) => norm.get(n) >= tot * 0.04); // в выбор части — без масла, специй, зелени
   const inp = (i, f, x) => `<input name="fz_${f}" inputmode="numeric" autocomplete="off" data-fz="${k}" data-i="${i}" data-f="${f}" value="${esc(x[f])}" placeholder="0">`;
-  return `<div class="fz-d"><div class="fz-h"><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><b>${esc(m.dish)}</b></div>
+  const pk = fzPack(m), lk = canMarkOn(S.date) ? '' : ' disabled', open = (S.ui.fzOpen || {})[m.key] ?? !pk.full;
+  return `<div class="fz-d${pk.full ? ' packed' : ''}${S.fzJust === m.key ? ' just' : ''}${open ? '' : ' shut'}"><button type="button" class="fz-h" data-act="fzopen" data-k="${k}" aria-expanded="${open}"><span class="fz-ht"><span class="small mute">${esc(m.meal)}${m.zam ? ' · замена' : ''}</span><b>${esc(m.dish)}</b></span><span class="fz-c2 num">${pk.on}/${pk.total}</span><span class="fz-ok" aria-hidden="true">${ic('check', 's')}</span>${ic('down', 's gch')}</button><div class="fz-body">
     <details class="fz-a"${more ? ' open' : ''}><summary><span class="fz-st">1. Сколько заложили</span><span class="pill${mood.warn ? ' warn' : ''}">${mood.txt}</span></summary>
       <table class="tbl fz-at"><thead><tr><th>Продукт</th><th class="num">Норма, г</th><th class="num">Заложили, г</th></tr></thead><tbody>${[...norm].map(([n, g]) => `<tr><td>${esc(n)}</td><td class="num mute">${nf(g)}</td><td class="num"><input name="fz_a" inputmode="numeric" autocomplete="off" data-fza="${k}" data-ing="${esc(n)}" value="${esc(st.a[n] || '')}" aria-label="Заложили, г"></td></tr>`).join('')}</tbody></table>
       <p class="small mute">Пусто — заложили ровно по норме. Положили больше — впишите сколько: лишнее программа оставит в запас, а в контейнеры пойдёт ровно по техкарте.</p></details>
@@ -1247,13 +1257,25 @@ function fzDish(m) {
     ${st.parts.map((x, i) => `<div class="fz-p"><div class="fz-s"><span class="small mute">Что взвесили:</span>${fzChip(k, i, '', 'всё блюдо', !x.s.length)}${main.map((n) => fzChip(k, i, n, n, x.s.includes(n))).join('')}${st.parts.length > 1 ? `<button class="btn mini noprint" data-act="fzdel" data-k="${k}" data-i="${i}" aria-label="Убрать эту часть">${ic('x', 's')}</button>` : ''}</div>
       <div class="fz-in"><label class="f">Готовое, г${inp(i, 'w', x)}</label><label class="f">Посуда, г${inp(i, 't', x)}</label></div>
       <div class="fz-out">${fzOut(m, st, i)}</div></div>`).join('')}
-    <button class="btn sm noprint" data-act="fzadd" data-k="${k}">${ic('plus', 's')}Ещё часть блюда</button></div>`;
+    <button class="btn sm noprint" data-act="fzadd" data-k="${k}">${ic('plus', 's')}Ещё часть блюда</button>
+    <div class="fz-st fz-st3">3. Разложите по контейнерам</div>
+    <div class="fz-pk">${pk.rows.map((r) => `<div class="fz-pr"><span class="fz-pl">${esc(PL[r.p].s)}</span><span class="fz-bx">${r.keys.map((key, i) => { const on = S.marks.has(`${S.date}|pack|${key}`); return `<button type="button" class="fz-b${on ? ' on' : ''}" data-act="fzbox" data-k="${esc(key)}" aria-pressed="${on}" aria-label="${esc(PL[r.p].s)}: контейнер ${i + 1}"${lk}>${ic('check', 's')}</button>`; }).join('')}${r.n > 1 ? `<button type="button" class="btn mini" data-act="fzall" data-k="${esc(r.keys.join(','))}"${lk}>все</button>` : ''}</span></div>`).join('')}</div>
+    <p class="small mute">Нажимайте на контейнер, когда положили порцию и закрыли крышку. Отметки видят все повара; разложенное блюдо сворачивается.</p></div></div>`;
+}
+/** Контейнеры блюда для отметок фасовки (1.65.0): ключ на каждый контейнер каждого рациона; отметки — на день готовки. */
+function fzPack(m) {
+  const rows = PK.filter((p) => m.n[p] > 0).map((p) => ({ p, n: m.n[p], keys: Array.from({ length: m.n[p] }, (_, i) => `pk_${skey(m.key)}_${p}_${i}`) }));
+  const keys = rows.flatMap((r) => r.keys), on = keys.filter((x) => S.marks.has(`${S.date}|pack|${x}`)).length;
+  return { rows, total: keys.length, on, full: keys.length > 0 && on === keys.length };
 }
 function fzCard(b) {
   const ms = b.meals.filter((m) => m.eq > 0);
   if (!ms.length) return '';
-  return `<section class="card fz"><header><div><h2>Фасовка по весу · ${esc(fd(b.D))}</h2><div class="small mute">Положили каких-то продуктов больше нормы — сначала впишите сколько, лишнее останется в запас. Потом взвесьте готовое: программа скажет, сколько грамм класть в контейнер каждого рациона.</div></div></header>
+  const pks = ms.map(fzPack), on = sum(pks, (x) => x.on), tot = sum(pks, (x) => x.total);
+  const html = `<section class="card fz"><header><div><h2>Фасовка по весу · ${esc(fd(b.D))}</h2><div class="small mute">Положили каких-то продуктов больше нормы — сначала впишите сколько, лишнее останется в запас. Потом взвесьте готовое: программа скажет, сколько грамм класть в контейнер каждого рациона.</div></div></header>
+    <div class="fz-sum"><b>${on} из ${tot} ${plural(tot, 'контейнера', 'контейнеров', 'контейнеров')} разложено</b><div class="progress"><i data-w="${tot ? (on / tot) * 100 : 0}"></i></div></div>
     ${ms.map(fzDish).join('')}</section>`;
+  return html;
 }
 /** Перерисовать одно блюдо, не трогая страницу: не прыгает прокрутка, не закрывается раскрытый шаг 1. */
 function fzRedraw(k, el) {
@@ -1458,22 +1480,43 @@ function vDelivery() {
   const pts = [...new Map(rest.filter((x) => hasGeo(x.c)).map((x) => [x.c.id, x.c])).values()];
   const noGeo = new Set(rest.filter((x) => !hasGeo(x.c)).map((x) => x.c.id)).size;
   const lk = canMarkOn(P) ? '' : ' disabled';
+  // 1.65.0: наверху — следующая остановка (первая по маршруту без отметки), дальше остальные, доставленные — внизу свёрнуты.
+  // Номер у адреса — его место в маршруте, как на наклейке коробки.
+  const card = (x, i, cls) => {
+    const e = dget(P, 'ev', x.s.id), cash = x.s.collect || 0, addr = [x.c.district, x.c.addr].filter(Boolean).join(', '), next = cls === 'next';
+    const okBtn = `<button class="btn${next ? ' pri big' : ' sm'}${e.status === 'ok' ? ' on' : !next ? ' pri' : ''}" data-act="evst" data-id="${x.s.id}" data-k="ok"${lk}>${ic('check', 's')}Доставлено</button>`;
+    return `<div class="stop${cls ? ' ' + cls : ''}${e.status === 'ok' ? ' done' : ''}" data-sid="${x.s.id}"><div class="row"><span class="n">${i + 1}</span><span class="t">${esc(x.c.name)}</span><span class="pill">${PL[x.s.plan].n} · ${x.ds.length} ${plural(x.ds.length, 'день', 'дня', 'дней')}</span>${e.status === 'fail' ? '<span class="pill bad">не доставлено</span>' : ''}</div>
+    <div class="ad">${esc(addr || 'адрес не указан')}${x.c.mark ? ` <span class="mute">· ${esc(x.c.mark)}</span>` : ''}</div>
+    ${x.c.excl ? `<div><span class="pill warn">без: ${esc(x.c.excl)}</span></div>` : ''}${cash ? `<div><b>Взять наличными: ${money(cash)}</b>${e.cash_accepted ? ' <span class="pill ok">принято в кассу</span>' : ''}</div>` : ''}
+    <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(x.c) ? `<a class="btn sm" href="${esc(yRoute(x.c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
+      ${next ? '' : okBtn}<button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail"${lk}>Не дома</button>
+      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted || lk ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}${!hasGeo(x.c) && isOwner() && x.c.id ? `<button class="btn sm" data-act="geosave" data-k="client" data-id="${x.c.id}" data-name="${esc(x.c.name)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div>
+    ${next ? okBtn : ''}<input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"${lk}></div>`;
+  };
+  const all = d.items.map((x, i) => ({ x, i, st: dget(P, 'ev', x.s.id).status }));
+  const nx = all.find((o) => !o.st), todo = all.filter((o) => o.st !== 'ok' && o !== nx), done = all.filter((o) => o.st === 'ok');
   let h = `<div class="head"><div><h1>Доставка · ${esc(fdl(P))}</h1><div class="sub">${d.dates.length ? 'Вечер 19:00–22:00, рационы на ' + esc(d.dates.map(fds).join(' и ')) : 'Вечером по графику доставки нет'}</div></div><div class="row noprint">${pts.length ? `<a class="btn pri" href="${esc(routeAll(pts))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут по ${pts.length} ${plural(pts.length, 'точке', 'точкам', 'точкам')}</a>` : ''}<button class="btn" data-act="copyroute">${ic('copy', 's')}Маршрут текстом</button></div></div>
-  <div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b class="${nf(collect).length > 7 ? 'long' : ''}">${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
+  ${nx ? `<h3 class="dlv-h">Следующая</h3>${card(nx.x, nx.i, 'next')}` : ''}<div class="kpis"><div class="kpi main"><b>${okN}${NB}из${NB}${d.items.length}</b><span>адресов доставлено</span></div><div class="kpi"><b>${sum(d.items, (x) => x.ds.length)}</b><span>рационо-дней в сумках</span></div><div class="kpi"><b class="${nf(collect).length > 7 ? 'long' : ''}">${nf(collect)}</b><span>сум собрать наличными</span></div>${isOwner() || S.me.role === 'courier' ? `<div class="kpi"><b>${nf(d.items.length * c.courierRate)}</b><span>сум курьеру по ${nf(c.courierRate)} за адрес</span></div>` : ''}</div>
   ${d.items.length ? `<div class="progress"><i data-w="${d.items.length ? okN / d.items.length * 100 : 0}"></i></div>` : ''}${lockNote(P)}`;
   h += `<h2 class="mt">Вечер: рационы${noGeo && d.items.length ? ` <span class="small mute">· без точки на карте: ${noGeo}</span>` : ''}</h2>`;
   if (d.items.length > 1) h += `<p class="small mute">${hasGeo(c.kitchen) ? 'Порядок — от кухни к ближайшему адресу, от него к следующему ближайшему; адреса без точки — рядом с той же махаллёй.' : `Порядок — от первого адреса к ближайшему следующему.${isOwner() ? ' Укажите точку кухни в <a href="#settings">Настройках</a> — маршрут начнётся от неё.' : ''}`}</p>`;
   if (!d.items.length) return h + '<div class="empty">Адресов нет.</div>';
-  return h + d.items.map((x, i) => {
-    const e = dget(P, 'ev', x.s.id), cash = x.s.collect || 0, addr = [x.c.district, x.c.addr].filter(Boolean).join(', ');
-    return `<div class="stop${e.status === 'ok' ? ' done' : ''}"><div class="row"><span class="n">${i + 1}</span><span class="t">${esc(x.c.name)}</span><span class="pill">${PL[x.s.plan].n} · ${x.ds.length} ${plural(x.ds.length, 'день', 'дня', 'дней')}</span>${e.status === 'fail' ? '<span class="pill bad">не доставлено</span>' : ''}</div>
-    <div>${esc(addr || 'адрес не указан')}${x.c.mark ? ` <span class="mute">· ${esc(x.c.mark)}</span>` : ''}</div>
-    ${x.c.excl ? `<div><span class="pill warn">без: ${esc(x.c.excl)}</span></div>` : ''}${cash ? `<div><b>Взять наличными: ${money(cash)}</b>${e.cash_accepted ? ' <span class="pill ok">принято в кассу</span>' : ''}</div>` : ''}
-    <div class="acts">${x.c.phone ? `<a class="btn sm" href="${esc(telHref(x.c.phone))}">${ic('phone', 's')}Позвонить</a>` : ''}${hasGeo(x.c) ? `<a class="btn sm" href="${esc(yRoute(x.c))}" target="_blank" rel="noopener">${ic('route', 's')}Маршрут</a>` : addr ? `<a class="btn sm" href="${esc(mapHref(addr))}" target="_blank" rel="noopener">${ic('pin', 's')}Карта</a>` : ''}
-      <button class="btn sm${e.status === 'ok' ? ' on' : ' pri'}" data-act="evst" data-id="${x.s.id}" data-k="ok"${lk}>${ic('check', 's')}Доставлено</button><button class="btn sm${e.status === 'fail' ? ' on' : ''}" data-act="evst" data-id="${x.s.id}" data-k="fail"${lk}>Не дома</button>
-      ${cash ? `<button class="btn sm${e.cash ? ' on' : ''}" data-act="evcash" data-id="${x.s.id}" data-k="${cash}"${e.cash_accepted || lk ? ' disabled' : ''}>${e.cash ? 'Деньги у меня' : 'Получил ' + nf(cash)}</button>` : ''}${!hasGeo(x.c) && isOwner() && x.c.id ? `<button class="btn sm" data-act="geosave" data-k="client" data-id="${x.c.id}" data-name="${esc(x.c.name)}">${ic('target', 's')}Я здесь — запомнить точку</button>` : ''}</div>
-    <input data-act="evnote" data-id="${x.s.id}" value="${esc(e.note)}" placeholder="Комментарий для владельца" aria-label="Комментарий"${lk}></div>`;
-  }).join('');
+  if (nx) { /* следующая — уже наверху, под заголовком */ } else if (todo.length) h += '<p class="small mute dlv-h">Все адреса отмечены. Где не застали — позвоните и отметьте ещё раз.</p>';
+  else h += '<div class="empty small">Все адреса доставлены — спасибо!</div>';
+  if (todo.length) h += `<h3 class="dlv-h">${nx ? 'Дальше' : 'Не доставлено'} · ${todo.length}</h3>${todo.map((o) => card(o.x, o.i, '')).join('')}`;
+  if (done.length) h += `<details class="dlv-done"${S.ui.dlvDone ? ' open' : ''}><summary><span>Доставлено · ${done.length}</span>${ic('down', 's gch')}</summary>${done.map((o) => card(o.x, o.i, '')).join('')}</details>`;
+  return h;
+}
+/** Где стояли карточки адресов до отметки: после перерисовки каждая плавно едет на новое место (1.65.0). */
+const stopRects = () => new Map([...document.querySelectorAll('.stop[data-sid]')].map((el) => [el.dataset.sid, el.getBoundingClientRect()]));
+function stopFlip(old) {
+  if (!old || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of document.querySelectorAll('.stop[data-sid]')) {
+    const o = old.get(el.dataset.sid), n = el.getBoundingClientRect();
+    if (!o || !n.height) continue;
+    const dy = o.top - n.top;
+    if (Math.abs(dy) > 2) el.animate([{ translate: `0 ${dy}px` }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
 
 /* ================= Деньги ================= */
@@ -2164,6 +2207,17 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'fzdel': { const st = fzSt(k); st.parts = st.parts.filter((_, j) => j !== +el.dataset.i); if (!st.parts.length) st.parts = [FZ_PART()]; fzPut(k, st); fzRedraw(k, el); break; }
+    case 'fzopen': { const d = el.closest('.fz-d'), open = d.classList.contains('shut'); S.ui.fzOpen = { ...(S.ui.fzOpen || {}), [k]: open }; d.classList.toggle('shut', !open); el.setAttribute('aria-expanded', open); break; }
+    case 'fzbox': case 'fzall': {
+      // отметка сразу на экране, потом на сервер; блюдо, где разложены все контейнеры, сворачивается с галочкой
+      const keys = a === 'fzall' ? k.split(',') : [k], on = a === 'fzall' ? true : !S.marks.has(`${S.date}|pack|${k}`);
+      for (const x of keys) { if (on) S.marks.add(`${S.date}|pack|${x}`); else S.marks.delete(`${S.date}|pack|${x}`); }
+      const dk = (el.closest('.fz-d') && el.closest('.fz-d').querySelector('[data-act=fzopen]').dataset.k) || '', m = S.fzm && S.fzm.get(dk);
+      if (m && fzPack(m).full) { S.fzJust = dk; if (S.ui.fzOpen) delete S.ui.fzOpen[dk]; }
+      render(true); S.fzJust = null;
+      await act('POST', '/api/kitchen/mark', { date: S.date, type: 'pack', keys, on });
+      break;
+    }
     case 'fzsel': {
       const st = fzSt(k), x = st.parts[+el.dataset.i], n = el.dataset.ing;
       if (!x) break;
@@ -2238,14 +2292,18 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'evst': {
-      const cur = dget(S.date, 'ev', id).status, r = await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, status: cur === k ? '' : k });
-      // сервер посчитал, что было в сумке: показываем, сколько дней питания ушло клиенту
+      const cur = dget(S.date, 'ev', id).status, D0 = S.date, old = stopRects();
+      const r = await act('POST', '/api/deliveries', { date: D0, kind: 'ev', ref_id: id, status: cur === k ? '' : k });
+      if (r && S.view === 'delivery') { render(true); stopFlip(old); }
+      // сервер посчитал, что было в сумке: показываем, сколько дней питания ушло клиенту; 8 секунд можно вернуть
       if (r && k === 'ok' && cur !== 'ok') {
-        const d = courierFor(S.date), all = d.items.length && d.items.every((x) => dget(S.date, 'ev', x.s.id).status === 'ok');
+        const d = courierFor(D0), all = d.items.length && d.items.every((x) => dget(D0, 'ev', x.s.id).status === 'ok');
+        const who = ((S.subs.get(id) && S.clients.get(S.subs.get(id).client_id)) || {}).name || '';
+        const undo = async () => { const o2 = stopRects(); if (await act('POST', '/api/deliveries', { date: D0, kind: 'ev', ref_id: id, status: '' })) { if (S.view === 'delivery') { render(true); stopFlip(o2); } toast('Отметка снята'); } };
         // последний адрес вечера — маленький праздник, один раз за вечер на этом телефоне
-        const key = 'rt_dlv_done_' + S.date;
-        if (all && S.view === 'delivery' && !lsGetSafe(key)) { lsSetSafe(key, '1'); toast('Все адреса доставлены — спасибо!'); if (window.RtFx) RtFx.celebrate($('.kpi.main') || document.body, 36); }
-        else toast(r.days ? `Доставлено: ${dn(r.days)} питания` : 'Отмечено: доставлено');
+        const key = 'rt_dlv_done_' + D0;
+        if (all && S.view === 'delivery' && !lsGetSafe(key)) { lsSetSafe(key, '1'); toastAct('Все адреса доставлены — спасибо!', 'Вернуть', undo); if (window.RtFx) RtFx.celebrate($('.kpi.main') || document.body, 36); }
+        else toastAct(`${who ? who.split(' ')[0] + ': ' : ''}${r.days ? `доставлено ${dn(r.days)} питания` : 'доставлено'}`, 'Вернуть', undo);
       }
       break;
     }
@@ -2279,6 +2337,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('focusin', () => { S.tif = false; });
+document.addEventListener('toggle', (e) => { const t = e.target; if (t.matches && t.matches('details.dlv-done')) S.ui.dlvDone = t.open; }, true);
 document.addEventListener('paste', (e) => { const t = e.target; if (t.matches && t.matches('[data-geo-paste]')) setTimeout(() => geoParse(t.closest('[data-geo]'), t), 0); });
 document.addEventListener('keydown', (e) => { const t = e.target; if (e.key === 'Enter' && t.matches && t.matches('[data-geo-paste]')) { e.preventDefault(); geoParse(t.closest('[data-geo]'), t); } });
 document.addEventListener('focusout', (e) => { if (!S.painting && $('.content') && $('.content').contains(e.target)) setTimeout(() => render(), 0); });

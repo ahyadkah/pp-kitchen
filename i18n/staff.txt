@@ -1004,3 +1004,25 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Точнее — взвесить продукт с запасом отдельно: нажмите его название выше и добавьте ещё часть для остального. ¦ Aniqroq bo‘lishi uchun — zaxira bilan solingan mahsulotni alohida torting: yuqorida uning nomini bosing va qolgani uchun yana bir qism qo‘shing. ¦ For more accuracy, weigh the product with extra separately: tap its name above and add another part for the rest.
 Точка кухни сохранена — вечерний маршрут курьера начнётся от неё ¦ Oshxona nuqtasi saqlandi — kuryerning kechki yo‘nalishi shu yerdan boshlanadi ¦ Kitchen point saved — the courier’s evening route will start from it
 Точка кухни убрана ¦ Oshxona nuqtasi olib tashlandi ¦ Kitchen point removed
+
+# ---------- 1.65.0: курьер — следующая остановка, кухня — отметки фасовки ----------
+Следующая ¦ Keyingisi ¦ Next stop
+Не доставлено ¦ Yetkazilmadi ¦ Not delivered
+не доставлено ¦ yetkazilmadi ¦ not delivered
+Все адреса отмечены. Где не застали — позвоните и отметьте ещё раз. ¦ Barcha manzillar belgilandi. Kimni topa olmagan bo‘lsangiz — qo‘ng‘iroq qiling va yana belgilang. ¦ All addresses are marked. Where nobody was home, call and mark again.
+доставлено {1} день питания ¦ {1} kunlik ovqat yetkazildi ¦ delivered {1} day of meals
+доставлено {1} дня питания ¦ {1} kunlik ovqat yetkazildi ¦ delivered {1} days of meals
+доставлено {1} дней питания ¦ {1} kunlik ovqat yetkazildi ¦ delivered {1} days of meals
+Вернуть ¦ Qaytarish ¦ Undo
+Отметка снята ¦ Belgi olib tashlandi ¦ Mark removed
+{1}. Разложите по контейнерам ¦ {1}. Konteynerlarga joylang ¦ {1}. Pack into containers
+Нажимайте на контейнер, когда положили порцию и закрыли крышку. Отметки видят все повара; разложенное блюдо сворачивается. ¦ Porsiyani solib, qopqog‘ini yopgach, konteynerni bosing. Belgilarni barcha oshpazlar ko‘radi; joylangan taom yig‘iladi. ¦ Tap a container once its portion is in and the lid is closed. All cooks see the marks; a packed dish folds away.
+Нажимайте на контейнер, когда положили порцию и закрыли крышку. ¦ Porsiyani solib, qopqog‘ini yopgach, konteynerni bosing. ¦ Tap a container once its portion is in and the lid is closed.
+Отметки видят все повара; разложенное блюдо сворачивается. ¦ Belgilarni barcha oshpazlar ko‘radi; joylangan taom yig‘iladi. ¦ All cooks see the marks; a packed dish folds away.
+контейнер {1} ¦ {1}-konteyner ¦ container {1}
+все ¦ hammasi ¦ all
+{1} из {2} контейнера разложено ¦ {2} ta konteynerdan {1} tasi joylandi ¦ {1} of {2} containers packed
+{1} из {2} контейнеров разложено ¦ {2} ta konteynerdan {1} tasi joylandi ¦ {1} of {2} containers packed
+Порядок — от первого адреса к ближайшему следующему. ¦ Tartib — birinchi manzildan eng yaqin keyingisiga. ¦ Order: from the first address to the nearest next one.
+Укажите точку кухни в ¦ Oshxona nuqtasini ko‘rsating: ¦ Set the kitchen point in
+— маршрут начнётся от неё. ¦ — yo‘nalish shu yerdan boshlanadi. ¦ — the route will start from it.

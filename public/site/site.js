@@ -18,6 +18,44 @@
 })();
 (function () {
   'use strict';
+  // подбор рациона по шагам (1.65.0): цель → о себе → активность → ответ; без скрипта форма видна целиком
+  const form = document.querySelector('form[data-pick]');
+  if (!form) return;
+  const steps = [...form.querySelectorAll('[data-step]')], top = form.querySelector('.wiz-top');
+  if (steps.length !== 3 || !top) return;
+  const bars = [...top.querySelectorAll('.wiz-bar i')], nEl = top.querySelector('[data-wiz-n]'), back = top.querySelector('[data-wiz-back]');
+  let labels = [];
+  try { labels = JSON.parse(form.dataset.steps || '[]'); } catch (_) { /* подписи шагов не пришли */ }
+  const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = -1;
+  function go(i, focus) {
+    i = Math.max(0, Math.min(2, i));
+    const d = i > cur ? 1 : -1;
+    steps.forEach((s, k) => { s.hidden = k !== i; });
+    // вперёд — справа, назад — слева
+    if (cur >= 0 && i !== cur && !calm() && steps[i].animate) steps[i].animate([{ translate: `${d * 32}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    cur = i;
+    bars.forEach((b, k) => b.classList.toggle('on', k <= i));
+    nEl.textContent = labels[i] || '';
+    back.hidden = i === 0;
+    form.dataset.at = String(i);
+    if (focus) { const f = steps[i].querySelector('input:checked, input'); if (f) f.focus({ preventScroll: true }); }
+  }
+  form.classList.add('wiz'); top.hidden = false;
+  go(+form.dataset.start || 0, false);
+  // цель и активность — одним нажатием: выбрали (даже уже отмеченное) — дальше. Стрелки на клавиатуре только выбирают,
+  // дальше — по Enter (клик стрелками приходит с detail 0, пальцем и мышью — 1)
+  const pickNext = (r) => {
+    if (r.name === 'goal' && cur === 0) setTimeout(() => go(1, true), 160);
+    if (r.name === 'activity' && cur === 2) setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }, 160);
+  };
+  form.addEventListener('click', (e) => { const r = e.target.closest('input[type="radio"]'); if (r && e.detail > 0) pickNext(r); });
+  form.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('input[type="radio"]'); if (r && e.key === 'Enter') { e.preventDefault(); pickNext(r); } });
+  form.querySelector('[data-wiz-next]').addEventListener('click', () => go(2, true));
+  back.addEventListener('click', () => go(cur - 1, true));
+})();
+(function () {
+  'use strict';
   const form = document.querySelector('form[data-pick]');
   const out = document.getElementById('pick-out');
   if (!form || !out || !window.fetch || !window.URLSearchParams) return;

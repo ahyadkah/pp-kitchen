@@ -137,6 +137,13 @@ test('повар и курьер: свои права и свои данные',
   assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'done', key: 'Завтрак', on: true })).status, 200);
   assert.equal((await cook('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 403);
   assert.equal((await owner('POST', '/api/kitchen/mark', { date: '2027-01-19', type: 'done', key: 'Завтрак', on: true })).status, 200);
+  // отметки фасовки (1.65.0): контейнер за контейнером или «все» — несколько ключей сразу; их видят все повара
+  const pk = ['pk_2027_01_21_Обед_bal_0', 'pk_2027_01_21_Обед_bal_1', 'pk_2027_01_21_Обед_pro_0'];
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'pack', keys: pk, on: true })).status, 200);
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'pack', key: pk[2], on: false })).status, 200);
+  assert.deepEqual((await cook('GET', '/api/state')).body.marks.filter((m) => m.type === 'pack').map((m) => m.key).sort(), pk.slice(0, 2).sort());
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'pack', keys: Array.from({ length: 61 }, (_, i) => 'k' + i), on: true })).status, 400);
+  assert.equal((await cook('POST', '/api/kitchen/mark', { date: cs.today, type: 'done', keys: pk, on: true })).status, 400);
   assert.equal((await cook('POST', '/api/expenses', { request_id: '5f1d7a3e-3333-4c2b-9a77-1234567890ab', date: '2027-01-20', cat: 'Продукты', amount: 1 })).status, 403);
   assert.equal((await cook('GET', '/api/money.csv')).status, 403);
   assert.equal((await cook('POST', '/api/deliveries', { date: '2027-01-19', kind: 'ev', ref_id: subId, status: 'ok' })).status, 403);

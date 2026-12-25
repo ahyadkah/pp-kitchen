@@ -8,6 +8,7 @@ const cabinet = require('./cabinet');
 const pay = require('./pay');
 const time = require('./time');
 const I = require('./i18n');
+const MEALK = require('./menu.json').mealKcal; // ккал приёмов пищи в Ritmo Balance — для подписи к рисунку «Рацион на день»
 
 const LANGS = ['ru', 'uz', 'en'];
 const PATH = { ru: '/', uz: '/uz', en: '/en' };
@@ -28,7 +29,7 @@ const MEALS_T = { mini: 'завтрак, перекус, обед, ужин', li
 const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, полдник, ужин';
 /** Подбор рациона: те же вопросы и слова, что в кабинете. */
 const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
-const MEALS_O = [['full', 'Весь день', '4–5 приёмов']]; // «Обед и ужин» и «Завтрак и перекус» убраны (1.37.0): подбираем рацион только на весь день
+// «Что привозить» убрано из формы (1.65.0): рацион подбираем только на весь день — поле meals=full скрытое
 const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
   ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
 
@@ -171,6 +172,10 @@ function render(lang, o) {
       <div class="p-price"><b>${N(p.day)}</b><span>${T('сум в день')}</span></div>
       <a class="btn ghost sm" href="${order(p.k)}" aria-label="${T('Заказать питание')}: ${esc(p.name)}">${T('Заказать')}</a>
     </li>`;
+  // «Рацион на день» (1.65.0): линейный рисунок — поднос с пятью контейнерами; без скрипта не показывается (site.css)
+  const trayL = { rest: I.tr('Нажмите на контейнер — откроется крышка', lang), meals: ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'].map((m) => `${I.tr(m, lang)} · ≈ ${MEALK[m]} ${I.tr('ккал', lang)} (Ritmo Balance)`) };
+  const tray = `<figure class="tray" data-tray="${esc(JSON.stringify(trayL))}"><div class="tray-stage" role="img" aria-label="${T('Рацион на день: поднос с пятью контейнерами — завтрак, перекус, обед, полдник и ужин')}"></div>
+      <figcaption><b class="tray-read">${esc(trayL.rest)}</b><span>${T('Каждый день — 5 контейнеров, всё уже разложено по порциям.')}</span></figcaption></figure>`;
   const plans = `<section class="band white" id="plans" aria-labelledby="h-plans"><div class="wrap plans-in">
     <div class="plans-side">
       <h2 id="h-plans">${T('Рационы и цены')}</h2>
@@ -180,6 +185,7 @@ function render(lang, o) {
       <div class="ph side-pic">${img(asset, 'salad', [600, 900], '(min-width: 960px) 34vw, 100vw', T('Свежие овощи и салат на светлом столе'), { w: 900, h: 1125 })}</div>
     </div>
     <div class="plans-list">
+      ${tray}
       <p class="kicker">${T('На весь день')}</p>
       <ul class="plist car">${D.full.map(row).join('')}</ul>${dots(D.full.length)}
     </div>
@@ -230,14 +236,18 @@ function render(lang, o) {
     <div class="pick-form">
       <h2 id="h-pick">${T('Подберём рацион под вас')}</h2>
       <p class="lead">${T('Ответьте на несколько вопросов — посчитаем норму калорий и подскажем, какой рацион подходит.')}</p>
-      <form class="form" method="get" action="${PATH[lang]}#pick" data-pick data-lang="${lang}" novalidate>
-        <fieldset class="wide"><legend>${T('Ваша цель')}</legend>${seg('goal', GOAL_O, f.goal)}</fieldset>
-        <fieldset class="wide"><legend>${T('Что привозить')}</legend>${seg('meals', MEALS_O, f.meals, 'three')}</fieldset>
-        <fieldset class="wide"><legend>${T('Пол')}</legend>${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], f.sex)}</fieldset>
-        <label class="f">${T('Возраст, лет')}<input name="age" inputmode="numeric" maxlength="3" value="${esc(f.age)}" autocomplete="off"></label>
-        <label class="f">${T('Рост, см')}<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(f.height_cm)}" autocomplete="off"></label>
-        <label class="f">${T('Вес, кг')}<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(f.weight_kg)}" autocomplete="off"></label>
-        <fieldset class="wide"><legend>${T('Активность')}</legend>${seg('activity', ACT_O, f.activity, 'acts')}</fieldset>
+      <form class="form" method="get" action="${PATH[lang]}#pick" data-pick data-lang="${lang}" data-start="${P.asked ? 2 : 0}" data-steps="${esc(JSON.stringify([1, 2, 3].map((n) => I.tr(`Шаг ${n} из 3`, lang))))}" novalidate>
+        <div class="wiz-top wide" hidden><div class="wiz-bar" aria-hidden="true"><i></i><i></i><i></i></div><div class="wiz-n"><span data-wiz-n></span><button type="button" class="wiz-back" data-wiz-back>${ic('arrow', 'bk')}${T('Назад')}</button></div></div>
+        <fieldset class="wide step" data-step="1"><legend>${T('Ваша цель')}</legend>${seg('goal', GOAL_O, f.goal)}</fieldset>
+        <input type="hidden" name="meals" value="${esc(f.meals || 'full')}">
+        <div class="wide step step2" data-step="2">
+          <fieldset class="wide"><legend>${T('Пол')}</legend>${seg('sex', [['f', 'Женщина'], ['m', 'Мужчина']], f.sex)}</fieldset>
+          <label class="f">${T('Возраст, лет')}<input name="age" inputmode="numeric" maxlength="3" value="${esc(f.age)}" autocomplete="off"></label>
+          <label class="f">${T('Рост, см')}<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(f.height_cm)}" autocomplete="off"></label>
+          <label class="f">${T('Вес, кг')}<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(f.weight_kg)}" autocomplete="off"></label>
+          <div class="wide wiz-only"><button type="button" class="btn pri lg" data-wiz-next>${T('Дальше')}</button></div>
+        </div>
+        <fieldset class="wide step" data-step="3"><legend>${T('Активность')}</legend>${seg('activity', ACT_O, f.activity, 'acts')}</fieldset>
         <p class="hint wide">${T('Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.')}</p>
         <div class="wide"><button class="btn pri lg" type="submit">${T('Подобрать рацион')}</button></div>
       </form>
@@ -360,6 +370,9 @@ function render(lang, o) {
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
+  <script src="${asset('/site/hairline.js')}" defer></script>
+  <script src="${asset('/site/tray.js')}" defer></script>
+  <script type="module" src="${asset('/site/ratsion.js')}"></script>
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
