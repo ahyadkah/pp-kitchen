@@ -1699,6 +1699,8 @@
   "Только фитнес-трекер": "Fitness tracker only",
   "Точка": "Location",
   "Точка дальше {1} км от Намангана — проверьте, туда ли поставили булавку": "The point is more than {1} km from Namangan — check that the pin is in the right place",
+  "Точка кухни сохранена — вечерний маршрут курьера начнётся от неё": "Kitchen point saved — the courier’s evening route will start from it",
+  "Точка кухни убрана": "Kitchen point removed",
   "Точка на карте": "Map location",
   "Точка не указана — курьер будет искать по адресу и ориентиру": "No location set — the courier will search by address and landmark",
   "Точку на карте ставит владелец": "The owner sets the map location",

@@ -260,11 +260,14 @@ async function sendCode(phone) {
 const geoStTxt = (p) => (p ? `<span class="geo-ok">${ic('check', 's')}<b>Дом отмечен на карте</b></span><span class="small mute num">${(+p.lat).toFixed(5)}, ${(+p.lng).toFixed(5)}</span>`
   : '<span class="mute">Не обязательно, но так курьер быстрее найдёт вас. Без точки — ищет по адресу и ориентиру.</span>');
 async function geoPick(box) {
-  const f = box.closest('form'), la = f.elements.lat, ln = f.elements.lng;
-  const cur = la.value && ln.value ? { lat: +la.value, lng: +ln.value } : null;
+  const f0 = box.closest('form'), cur = f0.elements.lat.value && f0.elements.lng.value ? { lat: +f0.elements.lat.value, lng: +f0.elements.lng.value } : null;
   if (!window.RtMap) return toast('Не удалось загрузить карту — обновите страницу');
   const p = await window.RtMap.open(cur, { title: 'Ваш дом на карте', toast });
-  if (!p || !document.contains(box)) return;
+  if (!p) return;
+  // форма могла перерисоваться, пока была открыта карта, — тогда ставим точку в ту, что сейчас на экране (1.64.1)
+  if (!document.contains(box)) box = $('[data-geo]');
+  if (!box || !box.closest('form')) return;
+  const f = box.closest('form'), la = f.elements.lat, ln = f.elements.lng;
   la.value = p.lat; ln.value = p.lng;
   box.classList.add('set'); $('[data-geo-st]', box).innerHTML = geoStTxt(p); $('[data-geo-btn]', box).textContent = 'Изменить точку';
   const sug = $('[data-geo-sug]', box); sug.hidden = true;

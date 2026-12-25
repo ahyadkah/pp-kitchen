@@ -672,7 +672,18 @@ function fillBags() {
 /** Точка на карте для клиента или заказа — только владелец. */
 function setPoint(me, body) {
   owner(me);
-  const kind = V.oneOf(body, 'kind', ['client'], { label: 'Тип' });
+  const kind = V.oneOf(body, 'kind', ['client', 'kitchen'], { label: 'Тип' });
+  if (kind === 'kitchen') {
+    // точка кухни сохраняется сразу, как только её выбрали (карта, GPS, ссылка) или убрали, — без «Сохранить настройки»
+    const g = geo.read(body, false) || { lat: null, lng: null };
+    return db.tx(() => {
+      const r = db.get("SELECT value FROM settings WHERE key = 'cfg'"), d = r ? JSON.parse(r.value) : {};
+      d.kitchen = g;
+      db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", JSON.stringify(d), now());
+      bump(); auth.audit(me.id, 'geo_set', 'kitchen', 'cfg', 'ok', { lat: g.lat, lng: g.lng });
+      return { ok: true, lat: g.lat, lng: g.lng };
+    });
+  }
   const id = V.id(body, 'id', { label: 'Запись' });
   const g = geo.read(body, true);
   client(id);

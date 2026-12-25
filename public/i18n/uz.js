@@ -1699,6 +1699,8 @@
   "Только фитнес-трекер": "Faqat fitnes-treker",
   "Точка": "Nuqta",
   "Точка дальше {1} км от Намангана — проверьте, туда ли поставили булавку": "Nuqta Namangandan {1} km dan uzoqda — belgini to‘g‘ri qo‘yganingizni tekshiring",
+  "Точка кухни сохранена — вечерний маршрут курьера начнётся от неё": "Oshxona nuqtasi saqlandi — kuryerning kechki yo‘nalishi shu yerdan boshlanadi",
+  "Точка кухни убрана": "Oshxona nuqtasi olib tashlandi",
   "Точка на карте": "Xaritadagi nuqta",
   "Точка не указана — курьер будет искать по адресу и ориентиру": "Nuqta ko‘rsatilmagan — kuryer manzil va mo‘ljal bo‘yicha qidiradi",
   "Точку на карте ставит владелец": "Xaritadagi nuqtani egasi qo‘yadi",

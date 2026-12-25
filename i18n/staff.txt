@@ -1002,3 +1002,5 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Кроме запаса останется {1} г — добавьте понемногу в любые контейнеры. ¦ Zaxiradan tashqari {1} g qoladi — istalgan konteynerlarga ozdan qo‘shing. ¦ Besides the reserve, {1} g will be left — add a little to any containers.
 меньше нормы ¦ me’yordan kam ¦ below the norm
 Точнее — взвесить продукт с запасом отдельно: нажмите его название выше и добавьте ещё часть для остального. ¦ Aniqroq bo‘lishi uchun — zaxira bilan solingan mahsulotni alohida torting: yuqorida uning nomini bosing va qolgani uchun yana bir qism qo‘shing. ¦ For more accuracy, weigh the product with extra separately: tap its name above and add another part for the rest.
+Точка кухни сохранена — вечерний маршрут курьера начнётся от неё ¦ Oshxona nuqtasi saqlandi — kuryerning kechki yo‘nalishi shu yerdan boshlanadi ¦ Kitchen point saved — the courier’s evening route will start from it
+Точка кухни убрана ¦ Oshxona nuqtasi olib tashlandi ¦ Kitchen point removed

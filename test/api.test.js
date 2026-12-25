@@ -177,6 +177,17 @@ test('точка на карте: форма владельца, курьер у
   assert.equal((await cook('GET', '/api/state')).body.clients[0].lat, undefined);
   // точки заказов больше нет — разовые заказы убраны в 1.57.0
   assert.equal((await owner('POST', '/api/geo', { kind: 'order', id: clientId, lat: 41.02, lng: 71.67 })).status, 400);
+  // точка кухни (1.64.1) сохраняется сразу, без «Сохранить настройки»; остальные настройки не трогает
+  const brand0 = (await owner('GET', '/api/state')).body.cfg.brand;
+  assert.equal((await courier('POST', '/api/geo', { kind: 'kitchen', lat: 41.0005, lng: 71.6726 })).status, 403);
+  assert.equal((await owner('POST', '/api/geo', { kind: 'kitchen', lat: 'abc', lng: 71 })).status, 400);
+  const kp = await owner('POST', '/api/geo', { kind: 'kitchen', lat: 41.0005, lng: 71.6726 });
+  assert.equal(kp.status, 200); assert.equal(kp.body.lat, 41.0005);
+  let kc = (await courier('GET', '/api/state')).body.cfg;
+  assert.deepEqual(kc.kitchen, { lat: 41.0005, lng: 71.6726 }); assert.equal(kc.brand, brand0);
+  assert.equal((await owner('POST', '/api/geo', { kind: 'kitchen', lat: '', lng: '' })).status, 200);
+  kc = (await owner('GET', '/api/state')).body.cfg;
+  assert.deepEqual(kc.kitchen, { lat: null, lng: null });
   // ссылки из карт и координаты
   const g = await owner('POST', '/api/geo/parse', { text: 'https://maps.google.com/maps?q=41.0005%2C71.6726&z=17' });
   assert.equal(g.status, 200); assert.equal(g.body.lat, 41.0005); assert.equal(g.body.far, false);

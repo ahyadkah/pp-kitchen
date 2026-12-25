@@ -1793,10 +1793,24 @@ function geoPaint(box) {
     : `<span class="mute">${box.dataset.kind === 'kitchen' ? 'Точка не указана — маршрут начнётся с первого адреса списка' : 'Точка не указана — курьер будет искать по адресу и ориентиру'}</span>`;
   box.classList.toggle('set', !!p);
 }
+/** Поле точки могло перерисоваться, пока была открыта карта или ждали GPS (обновление с сервера, отложенная перерисовка
+    после нажатия), — тогда берём то же поле, что сейчас на экране. Раньше выбранная точка в таком случае терялась. */
+const geoLive = (box) => (!box ? null : document.contains(box) ? box : document.querySelector(`[data-geo][data-kind="${box.dataset.kind}"]`));
 function geoSet(box, p, note, warn) {
+  box = geoLive(box); if (!box) return;
   box.querySelector('[name=lat]').value = (+p.lat).toFixed(6); box.querySelector('[name=lng]').value = (+p.lng).toFixed(6);
   box.dataset.note = note || ''; if (warn) box.dataset.warn = '1'; else delete box.dataset.warn;
+  S.dirty = true; // форма изменена: обновление с сервера не должно вернуть её к сохранённому виду
   geoPaint(box); geoSuggest(box, p);
+  if (box.dataset.kind === 'kitchen') geoKitchen(p);
+}
+/** Точка кухни сохраняется сразу, без кнопки внизу настроек (1.64.1). */
+async function geoKitchen(p) {
+  try {
+    const r = await api('POST', '/api/geo', { kind: 'kitchen', lat: p ? +p.lat : '', lng: p ? +p.lng : '' });
+    if (S.data && S.data.cfg) S.data.cfg.kitchen = { lat: r.lat, lng: r.lng };
+    toast(p ? 'Точка кухни сохранена — вечерний маршрут курьера начнётся от неё' : 'Точка кухни убрана');
+  } catch (e) { toast(e.message); }
 }
 async function geoSuggest(box, p) {
   const sug = box.querySelector('[data-geo-sug]'); sug.hidden = true;
@@ -2237,13 +2251,13 @@ document.addEventListener('click', async (e) => {
     }
     case 'evcash': { const cur = dget(S.date, 'ev', id); await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: id, cash: cur.cash ? 0 : +k }, cur.cash ? null : 'Отмечено: деньги у курьера'); break; }
     case 'acceptcash': await act('POST', '/api/deliveries/accept-cash', { date: S.date, ref_id: id }, 'Принято в кассу'); break;
-    case 'geomap': { const box = el.closest('[data-geo]'); const r = await openMap(geoVal(box), box.dataset.kind === 'kitchen' ? 'Точка кухни' : 'Точка доставки клиента'); if (r && document.contains(box)) geoSet(box, r, 'Отмечено на карте'); break; }
+    case 'geomap': { const box = el.closest('[data-geo]'); const r = await openMap(geoVal(box), box.dataset.kind === 'kitchen' ? 'Точка кухни' : 'Точка доставки клиента'); if (r) geoSet(box, r, 'Отмечено на карте'); break; }
     case 'geohere': {
       const box = el.closest('[data-geo]'); el.disabled = true; toast('Определяем местоположение…');
-      try { const p = await gps(); if (document.contains(box)) geoSet(box, p, `По GPS, точность ±${nf(p.acc)} м${p.acc > 50 ? ' — лучше проверить на карте' : ''}`, p.acc > 50); } catch (er) { toast(er.message); }
+      try { const p = await gps(); geoSet(box, p, `По GPS, точность ±${nf(p.acc)} м${p.acc > 50 ? ' — лучше проверить на карте' : ''}`, p.acc > 50); } catch (er) { toast(er.message); }
       el.disabled = false; break;
     }
-    case 'geoclear': { const box = el.closest('[data-geo]'); box.querySelector('[name=lat]').value = ''; box.querySelector('[name=lng]').value = ''; delete box.dataset.note; delete box.dataset.warn; box.querySelector('[data-geo-sug]').hidden = true; geoPaint(box); break; }
+    case 'geoclear': { const box = el.closest('[data-geo]'); box.querySelector('[name=lat]').value = ''; box.querySelector('[name=lng]').value = ''; delete box.dataset.note; delete box.dataset.warn; box.querySelector('[data-geo-sug]').hidden = true; S.dirty = true; geoPaint(box); if (box.dataset.kind === 'kitchen') geoKitchen(null); break; }
     case 'geofill': { const f = el.closest('form'); if (f.elements.district && el.dataset.d) f.elements.district.value = el.dataset.d; if (el.dataset.a) f.elements.addr.value = el.dataset.a; el.closest('[data-geo-sug]').hidden = true; toast('Адрес подставлен — допишите дом или квартиру, если нужно'); break; }
     case 'geosave': {
       el.disabled = true; toast('Определяем местоположение…');
