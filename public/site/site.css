@@ -319,7 +319,14 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 .res .btn{margin-top:8px}
 
 /* ---------- вопросы ---------- */
-.faq{max-width:880px;margin-top:32px;border-top:1px solid var(--line)}
+.faq-in{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:clamp(32px,5vw,80px);align-items:start}
+.faq-side{position:sticky;top:calc(var(--nav) + 32px)}
+.faq-side .lead{margin-top:16px;max-width:22em}
+.faq-call{display:inline-flex;align-items:center;gap:10px;margin-top:20px;color:var(--ink);text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.faq-call .ic{color:var(--lime)}
+.faq-call span{font-family:var(--disp);font-size:1.15rem;font-weight:600;letter-spacing:-.02em}
+@media (hover:hover){.faq-call:hover span{color:var(--lime)}}
+.faq{border-top:1px solid var(--line)}
 .qa{border-bottom:1px solid var(--line)}
 .qa summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
 .qa summary::-webkit-details-marker{display:none}
@@ -407,7 +414,9 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 .res.rise>*:nth-child(2){animation-delay:40ms}.res.rise>*:nth-child(3){animation-delay:80ms}.res.rise>*:nth-child(n+4){animation-delay:120ms}
 @media (max-width:1260px){.links{display:none}}
 @media (max-width:960px){
-  .hero-in,.plans-in,.how-in,.cab-in,.pick-in,.call-in{grid-template-columns:minmax(0,1fr)}
+  .hero-in,.plans-in,.how-in,.cab-in,.pick-in,.call-in,.faq-in{grid-template-columns:minmax(0,1fr)}
+  .faq-side{position:static}
+  .faq-in{gap:20px}
   .hero-txt{max-width:none}
   /* первый экран — во весь экран: текст и заказ занимают его целиком, «Ритм дня» — ниже, при прокрутке */
   .hero{display:block;min-height:0}
@@ -487,7 +496,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   .seg label{min-height:42px;padding:7px 12px}
   .seg.acts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .res{padding:18px}
-  .faq{margin-top:16px}
+  .faq{margin-top:0}
   .qa summary{padding:14px 0}
   .qa .chev{width:30px;height:30px;padding:6px}
   .qa-a{padding-right:0}

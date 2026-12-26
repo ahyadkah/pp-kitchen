@@ -60,7 +60,6 @@
 
 # ---------- подбор рациона ----------
 Здесь появится рацион, который вам подходит ¦ Bu yerda sizga mos ratsion chiqadi ¦ Your matching plan will appear here
-Выберите цель и нажмите {1}. ¦ Maqsadni tanlang va {1} tugmasini bosing. ¦ Choose a goal and press {1}.
 Овсянка с ягодами и семечками ¦ Rezavorlar va urug‘lar qo‘shilgan suli bo‘tqasi ¦ Oatmeal with berries and seeds
 Чтобы посчитать норму, укажите пол, возраст ({1}–{2}), рост ({3}–{4} см) и вес ({5}–{6} кг) — или оставьте эти поля пустыми. ¦ Me’yorni hisoblash uchun jins, yosh ({1}–{2}), bo‘y ({3}–{4} sm) va vaznni ({5}–{6} kg) kiriting — yoki bu maydonlarni bo‘sh qoldiring. ¦ To calculate your target, enter sex, age ({1}–{2}), height ({3}–{4} cm) and weight ({5}–{6} kg), or leave these fields empty.
 Не нашли подходящий рацион — позвоните нам, подберём вместе. ¦ Mos ratsion topilmadi — bizga qo‘ng‘iroq qiling, birga tanlaymiz. ¦ We couldn’t find a matching plan. Call us and we’ll choose one together.
@@ -143,3 +142,6 @@ Ritmo: правильное питание с доставкой в Наманг
 белки ¦ oqsil ¦ protein
 жиры ¦ yog‘ ¦ fat
 углеводы ¦ uglevod ¦ carbs
+Не нашли ответ? Позвоните — подскажем и поможем оформить заказ. ¦ Javob topmadingizmi? Qo‘ng‘iroq qiling — maslahat beramiz va buyurtma berishga yordam beramiz. ¦ Didn’t find an answer? Call us — we’ll help and take your order.
+
+Ответьте на три вопроса — рацион подберётся сам. ¦ Uchta savolga javob bering — ratsion o‘zi tanlanadi. ¦ Answer three questions — the plan is picked for you.

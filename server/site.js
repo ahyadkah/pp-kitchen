@@ -289,8 +289,9 @@ function render(lang, o) {
     [T('Можно попробовать перед подпиской?'), `<p>${D.trialPct ? T(`Да: пробные 2 дня со скидкой ${pct(D.trialPct)}%, один раз на человека.`) : T('Да: начните с подписки на 6 дней.')}</p>`],
     [T('Как оплатить?'), `<p>${D.online.length ? `${T('Онлайн в личном кабинете')}: ${esc(D.online.join(', '))}.${D.cash ? ' ' + T('Или наличными курьеру.') : ''}` : D.cash ? T('Наличными курьеру при первой доставке. Онлайн-оплата скоро появится.') : T('Онлайн-оплата скоро появится. Пока позвоните или напишите нам — оформим подписку и подскажем, как оплатить.')}</p>`],
   ];
-  const faqSec = `<section class="band" id="faq" aria-labelledby="h-faq"><div class="wrap">
-    <h2 id="h-faq">${T('Частые вопросы')}</h2>
+  // 2.1.1: на компьютере — две колонки, как у других разделов: заголовок слева (стоит на месте при прокрутке), вопросы справа
+  const faqSec = `<section class="band" id="faq" aria-labelledby="h-faq"><div class="wrap faq-in">
+    <div class="faq-side"><h2 id="h-faq">${T('Частые вопросы')}</h2>${D.phone ? `<p class="lead">${T('Не нашли ответ? Позвоните — подскажем и поможем оформить заказ.')}</p><a class="faq-call" href="${tel}">${ic('phone')}<span>${esc(D.phone)}</span></a>` : ''}</div>
     <div class="faq">${faq.map(([qq, a]) => `<details class="qa"><summary><h3>${qq}</h3>${ic('down', 'chev')}</summary><div class="qa-a">${a}</div></details>`).join('')}</div>
   </div></section>`;
 
@@ -452,7 +453,7 @@ function pickResult(P, lang, order) {
   const T = (s) => esc(I.tr(s, lang));
   if (P.err) return `<div class="res err" tabindex="-1"><p>${T(P.err)}</p></div>`;
   const r = P.rec;
-  if (!r) return `<div class="res idle"><p class="res-lbl">${T('Здесь появится рацион, который вам подходит')}</p><p class="mute">${T('Выберите цель и нажмите «Подобрать рацион».')}</p></div>`;
+  if (!r) return `<div class="res idle"><p class="res-lbl">${T('Здесь появится рацион, который вам подходит')}</p><p class="mute">${T('Ответьте на три вопроса — рацион подберётся сам.')}</p></div>`;
   return `<div class="res ok" tabindex="-1">
     <p class="res-lbl">${ic('check')}${T('Вам подходит')}</p>
     <p class="res-name">${esc(r.name)}</p>
