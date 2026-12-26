@@ -190,7 +190,7 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   assert.equal((await get('/index.html')).headers.location, '/');
   r = await get('/site/site.css');
   assert.equal(r.status, 200); assert.match(r.headers['content-type'], /text\/css/);
-  assert.match(r.body, /url\(\/fonts\/onest-cyrillic-400-normal\.woff2\?v=[0-9a-f]{12}\)/, 'шрифты с хешем');
+  assert.match(r.body, /url\(\/fonts\/golos-text-cyrillic-500-normal\.woff2\?v=[0-9a-f]{12}\)/, 'шрифты с хешем');
   assert.equal((await get('/site/nope')).status, 404, 'нет файла — 404, а не страница программы');
   assert.equal((await get('/app.js')).status, 404, 'программа сотрудников на сайте не открывается');
   assert.equal((await get('/tap.js')).status, 200, 'общий файл «нажатие с первого касания» сайту доступен');
@@ -207,7 +207,7 @@ test('адреса сайта: www, кабинет, файлы, robots, sitemap,
   // все картинки страницы есть, с хешем
   const page = (await get('/en')).body;
   const urls = [...new Set([...page.matchAll(/(\/site\/img\/[a-z0-9-]+\.webp)\?v=([0-9a-f]+)/g)].map((m) => m[1]))];
-  assert.ok(urls.length >= 10, String(urls.length));
+  assert.ok(urls.length >= 8, String(urls.length)); // 2.0.0: на первом экране вместо фото — «Ритм дня»
   assert.ok(!/\?v=0["\s,]/.test(page), 'нет ссылок на несуществующие файлы');
   for (const u of urls) assert.equal((await get(u)).status, 200, u);
   assert.ok(urls.includes('/site/img/cab-en-600.webp'), 'снимок кабинета на языке страницы');
@@ -258,4 +258,29 @@ test('адрес программы сайт не трогает', async () => {
   assert.equal(r.status, 200);
   assert.match(r.body, /rt_lang_staff/, 'программа сотрудников');
   assert.equal((await get('/api/site/pick?goal=lose', `127.0.0.1:${port}`)).status, 404);
+});
+
+test('2.0.0 «Ритм»: первый экран — «Ритм дня» по рационам, факты, тема программы и кабинета', async () => {
+  const r = await get('/');
+  assert.match(r.body, /<p class="slogan">Еда в твоём ритме<\/p>/);
+  const m = r.body.match(/data-rhythm="([^"]+)"/);
+  assert.ok(m, 'карточка «Ритм дня»');
+  const R = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+  assert.ok(R.plans.length >= 5, 'все рационы в продаже');
+  for (const p of R.plans) {
+    assert.equal(p.m.length, 5); assert.equal(p.h.length, 5);
+    assert.ok(p.h.every((h) => /^h([0-9]|1[0-9]|20)$/.test(h)), 'высота столбика — класс h0…h20');
+    assert.equal(p.m[3] === '—', p.meals === 4, `${p.n}: у рационов на 4 приёма нет полдника`);
+    assert.match(p.u, /^https:\/\/app\.test\/\?plan=/);
+  }
+  assert.match(r.body, /data-rh-range/, 'ползунок для телефона');
+  assert.match(r.body, /<ul class="facts">/);
+  const uz = await get('/uz');
+  assert.match(uz.body, /Kun ritmi/); assert.match(uz.body, /data-rh="meals">\d mahal/);
+  // тема: в программе и кабинете theme.js подключён в шапке страницы со своим ключом
+  for (const [u, key] of [['/staff', 'rt_theme_staff'], ['/my', 'rt_theme']]) {
+    const a = await get(u, 'localhost');
+    assert.match(a.body, new RegExp(`<meta name="pp-theme-key" content="${key}">`), u);
+    assert.match(a.body, /<script src="\/theme\.js\?v=[0-9a-f]{12}"><\/script>/, u);
+  }
 });

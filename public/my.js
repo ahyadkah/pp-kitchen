@@ -21,6 +21,22 @@ const sum = (n) => `${nf(n)}${NB}сум`;
 const plural = (n, a, b, c) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c; };
 const dn = (n) => `${n}${NB}${plural(n, 'день', 'дня', 'дней')}`;
 const kgf = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+/** Кольцо «осталось N из M дней» (2.0.0, вид «Ритм»): дуга — сколько дней питания впереди, при входе рисуется от нуля. */
+function daysRing(left, total) {
+  const part = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
+  return `<div class="dring" role="img" aria-label="Осталось ${left} из ${total}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="42"/>${part > 0 ? `<circle class="fg" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${(part * 100).toFixed(1)} 100" transform="rotate(-90 50 50)"/>` : ''}</svg><div class="rv"><b data-count="${left}">${left}</b><span>из ${total} ${plural(total, 'дня', 'дней', 'дней')}</span></div></div>`;
+}
+/** Вес за месяц (2.0.0): линия по записям за 30 дней и изменение от первой записи месяца. null — если записей меньше двух. */
+function wSpark(ws, T) {
+  const a = (ws || []).filter((w) => w.date >= addD(T, -30) && w.date <= T).sort((x, y) => x.date.localeCompare(y.date));
+  if (a.length < 2) return null;
+  const W = 120, H = 44, lo = Math.min(...a.map((w) => w.kg)), hi = Math.max(...a.map((w) => w.kg)), rg = Math.max(hi - lo, 0.6);
+  const t0 = Date.parse(a[0].date), sp = Math.max(Date.parse(a[a.length - 1].date) - t0, 864e5);
+  const pts = a.map((w) => [4 + (Date.parse(w.date) - t0) / sp * (W - 8), 5 + (hi - w.kg) / rg * (H - 10) + (rg - (hi - lo)) / rg * (H - 10) / 2]);
+  const d = a[a.length - 1].kg - a[0].kg, end = pts[pts.length - 1];
+  return { d, svg: `<svg class="wspark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline pathLength="100" points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><circle cx="${end[0].toFixed(1)}" cy="${end[1].toFixed(1)}" r="3.5"/></svg>`,
+    txt: Math.abs(d) < 0.05 ? 'без изменений за месяц' : `${d < 0 ? '−' : '+'}${kgf(Math.abs(d))} кг за месяц` };
+}
 const daysTxt = (ds) => (ds.length === 1 ? fds(ds[0]) : ds.slice(0, -1).map(dd).join(', ') + ' и ' + fds(ds[ds.length - 1]));
 const initials = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 /** Маска номера при входе: +998 90 123 45 67. Код страны подставляется сам, пробелы — по ходу ввода. Вставленный номер
@@ -73,6 +89,7 @@ const P = {
   home: '<path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   vol: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
+  moon: '<path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/>',
   mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   food: '<path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
@@ -181,7 +198,7 @@ const S = { d: null, tab: ['weight', 'fit'].includes(lsGet('rt_tab')) ? 'home' :
 const app = $('#app');
 /* Фитнес-трекер — public/myfit.js (экраны) и public/fitdata.js (база продуктов, упражнения). */
 function relogin() { S.d = null; S.login.step = 'phone'; closeSheet(); renderLogin(); }
-const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin, hintCard: () => hintCard() }) : null;
+const FIT = window.RtFitUI && window.RtFit ? window.RtFitUI({ S, $, $$, esc, ic, api, toast, sheet, closeSheet, nf, kgf, fds, fdl, addD, wd, WD, NB, I18, plural, redraw: () => redraw(), go: (t, k) => go(t, k), lsSet, relogin, hintCard: () => hintCard(), daysRing: (l, t) => daysRing(l, t), wSpark: (w, t) => wSpark(w, t), daysTxt: (d) => daysTxt(d) }) : null;
 let toastT = null;
 function toast(t, ms = 3200) {
   let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -348,7 +365,7 @@ function after() {
   // полоски: при входе в раздел растут от нуля, при обновлении того же раздела — сразу на месте
   const fresh = lastTab !== S.tab && !calm(); lastTab = S.tab;
   const bars = $$('[data-w]'), w = (el) => Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
-  if (fresh) { for (const el of bars) { el.style.width = w(el); el.classList.add('grow'); } requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bars) el.classList.add('go'); })); }
+  if (fresh) { for (const el of bars) { el.style.width = w(el); el.classList.add('grow'); } requestAnimationFrame(() => requestAnimationFrame(() => { for (const el of bars) el.classList.add('grew'); })); }
   else for (const el of bars) el.style.width = w(el);
   // новости при входе в раздел появляются по очереди; цифра на колокольчике «подпрыгивает», когда выросла
   if (fresh) for (const ul of $$('#view .nl')) ul.classList.add('stg');
@@ -402,10 +419,11 @@ function vSub() {
   const payBal = credit > 0 && unpaid ? `<button class="btn pri block mt" type="button" data-act="paybal" data-id="${esc(unpaid.id)}">Оплатить с баланса</button><p class="hint"><span>На балансе:</span> ${sum(credit)}</p>` : '';
   return `${head}
   <section class="tile green hero">
-    <div class="lbl">${esc(cur.name)}</div>
-    <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>${cur.sun ? `<div class="sub">${ic('check', 's')} Питание и в воскресенье — привозим в субботу вечером</div>` : ''}
-    <div class="big"><span data-count="${cur.left}">${cur.left}</span><small> ${plural(cur.left, 'день', 'дня', 'дней')}</small></div>
-    <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
+    <div class="hrow">${daysRing(cur.left, total)}<div class="hinfo">
+      <div class="lbl">${esc(cur.name)}</div>
+      <div class="sub">${cur.kcal ? `~${nf(cur.kcal)} ккал · ` : ''}${esc(mealsOf(cur.plan))}</div>
+      <div class="sub">${cur.status === 'on' ? `осталось доставить · последний день ${fdl(cur.last)}` : `${fdl(cur.first)} — ${fdl(cur.last)}`}</div>
+    </div></div>${cur.sun ? `<div class="sub">${ic('check', 's')} Питание и в воскресенье — привозим в субботу вечером</div>` : ''}
     <div class="bar light" role="img" aria-label="Доставлено ${cur.ok} из ${total}"><i data-w="${cur.ok / total * 100}"></i></div>
     <div class="sub">Доставлено ${cur.ok} из ${dn(total)}${cur.fail ? ` · не застали дома — ${dn(cur.fail)}` : ''}</div>
     ${cur.pay === 'paid' ? `<div class="paid">${ic('check', 's')} ${cur.method === 'баланс' ? 'Оплачено с баланса' : `Оплачено${cur.method ? ' · ' + esc(cur.method) : ''}`}</div>` : ''}
@@ -425,9 +443,16 @@ function vSub() {
     <div class="legend2"><span class="ok">доставлено</span><span class="wait">впереди</span>${cur.fail ? '<span class="fail">не застали</span>' : ''}</div>
   </section>
   ${later.length ? `<section class="card"><h2>Дальше</h2><ul class="list">${later.map((s) => `<li><span class="sp"><span class="t">${esc(s.name)}</span><br><span class="small mute">${fdl(s.first)} — ${fdl(s.last)}, ${dn(s.days)}</span></span>${s.pay === 'paid' ? '<span class="pill ok">оплачено</span>' : '<span class="pill warn">к оплате</span>'}</li>`).join('')}</ul></section>` : ''}
+  ${FIT ? '' : weightLine()}
   <button class="btn pri block" type="button" data-act="renew" data-plan="${esc(cur.plan)}">Продлить подписку</button>
   ${past.length ? histCard(past) : ''}
   ${contactCard()}`;
+}
+/** Вес за месяц — в кабинете без трекера: записи с еженедельного опроса (их вносит Ritmo). */
+function weightLine() {
+  const ws = S.d.weights || [], sp = wSpark(ws, S.d.today), last = ws[ws.length - 1];
+  if (!sp) return '';
+  return `<section class="card wline"><div><span class="small mute">Вес</span><b class="wbig">${kgf(last.kg)}<small> кг</small></b><span class="wd ${sp.d < 0 ? 'down' : sp.d > 0 ? 'up' : ''}">${sp.txt}</span></div>${sp.svg}</section>`;
 }
 function histCard(list) {
   const t = { done: 'завершена', stopped: 'остановлена' };
@@ -802,6 +827,7 @@ function profileSheet() {
       ${FIT ? go1('button', 'type="button" data-act="f-edit-profile"', 'fit', 'Мои данные и норма', 'Рост, вес, цель, калории и белок') : ''}
       ${snd !== null ? `<div class="prow top"><span class="pic">${ic(snd ? 'vol' : 'mute')}</span><span class="sp"><b>Звуки</b><span class="small mute">Подход, отдых, конец тренировки, белок добран, еда записана, оплата</span>${isIOS ? '<span class="small mute">На iPhone звук слышно, если боковой переключатель не в беззвучном режиме.</span>' : ''}${snd ? '<button class="linkbtn small" type="button" data-act="sndtest">Послушать</button>' : ''}</span>${sw(snd, 'snd', 'Звуки')}</div>` : ''}
       ${go1('button', 'type="button" data-tab="inbox"', 'bell', 'Уведомления', 'Настраиваются в разделе Новости')}
+      ${themeRow()}
     </div>
     ${S.d.contact ? `<div class="plist">${go1('a', `href="${esc(telHref(S.d.contact))}"`, 'phone', 'Позвонить нам', esc(phoneMask(S.d.contact).n === 9 ? phoneMask(S.d.contact).v : S.d.contact), true)}${go1('a', `href="${esc(tgHref(S.d.contact))}" target="_blank" rel="noopener"`, 'send', 'Написать в Telegram', '')}</div>` : ''}
     <div class="plist">
@@ -810,6 +836,22 @@ function profileSheet() {
     </div>
     ${!standalone() ? `<p class="ptip">${ic('info', 's')}<span>${isIOS ? 'Совет: добавьте кабинет на экран «Домой» — «Поделиться» → «На экран „Домой“».' : 'Совет: добавьте кабинет на главный экран — меню браузера → «Установить приложение» или «Добавить на главный экран».'}</span></p>` : ''}
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти из кабинета</button>`);
+}
+/** Тема «Ритм» (2.0.0): как в телефоне, тёмная или светлая — выбор хранится на этом устройстве (theme.js). */
+const THEMES = [['auto', 'Как в телефоне'], ['dark', 'Тёмная'], ['light', 'Светлая']];
+function themeRow() {
+  if (!window.RtTheme) return '';
+  return `<div class="prow top"><span class="pic">${ic('moon')}</span><span class="sp"><b>Тема</b><span class="seg thm" role="group" aria-label="Тема">${THEMES.map(([k, n]) => `<button type="button" class="btn sm${k === RtTheme.mode ? ' on' : ''}" data-act="theme" data-k="${k}" aria-pressed="${k === RtTheme.mode}">${n}</button>`).join('')}</span></span></div>`;
+}
+/** Смена темы: новая раскрывается кругом от нажатой кнопки (если браузер умеет и движение не выключено). */
+function setTheme(k, btn) {
+  const done = () => { RtTheme.set(k); for (const b of $$('[data-act="theme"]')) { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+  if (!document.startViewTransition || calm() || !btn) return done();
+  const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.documentElement.classList.add('wiping');
+  const vt = document.startViewTransition(done);
+  vt.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 450, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+  vt.finished.finally(() => document.documentElement.classList.remove('wiping'));
 }
 /** «Удалить мои данные»: запрос владельцу (политика конфиденциальности, раздел 7). Есть оплаченная подписка или деньги
  *  на балансе — сначала позвоним и договоримся о возврате, поэтому сразу не стираем. */
@@ -917,6 +959,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'adv-edit') { S.adv = 'edit'; redraw(); const f = $('[data-form=prefs]'); if (f) f.scrollIntoView({ block: 'start' }); return; }
   if (a === 'adv-cancel' || a === 'adv-skip') { S.adv = a === 'adv-skip' ? 'skip' : ''; return redraw(); }
   if (a === 'rec-pick') { buyState().plan = t.dataset.k; redraw(); const x = $('#terms'); if (x) x.scrollIntoView({ block: 'center' }); return; }
+  if (a === 'theme') return setTheme(t.dataset.k, t);
   if (a === 'renew') { S.buy = null; buyState(); S.buy.plan = t.dataset.plan; return go('buy'); }
   try {
     if (a === 'push-on') return pushOn();

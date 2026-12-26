@@ -178,8 +178,10 @@
     function weightCard() {
       const ws = S.f.weights, last = ws[ws.length - 1], Td = T(), today = ws.find((w) => w.date === Td), wk = S.f.week, lw = S.f.lastWeek;
       const dw = wk.weight !== null && lw.weight !== null ? wk.weight - lw.weight : null;
+      const sp = h.wSpark ? h.wSpark(ws, Td) : null; // 2.0.0: линия за месяц и изменение
       return `<section class="card wcard"><div class="row"><h2 class="sp">Вес</h2><button class="btn ghost sm" type="button" data-tab="body">Все замеры ${ic('right', 's')}</button></div>
         <div class="wnow">${last ? `<b>${kg1(last.kg)}</b><span>кг · ${esc(dayLbl(last.date).toLowerCase())}</span>` : '<span>Запишите вес — покажем, как он меняется по неделям.</span>'}${dw !== null ? `<em class="${dw < 0 ? 'down' : dw > 0 ? 'up' : ''}">${dw < 0 ? '−' : '+'}${kg1(Math.abs(dw))} кг за неделю</em>` : ''}</div>
+        ${sp ? `<div class="wmonth">${sp.svg}<span class="wd ${sp.d < 0 ? 'down' : sp.d > 0 ? 'up' : ''}">${esc(sp.txt)}</span></div>` : ''}
         <form class="wq" data-form="f-wquick" novalidate><input name="kg" inputmode="decimal" maxlength="5" placeholder="${today ? kg1(today.kg) : 'Вес сегодня, кг'}" aria-label="Вес сегодня, кг"><button class="btn pri" type="submit">${today ? 'Обновить' : 'Записать'}</button></form>
         <p class="err" hidden></p><p class="hint">Утром натощак, после туалета. Смотрим тренд за неделю, а не скачки за день.</p></section>`;
     }
@@ -189,10 +191,12 @@
       if (!cur) return `<section class="tile lime fpromo"><div class="lbl">${ic('check')} Питание Ritmo</div><div class="big s">Трекер посчитает всё сам</div>
           <p class="small">Готовый рацион на день под вашу норму: калории, белки, жиры и углеводы каждого блюда сразу в дневнике — записывать ничего не нужно.</p>
           <button class="btn pri" type="button" data-tab="buy">Выбрать рацион</button></section>`;
-      let left = cur.left; for (let x = cur, i = 0; x && x.next_id && i < 8; i++) { x = S.d.subs.find((y) => y.id === x.next_id); if (x) left += x.left; } // со сменой рациона
-      const nx = cur.next, ev = nx && (nx.eve === T() ? 'сегодня вечером' : nx.eve === addD(T(), 1) ? 'завтра вечером' : `${WD[wd(nx.eve)]}, ${fdl(nx.eve)}`);
-      return `<section class="card subc"><div class="row"><span class="sp"><span class="small mute">Подписка</span><br><b>${esc(cur.name)}</b></span><button class="iconbtn sm" type="button" data-tab="sub" aria-label="Подписка">${ic('right')}</button></div>
-        <div class="subkv"><div><b>${left}</b><span>${h.plural(left, 'день питания впереди', 'дня питания впереди', 'дней питания впереди')}</span></div>${ev ? `<div><b>${esc(ev)}</b><span>Привозим с 19:00 до 22:00</span></div>` : ''}</div></section>`;
+      let left = cur.left, total = cur.cal.length || cur.days; for (let x = cur, i = 0; x && x.next_id && i < 8; i++) { x = S.d.subs.find((y) => y.id === x.next_id); if (x) { left += x.left; total += x.cal.length || x.days; } } // со сменой рациона
+      const nx = cur.next, ev = nx && (nx.eve === T() ? 'Сегодня' : nx.eve === addD(T(), 1) ? 'Завтра' : `${WD[wd(nx.eve)]}, ${fdl(nx.eve)}`);
+      // 2.0.0 «Ритм»: кольцо «осталось N из M дней», рацион, «Продлить»; ниже — плашка ближайшей доставки
+      return `<section class="card subc"><div class="subr">${h.daysRing(left, total)}<div class="sp"><span class="small mute">Подписка</span><b class="subn">${esc(cur.name)}</b>
+          <div class="row"><button class="btn pri sm" type="button" data-act="renew" data-plan="${esc(cur.plan)}">Продлить</button><button class="btn sm" type="button" data-tab="sub">Подробнее</button></div></div></div>
+        ${ev ? `<div class="dlvline">${ic('truck', 's')}<span class="sp"><b>${esc(ev)} с 19:00 до 22:00</b><span class="small">питание на ${esc(h.daysTxt(nx.days))}</span></span></div>` : ''}</section>`;
     }
     function weekCard() {
       const f = S.f, n = f.norm, wk = f.week, lw = f.lastWeek;

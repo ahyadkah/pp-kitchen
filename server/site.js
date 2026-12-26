@@ -37,6 +37,13 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&'
 /** Число по-русски: «89 000» (неразрывный пробел); переводчик сам сделает «89,000» для английского. */
 const nf = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const plw = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
+const MEAL5 = ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'];
+/** «Ритм дня» (2.0.0): ккал каждого приёма для рациона — доли приёмов из Ritmo Balance (menu.json), у рационов на 4 приёма нет полдника. */
+function mealSplit(p) {
+  const on = MEAL5.filter((m) => p.meals >= 5 || m !== 'Полдник'), tot = on.reduce((a, m) => a + MEALK[m], 0);
+  return MEAL5.map((m) => (on.includes(m) ? Math.round(MEALK[m] / tot * p.kcal / 10) * 10 : 0));
+}
 const dn = (n) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'день' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'дня' : 'дней'}`; };
 /** «N час / часа / часов» — для срока хранения. */
 const hn = (n) => { const m10 = n % 10, m100 = n % 100; return `${n} ${m10 === 1 && m100 !== 11 ? 'час' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'часа' : 'часов'}`; };
@@ -151,16 +158,34 @@ function render(lang, o) {
     <a class="btn pri sm cab-btn" href="${login}">${ic('user')}<span class="t-full">${T('Личный кабинет')}</span><span class="t-short">${T('Кабинет')}</span></a>
   </div></header>`;
 
+  // ---------- первый экран (2.0.0 «Ритм»): слева — заголовок и заказ, справа — «Ритм дня»: приёмы пищи выбранного рациона ----------
+  const pi = Math.max(0, D.full.findIndex((p) => p.k === dom.POPULAR)), p0 = D.full[pi] || { k: '', name: '', kcal: 0, day: 0, meals: 5 };
+  const hmax = Math.max(1, ...D.full.map((p) => Math.max(...mealSplit(p))));
+  const hcls = (v) => `h${Math.round(v / hmax * 20)}`; // высота столбика — класс h0…h20 (CSP: без style в разметке)
+  const s0 = mealSplit(p0);
+  const rh = { plans: D.full.map((p) => ({ n: p.name, k: N(p.kcal), p: N(p.day), m: mealSplit(p).map((v) => (v ? N(v) : '—')), h: mealSplit(p).map(hcls), u: order(p.k), meals: p.meals >= 5 ? 5 : 4 })),
+    meals: { 4: I.tr('4 приёма', lang), 5: I.tr('5 приёмов', lang) } };
+  const rhythm = D.full.length ? `<div class="rhythm" data-rhythm="${esc(JSON.stringify(rh))}">
+      <div class="rh-top"><h2 class="rh-t">${T('Ритм дня')}</h2><span class="rh-name"><span data-rh="n">${esc(p0.name)}</span> · <span data-rh="meals">${T(p0.meals >= 5 ? '5 приёмов' : '4 приёма')}</span></span></div>
+      <div class="rh-bars" aria-hidden="true">${MEAL5.map((m, i) => `<div class="rh-col${s0[i] ? '' : ' off'}" data-rh="c${i}"><div class="rh-stk"><span class="rh-v" data-rh="v${i}">${s0[i] ? N(s0[i]) : '—'}</span><i class="${hcls(s0[i])}${m === 'Обед' ? ' peak' : ''}" data-rh="b${i}"></i></div><span class="rh-l">${T(m)}</span></div>`).join('')}</div>
+      <div class="rh-pills" role="radiogroup" aria-label="${T('Рацион')}">${D.full.map((p, i) => `<button type="button" role="radio" aria-checked="${i === pi}" data-rh-i="${i}">${esc(p.name.replace(/^Ritmo\s+/, ''))}</button>`).join('')}</div>
+      <div class="rh-slide"><input type="range" min="0" max="${D.full.length - 1}" step="1" value="${pi}" aria-label="${T('Рацион')}" aria-valuetext="${esc(p0.name)}" data-rh-range><div class="rh-ends"><span class="num">${N(D.full[0].kcal)}</span><span>${T('Потяните, чтобы выбрать рацион')}</span><span class="num">${N(D.full[D.full.length - 1].kcal)}</span></div></div>
+      <div class="rh-sum"><div><b class="num" data-rh="k">${N(p0.kcal)}</b><span>${T('ккал в день')}</span></div><div><b class="num lime" data-rh="p">${N(p0.day)}</b><span>${T('сум в день')}</span></div></div>
+      <a class="btn lime lg rh-go" href="${order(p0.k)}" data-rh="u"><span>${T('Заказать')} <span data-rh="n2">${esc(p0.name)}</span></span>${ic('arrow')}</a>
+    </div>` : '';
+  const ev = D.delivery.length;
+  const facts = [[D.full.length, plw(D.full.length, 'рацион на выбор', 'рациона на выбор', 'рационов на выбор')], [14, 'дней в цикле меню'], ev ? [ev, plw(ev, 'вечер доставки в неделю', 'вечера доставки в неделю', 'вечеров доставки в неделю')] : null].filter(Boolean);
   const hero = `<section class="hero" aria-labelledby="h1">
-    <div class="hero-bg">${img(asset, 'hero', [640, 1000, 1600], '100vw', T('Контейнеры с готовой едой на день'), { eager: true, w: 1600, h: 1200 })}</div>
     <div class="orn" aria-hidden="true"></div>
     <div class="wrap hero-in"><div class="hero-txt">
+      <p class="slogan">${T('Еда в твоём ритме')}</p>
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
       <p class="price">${ic('star', 's')}${T(`от ${nf(D.minDay)} сум в день`)}</p>
       <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a>${D.phone ? callBtn('ghost-l lg') : ''}</div>
       <p class="via">${ic('user', 's')}<span>${T('Вход в кабинет — по номеру телефона и коду из SMS')}</span></p>
-    </div></div>
+      <ul class="facts">${facts.map(([n, t]) => `<li><b>${N(n)}</b><span>${T(t)}</span></li>`).join('')}</ul>
+    </div>${rhythm}</div>
   </section>`;
 
   // ---------- рационы и цены ----------
@@ -219,7 +244,7 @@ function render(lang, o) {
 
   // ---------- личный кабинет ----------
   const feats = ['Дни доставки и сколько дней осталось', 'Покупка и продление подписки', 'Подбор рациона по норме калорий', 'Дневник веса', 'Новости кухни и уведомления', 'Язык кабинета и SMS: русский, узбекский или английский'];
-  const cab = `<section class="band deep" id="cabinet" aria-labelledby="h-cab"><div class="wrap cab-in">
+  const cab = `<section class="band limeb" id="cabinet" aria-labelledby="h-cab"><div class="wrap cab-in">
     <div class="cab-txt">
       <h2 id="h-cab">${T('Всё о подписке — в личном кабинете')}</h2>
       <p class="lead">${T('Вход по номеру телефона и коду из SMS, без пароля. Если вы уже наш клиент, ваша подписка уже там.')}</p>
@@ -356,7 +381,7 @@ function render(lang, o) {
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(desc)}">
   <meta name="page-type" content="product"><meta name="site-kind" content="other">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0c1410">
   <link rel="canonical" href="${url}">
   ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${site}${PATH[l]}">`).join('\n  ')}
   <link rel="alternate" hreflang="x-default" href="${site}/">
@@ -366,7 +391,7 @@ function render(lang, o) {
   <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">
   <link rel="icon" href="${asset('/icon-192.png')}" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">${verify ? '\n  ' + verify : ''}
-  <link rel="preload" href="${asset('/site/img/hero-1000.webp')}" as="image" imagesrcset="${asset('/site/img/hero-640.webp')} 640w, ${asset('/site/img/hero-1000.webp')} 1000w, ${asset('/site/img/hero-1600.webp')} 1600w" imagesizes="100vw">
+  <link rel="preload" href="${asset('/fonts/unbounded-cyrillic-800-normal.woff2')}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
@@ -407,7 +432,7 @@ function renderPrivacy(lang, { asset, site, home, langHref }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${esc(L.title)} — Ritmo</title>
   <meta name="description" content="${esc(L.intro.slice(0, 155))}">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0c1410">
   <link rel="canonical" href="${url}">
   ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${site}${PRIV[l]}">`).join('\n  ')}
   <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">

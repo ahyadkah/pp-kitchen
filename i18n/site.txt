@@ -133,3 +133,17 @@ Ritmo: правильное питание с доставкой в Наманг
 Рацион на день: поднос с пятью контейнерами — завтрак, перекус, обед, полдник и ужин ¦ Bir kunlik ratsion: beshta konteynerli patnis — nonushta, tamaddi, tushlik, peshin tamaddisi va kechki ovqat ¦ A day’s meal plan: a tray of five containers — breakfast, snack, lunch, afternoon snack and dinner
 Каждый день — {1} контейнеров, всё уже разложено по порциям. ¦ Har kuni — {1} ta konteyner, hammasi porsiyalarga bo‘lib qo‘yilgan. ¦ Every day — {1} containers, everything already portioned.
 Шаг {1} из {2} ¦ {1}-qadam, jami {2} ¦ Step {1} of {2}
+
+# ---------- 2.0.0 «Ритм»: первый экран ----------
+Еда в твоём ритме ¦ Hayot ritmingizga mos taom ¦ Food in your rhythm
+Ритм дня ¦ Kun ritmi ¦ Day rhythm
+Потяните, чтобы выбрать рацион ¦ Ratsionni tanlash uchun suring ¦ Slide to choose a plan
+рацион на выбор ¦ ta ratsiondan tanlang ¦ plan to choose from
+рациона на выбор ¦ ta ratsiondan tanlang ¦ plans to choose from
+рационов на выбор ¦ ta ratsiondan tanlang ¦ plans to choose from
+дней в цикле меню ¦ kunlik menyu sikli ¦ days in the menu cycle
+вечер доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evening a week
+вечера доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evenings a week
+вечеров доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evenings a week
+{1} приёма ¦ {1} mahal ¦ {1} meals
+{1} приёмов ¦ {1} mahal ¦ {1} meals

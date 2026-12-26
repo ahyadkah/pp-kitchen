@@ -589,3 +589,17 @@ Ritmo: код для входа в кабинет {1}. Никому его не 
 Сменить можно в кабинете: {1} → {2}. ¦ Kabinetda almashtirish mumkin: {1} → {2}. ¦ You can switch in your account: {1} → {2}.
 Не сейчас ¦ Hozir emas ¦ Not now
 Хорошо, рацион оставляем ¦ Mayli, ratsion o‘zgarmaydi ¦ OK, keeping your plan
+
+# ---------- 2.0.0 «Ритм»: кольцо дней, доставка, вес за месяц, тема ----------
+из {1} дня ¦ {1} kundan ¦ of {1} days
+Осталось {1} из {2} ¦ {2} dan {1} qoldi ¦ {1} of {2} left
+Подробнее ¦ Batafsil ¦ Details
+Сегодня с {1}:{2} до {3}:{4} ¦ Bugun {1}:{2} dan {3}:{4} gacha ¦ Today from {1}:{2} to {3}:{4}
+Завтра с {1}:{2} до {3}:{4} ¦ Ertaga {1}:{2} dan {3}:{4} gacha ¦ Tomorrow from {1}:{2} to {3}:{4}
+−{1} кг за месяц ¦ oyiga −{1} kg ¦ −{1} kg this month
++{1} кг за месяц ¦ oyiga +{1} kg ¦ +{1} kg this month
+без изменений за месяц ¦ bir oyda o‘zgarishsiz ¦ no change this month
+Тема ¦ Mavzu ¦ Theme
+Как в телефоне ¦ Telefondagidek ¦ Like the phone
+Тёмная ¦ Qorong‘i ¦ Dark
+Светлая ¦ Yorug‘ ¦ Light

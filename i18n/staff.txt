@@ -1026,3 +1026,24 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Порядок — от первого адреса к ближайшему следующему. ¦ Tartib — birinchi manzildan eng yaqin keyingisiga. ¦ Order: from the first address to the nearest next one.
 Укажите точку кухни в ¦ Oshxona nuqtasini ko‘rsating: ¦ Set the kitchen point in
 — маршрут начнётся от неё. ¦ — yo‘nalish shu yerdan boshlanadi. ¦ — the route will start from it.
+
+# ---------- 2.0.0 «Ритм»: экран «Сегодня» и тема ----------
+Доставка вечером ¦ Kechki yetkazish ¦ Evening delivery
+Доставка вечером: {1} из {2} ¦ Kechki yetkazish: {2} dan {1} ¦ Evening delivery: {1} of {2}
+Следующая: ¦ Keyingisi: ¦ Next:
+Адресов на вечер нет ¦ Kechga manzillar yo‘q ¦ No addresses for tonight
+Сегодня вечером доставки нет ¦ Bugun kechqurun yetkazish yo‘q ¦ No delivery tonight
+Все адреса отмечены ¦ Barcha manzillar belgilandi ¦ All addresses marked
+контейнеров разложено ¦ ta konteyner joylandi ¦ containers packed
+сегодня раскладывать нечего ¦ bugun joylash uchun hech narsa yo‘q ¦ nothing to pack today
+Наличными ¦ Naqd pulda ¦ In cash
+сум собрать сегодня ¦ so‘m bugun yig‘iladi ¦ UZS to collect today
+сум собрать сегодня · {1} адрес ¦ so‘m bugun yig‘iladi · {1} ta manzil ¦ UZS to collect today · {1} address
+сум собрать сегодня · {1} адреса ¦ so‘m bugun yig‘iladi · {1} ta manzil ¦ UZS to collect today · {1} addresses
+сум собрать сегодня · {1} адресов ¦ so‘m bugun yig‘iladi · {1} ta manzil ¦ UZS to collect today · {1} addresses
+Ждут оплату ¦ To‘lov kutilmoqda ¦ Awaiting payment
+Спросить вес и самочувствие ¦ Vazn va o‘zini his qilishni so‘rash ¦ Ask about weight and wellbeing
+Принять наличные у курьера ¦ Kuryerdan naqd pulni qabul qilish ¦ Accept cash from the courier
+Исключения и замены на кухне ¦ Oshxonadagi istisnolar va almashtirishlar ¦ Exclusions and swaps in the kitchen
+Скачать копию базы ¦ Baza nusxasini yuklab olish ¦ Download a database copy
+Срочных дел нет — всё спокойно. ¦ Shoshilinch ishlar yo‘q — hammasi joyida. ¦ Nothing urgent — all calm.

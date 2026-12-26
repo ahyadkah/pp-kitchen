@@ -83,6 +83,7 @@ const P = {
   send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13l11-10"/>',
   download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>',
+  moon: '<path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
   arrow: '<path d="M7 17L17 7"/><path d="M9 7h8v8"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -608,7 +609,7 @@ const backupStale = () => isOwner() && !!S.data && (backupDays() === null || bac
 function backupTile() {
   if (!backupStale()) return '';
   const d = backupDays();
-  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">Копия базы у вас</span><a class="btn sm" href="/api/system/backup-latest" download data-bkdl>${ic('download', 's')}Скачать</a></div>
+  return `<div class="tile s2 rem" data-t="backup"><div class="row"><span class="lbl sp">Копия базы у вас</span><a class="btn sm" href="/api/system/backup-latest" download data-bkdl>${ic('download', 's')}Скачать</a></div>
     <p class="small mute">${d === null ? 'Вы ещё ни разу не скачивали копию базы.' : `Последний раз скачивали ${d} ${plural(d, 'день', 'дня', 'дней')} назад.`} Сохраните файл на компьютер или в облако: если с сервером что-то случится, данные клиентов останутся у вас.</p></div>`;
 }
 // скачали копию: убрать напоминание сразу, не дожидаясь обновления данных
@@ -618,7 +619,7 @@ const eraseList = () => (isOwner() ? [...S.clients.values()].filter((c) => c.era
 function eraseTile() {
   const list = eraseList();
   if (!list.length) return '';
-  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">Просят удалить данные · ${list.length}</span></div>
+  return `<div class="tile s2 rem" data-t="erase"><div class="row"><span class="lbl sp">Просят удалить данные · ${list.length}</span></div>
     <ul class="list">${list.map((c) => { const left = 30 - Math.floor((Date.now() - Date.parse(c.erase_req_at)) / 864e5); return `<li><span class="sp"><span class="t">${esc(c.name)}</span> <span class="small ${left <= 5 ? 'erlate' : 'mute'}">· ${left > 0 ? `осталось ${left} ${plural(left, 'день', 'дня', 'дней')}` : 'срок прошёл'}</span></span><span class="row nw"><button class="btn sm" data-act="openclient" data-id="${c.id}">Карточка</button></span></li>`; }).join('')}</ul>
     <p class="small mute">В карточке клиента удалите данные или отметьте, что клиент передумал.</p></div>`;
 }
@@ -626,13 +627,13 @@ function debtTile(T) {
   const list = debtList(T), owe = list.filter((x) => !x.courier), top = list.slice(0, 6);
   const total = sum(owe, (x) => x.amount), cash = sum(list.filter((x) => x.courier), (x) => x.amount);
   const note = [list.some((x) => x.wait) ? 'Кому напомнили за последние 2 дня — ниже, ждём оплату.' : '', cash ? `Курьер привезёт наличными ещё ${nf(cash)} сум.` : ''].filter(Boolean).join(' ');
-  return `<div class="tile s2 rem debts"><div class="row"><span class="lbl sp">Должники${owe.length ? ` · ${owe.length}` : ''}</span>${total ? `<span class="big m">${bigAmt(total)}</span>` : ''}</div>
+  return `<div class="tile s2 rem debts" data-t="debt"><div class="row"><span class="lbl sp">Должники${owe.length ? ` · ${owe.length}` : ''}</span>${total ? `<span class="big m">${bigAmt(total)}</span>` : ''}</div>
     ${top.length ? `<ul class="list">${top.map((x) => debtRow(x, T)).join('')}</ul>${list.length > top.length ? `<a class="more" href="#money">Все ${list.length} →</a>` : ''}${note ? `<p class="small mute">${esc(note)}</p>` : ''}` : '<p class="mute">Все оплатили — долгов нет.</p>'}</div>`;
 }
 function remTile(title, list, row, f, empty, T) {
   const act = list.filter((x) => !x.done), top = [...act.slice(0, 5), ...list.filter((x) => x.done).slice(0, 3)], n = act.filter((x) => !x.wait).length;
   const notes = [n < act.length ? 'Кому уже написали за последние 2 дня — внизу списка, ждём ответ.' : '', list.length > act.length ? `Продлившие и отказавшиеся видны ещё ${KEEP_DONE} дня.` : ''].filter(Boolean).join(' ');
-  return `<div class="tile s2 rem"><div class="row"><span class="lbl sp">${esc(title)}${act.length ? ` · ${act.length}` : ''}</span>${act.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${act.length} →</button>` : ''}</div>
+  return `<div class="tile s2 rem" data-t="${f}"><div class="row"><span class="lbl sp">${esc(title)}${act.length ? ` · ${act.length}` : ''}</span>${act.length > 5 ? `<button class="linkbtn" data-act="cfgo" data-k="${f}">Все ${act.length} →</button>` : ''}</div>
     ${top.length ? `<ul class="list">${top.map((x) => row(x, T)).join('')}</ul>${notes ? `<p class="small mute">${esc(notes)}</p>` : ''}` : `<p class="mute">${esc(empty)}</p>`}</div>`;
 }
 /** Плитка «Направления»: сколько активных подписок по каждой программе. */
@@ -656,6 +657,45 @@ function weekText(cid) {
 }
 
 /* ================= Сегодня ================= */
+/** Доставка вечером (2.0.0): лаймовая карточка — сколько доставлено, полоска на каждый адрес по маршруту, следующая остановка. */
+function dlvCard(T, dl) {
+  const st = dl.items.map((x) => dget(T, 'ev', x.s.id).status || ''), n = dl.items.length, ok = st.filter((x) => x === 'ok').length;
+  const ni = st.findIndex((x) => !x), nx = ni >= 0 ? dl.items[ni] : null, addr = nx ? [nx.c.district, nx.c.addr].filter(Boolean).join(', ') : '';
+  const foot = !n ? (dl.dates.length ? 'Адресов на вечер нет' : 'Сегодня вечером доставки нет')
+    : nx ? `<span class="mute2">Следующая:</span> <b data-raw>${esc(nx.c.name)}</b>${addr ? `<span data-raw>, ${esc(addr)}</span>` : ''}`
+    : ok === n ? 'Все адреса доставлены' : 'Все адреса отмечены';
+  return `<a class="tile lime s2 dlvc" href="#delivery" aria-label="Доставка вечером: ${ok} из ${n}"><div class="row"><span class="lbl sp">Доставка вечером</span><span class="dlvc-t num">19:00–22:00</span></div>
+    <div class="big dlvc-n">${ok}${NB}из${NB}${n}</div>
+    ${n ? `<div class="segs" aria-hidden="true">${st.map((x, i) => `<i class="${x}" data-n="${i}"></i>`).join('')}</div>` : ''}<div class="dlvc-next">${foot}</div></a>`;
+}
+/** Сколько контейнеров разложено за день — те же отметки, что в «Фасовке по весу» на «Кухне». */
+function packCount(k) {
+  let on = 0, tot = 0;
+  for (const b of k.blocks) for (const m of b.meals) if (m.eq > 0) { const x = fzPack(m); on += x.on; tot += x.total; }
+  return { on, tot };
+}
+function kitchenTile(k, cls) {
+  const p = packCount(k);
+  return `<a class="tile ${cls}" href="#kitchen"><div class="lbl">Кухня</div>${p.tot ? `<div class="big bottom-line">${p.on}<small>${NB}/${NB}${p.tot}</small></div><div class="sub">контейнеров разложено</div><div class="bar"><i data-w="${p.on / p.tot * 100}"></i></div>` : `<div class="big bottom-line">0</div><div class="sub">сегодня раскладывать нечего</div>`}</a>`;
+}
+function cashToday(dl, collect) {
+  const n = dl.items.filter((x) => x.s.collect).length;
+  return `<a class="tile deep" href="#delivery"><div class="lbl">Наличными</div><div class="big s bottom-line">${nf(collect)}</div><div class="sub">сум собрать сегодня${n ? ` · ${n} ${plural(n, 'адрес', 'адреса', 'адресов')}` : ''}</div></a>`;
+}
+/** «Нужно внимание» (2.0.0): сколько дел в каждом списке ниже; нажатие — к этому списку. И три быстрые кнопки. */
+function attnTile(T, k) {
+  const rows = [], add = (n, t, key, tone) => { if (n > 0) rows.push(`<button type="button" class="attn-r" data-act="tgo" data-k="${key}"><span class="attn-n ${tone}">${n}</span><span class="sp">${esc(t)}</span>${ic('right', 's')}</button>`); };
+  const cashIn = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted).length;
+  add(eraseList().length, 'Просят удалить данные', 'erase', 'red');
+  add(debtList(T).filter((x) => !x.courier).length, 'Ждут оплату', 'debt', 'red');
+  add(renewList(T).filter((x) => !x.done).length, 'Продлить подписку', 'renew', 'lime');
+  add(weeklyList(T).length, 'Спросить вес и самочувствие', 'week', 'soft');
+  add(cashIn, 'Принять наличные у курьера', 'cashin', 'amber');
+  add(sum(k.blocks, (b) => b.excl.length), 'Исключения и замены на кухне', 'excl', 'amber');
+  if (backupStale()) add(1, 'Скачать копию базы', 'backup', 'amber');
+  return `<div class="tile s2 attn"><div class="lbl">Нужно внимание</div>${rows.length ? `<div class="attn-l">${rows.join('')}</div>` : '<p class="mute">Срочных дел нет — всё спокойно.</p>'}
+    <div class="quick"><button type="button" class="btn" data-act="client">${ic('plus', 's')}Клиент</button><button type="button" class="btn" data-act="payin">${ic('plus', 's')}Оплата</button><button type="button" class="btn" data-act="exp">${ic('plus', 's')}Расход</button></div></div>`;
+}
 function vToday() {
   const T = S.date, own = isOwner(), role = S.me.role;
   let tomorrow = addD(T, 1); for (let i = 0; i < 7 && !isWork(tomorrow); i++) tomorrow = addD(tomorrow, 1);
@@ -671,28 +711,26 @@ function vToday() {
   const collect = sum(dl.items, (x) => x.s.collect || 0);
   const okN = dl.items.filter((x) => dget(T, 'ev', x.s.id).status === 'ok').length;
 
-  // главная плитка
+  // 2.0.0 «Ритм»: наверху — доставка вечером (лаймовая: N из M, полоска на адрес, следующая остановка), кухня и наличные
+  const boxes = sum(dl.items, (x) => x.ds.length);
   if (role === 'cook') {
     const n = sum(PK, (p) => cookToday[p]);
     tiles.push(`<div class="tile green s2 r2"><div class="lbl">Готовим сегодня</div><div class="sub">${ev.length ? 'на ' + esc(ev.map(fd).join(' и ')) : 'по графику вечером не везём'}</div>${go('#kitchen', 'Открыть задание кухни')}<div class="huge">${n}<i>.</i></div>${chips(cookToday, 'bal')}</div>`);
+    tiles.push(kitchenTile(k, 'lime'));
+    tiles.push(`<div class="tile deep"><div class="lbl">Рационы на завтра</div><div class="big bottom-line">${rcount(rT)}</div><div class="sub">${esc(fd(tomorrow))}</div></div>`);
   } else if (role === 'courier') {
-    tiles.push(`<div class="tile green s2 r2"><div class="lbl">Вечером адресов</div><div class="sub">${ev.length ? '19:00–22:00, питание на ' + esc(ev.map(fds).join(' и ')) : 'сегодня вечером доставки нет'}</div>${go('#delivery', 'Открыть маршрут')}<div class="huge">${dl.items.length}<i>.</i></div><div class="chips"><span class="chip on">доставлено ${okN} из ${dl.items.length}</span></div></div>`);
+    tiles.push(dlvCard(T, dl));
+    tiles.push(`<a class="tile" href="#delivery"><div class="lbl">Взять коробок</div><div class="big bottom-line">${boxes}</div><div class="sub">по одной на каждый день питания</div></a>`);
+    tiles.push(cashToday(dl, collect));
   } else {
-    tiles.push(`<div class="tile green s2 r2"><div class="lbl">Рационы на завтра</div><div class="sub">${esc(fd(tomorrow))}</div>${go('#kitchen', 'Открыть кухню')}<div class="huge">${rcount(rT)}<i>.</i></div>${chips(cnt(rT), 'bal')}</div>`);
-  }
-  // лаймовая и тёмная
-  if (role === 'courier') {
-    const boxes = sum(dl.items, (x) => x.ds.length);
-    tiles.push(`<a class="tile lime" href="#delivery"><div class="lbl">Взять коробок</div><div class="big bottom-line">${boxes}</div><div class="sub">по одной на каждый день питания</div></a>`);
-    tiles.push(`<div class="tile deep"><div class="lbl">Собрать наличными</div><div class="big s bottom-line">${nf(collect)}<small> сум</small></div><div class="sub">${dl.items.filter((x) => x.s.collect).length} ${plural(dl.items.filter((x) => x.s.collect).length, 'адрес', 'адреса', 'адресов')} с оплатой курьеру</div></div>`);
-  } else {
-    const boxes = sum(dl.items, (x) => x.ds.length);
-    tiles.push(`<a class="tile lime" href="#${own ? 'delivery' : 'kitchen'}"><div class="lbl">Вечером доставка</div><div class="big bottom-line">${dl.items.length}<small> ${plural(dl.items.length, 'адрес', 'адреса', 'адресов')}</small></div><div class="sub">${boxes} ${plural(boxes, 'коробка', 'коробки', 'коробок')} питания</div></a>`);
+    tiles.push(dlvCard(T, dl));
+    tiles.push(kitchenTile(k, ''));
+    tiles.push(cashToday(dl, collect));
+    if (own) tiles.push(attnTile(T, k));
+    tiles.push(`<div class="tile green m2${own ? ' r2' : ' s2'}"><div class="lbl">Рационы на завтра</div><div class="sub">${esc(fd(tomorrow))}</div>${go('#kitchen', 'Открыть кухню')}<div class="huge">${rcount(rT)}<i>.</i></div>${chips(cnt(rT), 'bal')}</div>`);
     if (own) {
       const m = monthMoney(T.slice(0, 7)), tg = target(T.slice(0, 7));
-      tiles.push(`<a class="tile deep" href="#money"><div class="lbl">Выручка, ${esc(MONN[mm(T)].toLowerCase())}</div><div class="big bottom-line">${bigAmt(m.rev)}</div><div class="sub">${tg ? 'план ' + mln(tg.rev) : 'оплаты клиентов'}</div></a>`);
-    } else {
-      tiles.push(`<div class="tile deep"><div class="lbl">Рационы на завтра</div><div class="big bottom-line">${rcount(rT)}</div><div class="sub">${esc(fd(tomorrow))}</div></div>`);
+      tiles.push(`<a class="tile" href="#money"><div class="lbl">Выручка, ${esc(MONN[mm(T)].toLowerCase())}</div><div class="big bottom-line">${bigAmt(m.rev)}</div><div class="sub">${tg ? 'план ' + mln(tg.rev) : 'оплаты клиентов'}</div>${tg && tg.rev ? `<div class="bar"><i data-w="${m.rev / tg.rev * 100}"></i></div>` : ''}</a>`);
     }
   }
   if (own) {
@@ -704,10 +742,10 @@ function vToday() {
   }
   if (role !== 'courier') {
     const excl = k.blocks.flatMap((b2) => b2.excl.map((x) => ({ ...x, D: b2.D })));
-    tiles.push(`<div class="tile amber ${role === 'cook' ? 's2' : 'm2'}"><div class="lbl">Исключения и замены</div>${excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="small">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><b>${esc(exclTxt(x))}</b></li>`).join('')}</ul>` : '<p>Сегодня никому не нужно убирать продукты или менять блюда.</p>'}</div>`);
+    tiles.push(`<div class="tile amber ${role === 'cook' ? 's2' : 'm2'}" data-t="excl"><div class="lbl">Исключения и замены</div>${excl.length ? `<ul class="list">${excl.map((x) => `<li><span class="sp"><span class="t">${esc(x.name)}</span> <span class="small">· ${esc(x.plan)}, ${esc(fds(x.D))}</span></span><b>${esc(exclTxt(x))}</b></li>`).join('')}</ul>` : '<p>Сегодня никому не нужно убирать продукты или менять блюда.</p>'}</div>`);
   }
   if (role === 'cook') tiles.push(`<a class="tile s2" href="#kitchen"><div class="lbl">Закупка</div><div class="sub">Список продуктов на 1, 3 или 6 дней с запасом 5%</div><span class="more">Открыть список →</span></a>`);
-  if (own) tiles.push(`<div class="tile">${hireTile()}</div>`);
+  if (own) tiles.push(`<div class="tile m2">${hireTile()}</div>`);
   return head + `<div class="bento">${tiles.join('')}</div>`;
 }
 const exclTxt = (x) => [x.excl ? 'без: ' + x.excl : '', x.zam.length ? 'замена: ' + x.zam.join(', ') : ''].filter(Boolean).join(' · ');
@@ -2093,7 +2131,7 @@ function setDate(d) { if (!d) return; S.date = d; render(true); }
 /** Наличные, которые курьер получил сегодня и ещё не сдал в кассу. */
 function cashTile(T) {
   const cash = [...S.dlv.values()].filter((v) => v.kind === 'ev' && v.date === T && v.cash > 0 && !v.cash_accepted);
-  return cash.length ? `<div class="tile s2"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>` : '';
+  return cash.length ? `<div class="tile s2" data-t="cashin"><div class="lbl">Курьер получил наличными</div><ul class="list">${cash.map((v) => { const s2 = S.subs.get(v.ref_id) || {}, cl = S.clients.get(s2.client_id) || {}; return `<li><span class="sp"><span class="t">${esc(cl.name || '—')}</span> ${money(v.cash)}</span><button class="btn sm pri" data-act="acceptcash" data-id="${v.ref_id}">Принять в кассу</button></li>`; }).join('')}</ul></div>` : '';
 }
 /** Колокольчик: всё, что считает цифра на нём, — продления, опрос, долги, наличные у курьера (те же блоки, что на главной). */
 function alertsSheet() {
@@ -2159,9 +2197,26 @@ function moreSheet() {
   sheet(`<div class="phead"><span class="pava" data-raw>${esc(initials(me.name))}</span><div class="sp"><h2 id="sh-title" data-raw>${esc(me.name)}</h2><div class="sub"><span>${esc(ROLE[me.role] || '')}</span>${ph ? ` · <span class="nw" data-raw>${esc(ph)}</span>` : ''}</div></div>
       <button class="iconbtn" type="button" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
     ${items.length ? `<div class="plist">${items.map(([k, n]) => row('a', `href="#${k}"`, k, n, MORE_SUB[k] || '')).join('')}</div>` : ''}
-    <div class="plist">${row('button', 'type="button" data-act="password"', 'key', 'Сменить пароль', '')}</div>
+    <div class="plist">${themeRow()}${row('button', 'type="button" data-act="password"', 'key', 'Сменить пароль', '')}</div>
     <button class="pout" type="button" data-act="logout">${ic('logout', 's')} Выйти</button>
     ${verLine(' mt')}`);
+}
+/** Тема «Ритм» (2.0.0): как в телефоне, тёмная или светлая — выбор хранится на этом устройстве (theme.js). */
+const THEMES = [['auto', 'Как в телефоне'], ['dark', 'Тёмная'], ['light', 'Светлая']];
+function themeRow() {
+  const cur = window.RtTheme ? RtTheme.mode : 'auto';
+  return `<div class="prow top"><span class="pic">${ic('moon')}</span><span class="sp"><b>Тема</b><span class="seg thm" role="group" aria-label="Тема">${THEMES.map(([k, n]) => `<button type="button" class="btn sm${k === cur ? ' on' : ''}" data-act="theme" data-k="${k}" aria-pressed="${k === cur}">${n}</button>`).join('')}</span></span></div>`;
+}
+/** Смена темы: новая раскрывается кругом от нажатой кнопки (если браузер умеет и движение не выключено). */
+function setTheme(k, btn) {
+  if (!window.RtTheme) return;
+  const done = () => { RtTheme.set(k); for (const b of document.querySelectorAll('[data-act="theme"]')) { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || !btn) return done();
+  const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.documentElement.classList.add('wiping');
+  const vt = document.startViewTransition(done);
+  vt.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 450, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+  vt.finished.finally(() => document.documentElement.classList.remove('wiping'));
 }
 // раздел, который уже открыт: адрес не меняется, поэтому окно закрываем сами
 document.addEventListener('click', (e) => { const l = e.target.closest && e.target.closest('#sh-body a.prow[href^="#"]'); if (l && l.getAttribute('href') === location.hash) closeSheet(); });
@@ -2190,6 +2245,8 @@ document.addEventListener('click', async (e) => {
     case 'alerts': alertsSheet(); break;
     case 'langmenu': langOpen(el); break;
     case 'quick': quickSheet(); break;
+    case 'theme': setTheme(k, el); break;
+    case 'tgo': { const t = $(`.content [data-t="${k}"]`); if (!t) { alertsSheet(); break; } t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); break; }
     case 'reloadpage': location.reload(); break;
     case 'logout': try { await api('POST', '/api/auth/logout'); } catch (_) { /* уже вышли */ } location.hash = ''; location.reload(); break;
     case 'password': pwScreen(false); break;

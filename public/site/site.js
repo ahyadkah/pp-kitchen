@@ -129,3 +129,52 @@
     car.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(mark); }, { passive: true });
   }
 })();
+(function () {
+  'use strict';
+  // «Ритм дня» (2.0.0): кнопки рационов (компьютер) и ползунок (телефон) меняют столбики приёмов, калории, цену и ссылку «Заказать»
+  const box = document.querySelector('[data-rhythm]');
+  if (!box) return;
+  let R; try { R = JSON.parse(box.dataset.rhythm); } catch (_) { return; }
+  const $r = (k) => box.querySelector(`[data-rh="${k}"]`), pills = [...box.querySelectorAll('[data-rh-i]')], range = box.querySelector('[data-rh-range]');
+  const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // число набегает от прежнего к новому (цифры одной ширины), повторное нажатие — от того, что сейчас на экране
+  const digits = (s) => +String(s).replace(/\D/g, '') || 0, sep = (s) => (String(s).match(/\D/) || [' '])[0];
+  function count(el, to) {
+    if (!el) return;
+    const from = digits(el.textContent), goal = digits(to), sp = sep(to);
+    cancelAnimationFrame(el._raf);
+    if (calm() || from === goal) { el.textContent = to; return; }
+    const t0 = performance.now(), f = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, sp);
+    const step = (now) => { const p = Math.min(1, (now - t0) / 420), e = 1 - (1 - p) ** 3; el.textContent = p < 1 ? f(from + (goal - from) * e) : to; if (p < 1) el._raf = requestAnimationFrame(step); };
+    el._raf = requestAnimationFrame(step);
+  }
+  function show(i) {
+    const p = R.plans[i]; if (!p) return;
+    for (const b of pills) b.setAttribute('aria-checked', String(+b.dataset.rhI === i));
+    if (range && +range.value !== i) range.value = i;
+    if (range) range.setAttribute('aria-valuetext', p.n);
+    $r('n').textContent = p.n; $r('n2').textContent = p.n; $r('meals').textContent = R.meals[p.meals];
+    p.m.forEach((v, k) => {
+      const col = $r('c' + k), bar = $r('b' + k);
+      col.classList.toggle('off', v === '—'); $r('v' + k).textContent = v;
+      bar.className = bar.className.replace(/\bh\d+\b/, p.h[k]);
+    });
+    count($r('k'), p.k); count($r('p'), p.p);
+    $r('u').href = p.u;
+  }
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-rh-i]'); if (b) show(+b.dataset.rhI); });
+  if (range) range.addEventListener('input', () => show(+range.value));
+  // кнопки рационов — группа переключателей: стрелки выбирают соседний рацион
+  box.addEventListener('keydown', (e) => {
+    const b = e.target.closest('[data-rh-i]'), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!b || !d) return;
+    e.preventDefault();
+    const i = (+b.dataset.rhI + d + pills.length) % pills.length;
+    show(i); pills[i].focus();
+  });
+  // столбики вырастают один за другим, когда карточка впервые на экране
+  box.classList.add('js');
+  const go = () => box.classList.add('in');
+  if (calm() || !('IntersectionObserver' in window)) go();
+  else { const io = new IntersectionObserver((l) => { if (l.some((x) => x.isIntersecting)) { go(); io.disconnect(); } }, { threshold: 0.3 }); io.observe(box); }
+})();
