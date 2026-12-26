@@ -37,7 +37,6 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&'
 /** Число по-русски: «89 000» (неразрывный пробел); переводчик сам сделает «89,000» для английского. */
 const nf = (n) => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 const wdOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
-const plw = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? b : c; };
 const MEAL5 = ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'];
 /** «Ритм дня» (2.0.0): ккал каждого приёма для рациона — доли приёмов из Ritmo Balance (menu.json), у рационов на 4 приёма нет полдника. */
 function mealSplit(p) {
@@ -144,7 +143,6 @@ function render(lang, o) {
   const tg = D.phone ? tgHref(D.phone) : ''; // «Написать в Telegram» — чат с номером
   const tgc = D.tg ? `https://t.me/${D.tg}` : ''; // Telegram-канал
   const ig = D.ig ? `https://instagram.com/${D.ig}` : '';
-  const callBtn = (cls) => (D.phone ? `<a class="btn ${cls}" href="${tel}" title="${esc(D.phone)}">${ic('phone')}${T('Заказать по звонку')}</a>` : '');
 
   const nav = [['#plans', 'Рационы'], ['#how', 'Как это работает'], ['#pick', 'Подбор'], ['#faq', 'Вопросы']];
 
@@ -158,7 +156,7 @@ function render(lang, o) {
     <a class="btn pri sm cab-btn" href="${login}">${ic('user')}<span class="t-full">${T('Личный кабинет')}</span><span class="t-short">${T('Кабинет')}</span></a>
   </div></header>`;
 
-  // ---------- первый экран (2.0.0 «Ритм»): слева — заголовок и заказ, справа — «Ритм дня»: приёмы пищи выбранного рациона ----------
+  // ---------- первый экран (2.0.0 «Ритм», упрощён в 2.1.0): слоган, заголовок, одна фраза, цена и одна кнопка; справа (на телефоне — ниже) «Ритм дня» ----------
   const pi = Math.max(0, D.full.findIndex((p) => p.k === dom.POPULAR)), p0 = D.full[pi] || { k: '', name: '', kcal: 0, day: 0, meals: 5 };
   const hmax = Math.max(1, ...D.full.map((p) => Math.max(...mealSplit(p))));
   const hcls = (v) => `h${Math.round(v / hmax * 20)}`; // высота столбика — класс h0…h20 (CSP: без style в разметке)
@@ -173,8 +171,6 @@ function render(lang, o) {
       <div class="rh-sum"><div><b class="num" data-rh="k">${N(p0.kcal)}</b><span>${T('ккал в день')}</span></div><div><b class="num lime" data-rh="p">${N(p0.day)}</b><span>${T('сум в день')}</span></div></div>
       <a class="btn lime lg rh-go" href="${order(p0.k)}" data-rh="u"><span>${T('Заказать')} <span data-rh="n2">${esc(p0.name)}</span></span>${ic('arrow')}</a>
     </div>` : '';
-  const ev = D.delivery.length;
-  const facts = [[D.full.length, plw(D.full.length, 'рацион на выбор', 'рациона на выбор', 'рационов на выбор')], [14, 'дней в цикле меню'], ev ? [ev, plw(ev, 'вечер доставки в неделю', 'вечера доставки в неделю', 'вечеров доставки в неделю')] : null].filter(Boolean);
   const hero = `<section class="hero" aria-labelledby="h1">
     <div class="orn" aria-hidden="true"></div>
     <div class="wrap hero-in"><div class="hero-txt">
@@ -182,9 +178,7 @@ function render(lang, o) {
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
       <p class="price">${ic('star', 's')}${T(`от ${nf(D.minDay)} сум в день`)}</p>
-      <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a>${D.phone ? callBtn('ghost-l lg') : ''}</div>
-      <p class="via">${ic('user', 's')}<span>${T('Вход в кабинет — по номеру телефона и коду из SMS')}</span></p>
-      <ul class="facts">${facts.map(([n, t]) => `<li><b>${N(n)}</b><span>${T(t)}</span></li>`).join('')}</ul>
+      <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a></div>
     </div>${rhythm}</div>
   </section>`;
 
@@ -222,17 +216,21 @@ function render(lang, o) {
     [T('Получите вечером'), T(D.daily ? `Курьер привозит еду каждый вечер накануне, с 19:00 до 22:00. Заказ до ${D.cab.cutoff}:00 — можно привезти уже сегодня.` : `Курьер привозит еду накануне с 19:00 до 22:00, сразу на 1–2 дня. Заказ до ${D.cab.cutoff}:00 — можно привезти уже сегодня.`)],
     [T('Ешьте по графику'), T(`Каждый приём — в своём контейнере с наклейкой: блюдо, калории, срок. Храните в холодильнике при ${D.label.store || '+2…+6 °C'}.`)],
   ];
-  // на телефоне фото еды собраны в одну ленту в «Как это работает» (на компьютере они стоят у своих разделов)
-  const gal = [
-    ['salad', [600, 900], T('Свежие овощи и салат на светлом столе'), { w: 900, h: 1125 }],
-    ['box', [800, 1200], T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 }],
-    ['oats', [600, 900], T('Овсянка с ягодами и семечками'), { w: 900, h: 1125 }],
-  ];
+  // «Сегодня в меню» (2.1.0): на телефоне вместо ленты фото — блюда нашего меню на сегодня: приём, блюдо, ккал и белки, жиры, углеводы
+  // порции Ritmo Balance по техкартам (menu.json: продукты в граммах × nutr на 100 г). Меню — по циклу из «Настроек», каждый день своё.
+  const MN = dom.menu(), day = MN.days[menuIdx(time.today(), D.c)] || [];
+  const gal = day.map(([m, dish, ing]) => {
+    const v = [0, 0, 0, 0]; for (const [n, g] of ing) { const x = MN.nutr[n]; if (x) for (let i = 0; i < 4; i++) v[i] += (g / 100) * x[i]; }
+    const [k, pr, fa, ca] = v.map((x) => Math.round(x)), e = Math.max(1, pr * 4 + fa * 9 + ca * 4), w1 = pr * 4 / e * 100, w2 = fa * 9 / e * 100;
+    return `<article class="dish"><p class="dish-m">${T(m)}</p><h3 class="dish-n">${T(dish)}</h3><p class="dish-k"><b>${N(Math.round(k / 10) * 10)}</b> ${T('ккал')}</p>
+      <svg class="dish-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="p" x="0" y="0" width="${w1.toFixed(1)}" height="8"/><rect class="f" x="${w1.toFixed(1)}" y="0" width="${w2.toFixed(1)}" height="8"/><rect class="c" x="${(w1 + w2).toFixed(1)}" y="0" width="${(100 - w1 - w2).toFixed(1)}" height="8"/></svg>
+      <ul class="dish-mac"><li class="p">${T('белки')} <b>${T(`${pr} г`)}</b></li><li class="f">${T('жиры')} <b>${T(`${fa} г`)}</b></li><li class="c">${T('углеводы')} <b>${T(`${ca} г`)}</b></li></ul></article>`;
+  });
   const how = `<section class="band" id="how" aria-labelledby="h-how"><div class="wrap how-in">
     <div class="how-txt">
       <h2 id="h-how">${T('Как это работает')}</h2>
       <ol class="steps car">${steps.map(([h, p], i) => `<li><span class="n">${i + 1}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>${dots(steps.length)}
-      <div class="gal car">${gal.map(([n, w, a, wh]) => `<div class="ph">${img(asset, n, w, '82vw', a, wh)}</div>`).join('')}</div>${dots(gal.length)}
+      ${gal.length ? `<p class="kicker gal-k">${T('Сегодня в меню')} · Ritmo Balance</p><div class="gal car">${gal.join('')}</div>${dots(gal.length)}` : ''}
     </div>
     <div class="ph how-pic">${img(asset, 'box', [800, 1200], '(min-width: 960px) 44vw, 100vw', T('Рис, курица и овощи в контейнере'), { w: 1200, h: 900 })}</div>
   </div></section>`;

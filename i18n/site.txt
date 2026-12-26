@@ -135,12 +135,11 @@ Ritmo: правильное питание с доставкой в Наманг
 Еда в твоём ритме ¦ Hayot ritmingizga mos taom ¦ Food in your rhythm
 Ритм дня ¦ Kun ritmi ¦ Day rhythm
 Потяните, чтобы выбрать рацион ¦ Ratsionni tanlash uchun suring ¦ Slide to choose a plan
-рацион на выбор ¦ ta ratsiondan tanlang ¦ plan to choose from
-рациона на выбор ¦ ta ratsiondan tanlang ¦ plans to choose from
-рационов на выбор ¦ ta ratsiondan tanlang ¦ plans to choose from
-дней в цикле меню ¦ kunlik menyu sikli ¦ days in the menu cycle
-вечер доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evening a week
-вечера доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evenings a week
-вечеров доставки в неделю ¦ ta kechki yetkazish haftasiga ¦ delivery evenings a week
 {1} приёма ¦ {1} mahal ¦ {1} meals
 {1} приёмов ¦ {1} mahal ¦ {1} meals
+
+# ---------- 2.0.3: «Сегодня в меню» на телефоне ----------
+Сегодня в меню ¦ Bugungi menyu ¦ Today’s menu
+белки ¦ oqsil ¦ protein
+жиры ¦ yog‘ ¦ fat
+углеводы ¦ uglevod ¦ carbs

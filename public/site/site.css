@@ -123,17 +123,11 @@ img{max-width:100%;display:block}
 .slogan::before{content:'';width:14px;height:14px;flex:none;background:var(--lime);clip-path:var(--star)}
 .hero h1{color:var(--ink)}
 .hero .lead{color:var(--body)}
-.via{display:flex;align-items:center;gap:8px;margin-top:20px;font-size:15px;color:var(--mute)}
-.via .ic{color:var(--lime)}
 h1{font-family:var(--disp);font-size:clamp(2.05rem,3.6vw,3.45rem);line-height:1.06;font-weight:800;letter-spacing:-.035em;color:var(--ink);text-wrap:balance}
 .lead{font-size:clamp(1.05rem,1.25vw,1.2rem);color:var(--body);max-width:34em;margin-top:20px;text-wrap:pretty}
 .price{display:inline-flex;align-items:center;gap:9px;margin-top:24px;padding:9px 18px 9px 14px;border-radius:999px;background:var(--lime);color:var(--on-green);font-size:1.15rem;font-weight:700}
 .price .ic{width:18px;height:18px;color:var(--on-green)}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.facts{display:flex;flex-wrap:wrap;gap:14px 36px;margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}
-.facts li{display:grid;gap:2px}
-.facts b{font-family:var(--disp);font-size:clamp(1.6rem,2.2vw,2rem);font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
-.facts span{font-size:13.5px;color:var(--mute);max-width:12em;line-height:1.35}
 .ph{position:relative;overflow:hidden;border-radius:var(--r);background:var(--card2)}
 .ph img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
 @media (hover:hover){.ph:hover img{transform:scale(1.025)}}
@@ -224,7 +218,7 @@ h3{font-weight:700;color:var(--ink);letter-spacing:-.01em}
 .p-kcal span,.p-price span{font-size:14px;color:var(--mute)}
 
 /* ---------- как это работает ---------- */
-.gal,.dots{display:none} /* лента фото и точки каруселей — только на телефоне */
+.gal,.dots{display:none} /* лента блюд и точки каруселей — только на телефоне */
 .how-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px);align-items:stretch}
 .how-pic{min-height:420px}
 .how-pic img{position:absolute;inset:0}
@@ -236,6 +230,23 @@ h3{font-weight:700;color:var(--ink);letter-spacing:-.01em}
 .steps p{color:var(--body);margin-top:4px}
 .how-txt>.small{margin-top:16px}
 .how-txt a{color:var(--lime);font-weight:600}
+/* «Сегодня в меню» (2.1.0): блюда нашего меню вместо фото — приём, блюдо, ккал, белки/жиры/углеводы */
+.gal-k{display:none}
+.dish{position:relative;isolation:isolate;overflow:hidden;display:grid;align-content:start;gap:8px;min-height:236px;padding:20px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.dish::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--orn) 100% 0/120px 120px;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 70% 80% at 100% 0%,#000 0%,transparent 70%);mask-image:radial-gradient(ellipse 70% 80% at 100% 0%,#000 0%,transparent 70%)}
+.dish-m{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lime)}
+.dish-n{font-family:var(--disp);font-size:1.05rem;font-weight:600;letter-spacing:-.02em;line-height:1.25;color:var(--ink);text-wrap:balance}
+.dish-k{margin-top:auto;padding-top:6px;color:var(--mute);font-size:14px}
+.dish-k b{font-family:var(--disp);font-size:2rem;font-weight:600;letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.dish-bar{display:block;width:100%;height:8px;border-radius:4px;overflow:hidden}
+.dish-bar .p,.dish-mac .p::before{fill:var(--lime);background:var(--lime)}
+.dish-bar .f,.dish-mac .f::before{fill:var(--sage);background:var(--sage)}
+.dish-bar .c,.dish-mac .c::before{fill:#2f4637;background:#4b6455}
+.dish-mac{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}
+.dish-mac li{display:inline-flex;align-items:center;gap:6px}
+.dish-mac li::before{content:'';width:8px;height:8px;border-radius:2px}
+.dish-mac b{color:var(--ink);font-weight:600}
 
 /* ---------- личный кабинет (лаймовая полоса) ---------- */
 .cab-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(32px,5vw,80px);align-items:center}
@@ -286,7 +297,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 .step[hidden]{display:none}
 .wiz-only{display:none}
 .wiz .wiz-only{display:block}
-.wiz:not([data-at="2"]) button[type="submit"]{display:none}
+.wiz button[type="submit"]{display:none} /* 2.1.0: после выбора активности рацион подбирается сам */
 .wiz:not([data-at="1"]) .hint{display:none}
 .wiz .step legend{font-family:var(--disp);font-size:1.1rem;font-weight:600;letter-spacing:-.02em;color:var(--ink);margin-bottom:12px}
 .wiz [data-step="1"] .seg{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -401,6 +412,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   /* первый экран — во весь экран: текст и заказ занимают его целиком, «Ритм дня» — ниже, при прокрутке */
   .hero{display:block;min-height:0}
   .hero-txt{min-height:calc(100svh - var(--nav) - 28px);display:flex;flex-direction:column;justify-content:center}
+  .hero-txt>.price,.hero-txt>.slogan{align-self:flex-start}
   .fcols{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fbrand{grid-column:1/-1}
   .plans-side,.pick-side{position:static}
@@ -431,9 +443,6 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   .btn.lg{min-height:50px;font-size:16px}
   .acts .btn.lg{flex:1 1 auto}
   .hero .acts .btn.lg{width:100%;white-space:normal;text-align:center;line-height:1.25;padding-block:12px}
-  .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px;padding-top:18px}
-  .facts b{font-size:1.45rem}
-  .facts span{font-size:12.5px}
   .rhythm{padding:20px;border-radius:24px;gap:18px}
   .rh-bars{height:170px}
   .rh-v{font-size:12.5px}
@@ -465,9 +474,8 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   .steps .n{width:40px;height:40px;margin-bottom:10px}
   .steps h3{font-size:1.1rem;margin-top:0}
   .steps p{font-size:15px;line-height:1.45;margin-top:4px}
-  .gal{display:flex;margin-top:18px}
-  .gal .ph{aspect-ratio:4/3}
-  .gal img{height:100%}
+  .gal-k{display:flex;margin-top:26px}
+  .gal{display:flex;margin-top:6px}
   /* кабинет: возможности — короткими ярлыками */
   .ticks{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
   .ticks li{padding:7px 12px;border-radius:999px;background:rgba(12,20,16,.08);border:1px solid rgba(12,20,16,.14);font-size:14px;line-height:1.3}

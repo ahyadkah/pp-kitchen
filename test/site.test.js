@@ -57,20 +57,20 @@ test('главная страница по-русски: рационы, цен�
   assert.ok(r.body.includes('href="https://app.test/?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
   // 1.59.0: первый экран во весь экран — заказ в кабинете; меню на неделю убрано; язык — списком; вопросы раскрываются
   assert.match(r.body, /<a class="btn lime lg" href="https:\/\/app\.test\/\?buy=1&(amp;)?lang=ru">Заказать в личном кабинете/);
-  assert.ok(r.body.includes('Вход в кабинет — по номеру телефона и коду из SMS'));
+  assert.ok(r.body.includes('Вход по номеру телефона и коду из SMS, без пароля.'), 'как войти — в разделе о кабинете');
   assert.match(r.body, /<a class="btn pri sm cab-btn" href="https:\/\/app\.test\/\?lang=ru">.*Личный кабинет/);
   assert.ok(!r.body.includes('id="menu"') && !r.body.includes('Меню на неделю'), 'меню на неделю убрано');
   assert.match(r.body, /<details class="lpick"><summary class="lsel" aria-label="Язык: Русский">/);
   for (const l of ['/uz', '/en']) assert.ok(r.body.includes(`<a class="lm-o" href="${l}"`), l);
   assert.equal((r.body.match(/<details class="qa">/g) || []).length, 7, 'каждый вопрос раскрывается');
   assert.ok(!/class="small mute">Телефон/.test(r.body), 'в «Как это работает» без телефона');
-  // на телефоне рационы, шаги и фото листаются вбок, под каждой лентой — точки по числу карточек
-  for (const [cls, n] of [['plist car', 7], ['steps car', 4], ['gal car', 3]]) {
+  // на телефоне рационы, шаги и блюда дня листаются вбок, под каждой лентой — точки по числу карточек
+  for (const [cls, n] of [['plist car', 7], ['steps car', 4], ['gal car', 5]]) {
     const m = r.body.match(new RegExp(`class="${cls}">([\\s\\S]*?)</(?:ul|ol|div)><div class="dots" aria-hidden="true">((?:<i[^>]*></i>)+)</div>`));
     assert.ok(m, cls);
     assert.equal((m[2].match(/<i/g) || []).length, n, `${cls}: точек`);
   }
-  assert.equal((r.body.match(/<div class="gal car">(?:<div class="ph"><img [^>]*alt="[^"]+"[^>]*><\/div>){3}<\/div>/g) || []).length, 1, 'лента фото с подписями');
+  assert.equal((r.body.match(/<div class="gal car">(?:<article class="dish">[\s\S]*?<\/article>){5}<\/div>/g) || []).length, 1, 'лента блюд дня (2.1.0, вместо фото)');
   // 1.65.0: подбор по шагам (без скрипта форма целиком) и «Рацион на день» — рисунок Hairline
   for (const n of [1, 2, 3]) assert.match(r.body, new RegExp(`data-step="${n}"`), `шаг ${n}`);
   assert.match(r.body, /<div class="wiz-top wide" hidden>/);
@@ -117,8 +117,9 @@ test('заказ по звонку: кнопка, телефон в шапке, 
   const put = (x) => db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, ...x }), time.nowIso());
   put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' } });
   let r = await get('/');
-  assert.ok(r.body.includes('<a class="btn ghost-l lg" href="tel:+998872508888" title="+998 87 250 88 88">'), 'кнопка «Заказать по звонку» на первом экране');
-  assert.ok(r.body.includes('Заказать по звонку'));
+  // 2.1.0: на первом экране одна кнопка — заказ в кабинете; позвонить — из шапки, блока «Заказ по телефону» и подвала
+  assert.ok(!r.body.includes('<a class="btn ghost-l lg" href="tel:'), 'на первом экране кнопки звонка нет');
+  assert.ok(r.body.includes('Заказать по звонку'), 'в подвале');
   assert.match(r.body, /<a class="hcall" href="tel:\+998872508888"/, 'телефон в шапке');
   assert.match(r.body, /<section class="band deep call" id="contacts"/, 'блок «Заказ по телефону»');
   assert.match(r.body, /<footer class="foot"/);
@@ -258,8 +259,8 @@ test('адрес программы сайт не трогает', async () => {
   assert.equal((await get('/api/site/pick?goal=lose', `127.0.0.1:${port}`)).status, 404);
 });
 
-test('2.0.0 «Ритм»: первый экран — «Ритм дня» по рационам, факты, тема программы и кабинета', async () => {
-  const r = await get('/');
+test('2.0.0 «Ритм»: первый экран — «Ритм дня» по рационам, блюда дня, тема программы и кабинета', async () => {
+  const r = await get('/'), uz = await get('/uz');
   assert.match(r.body, /<p class="slogan">Еда в твоём ритме<\/p>/);
   const m = r.body.match(/data-rhythm="([^"]+)"/);
   assert.ok(m, 'карточка «Ритм дня»');
@@ -272,8 +273,14 @@ test('2.0.0 «Ритм»: первый экран — «Ритм дня» по �
     assert.match(p.u, /^https:\/\/app\.test\/\?plan=/);
   }
   assert.match(r.body, /data-rh-range/, 'ползунок для телефона');
-  assert.match(r.body, /<ul class="facts">/);
-  const uz = await get('/uz');
+  // 2.1.0: первый экран проще — без цифр-фактов, строки о входе и второй кнопки
+  assert.ok(!r.body.includes('class="facts"') && !r.body.includes('class="via"'), 'первый экран без лишнего');
+  // «Сегодня в меню» на телефоне: пять блюд меню на сегодня с ккал и белками, жирами, углеводами
+  const dishes = [...r.body.matchAll(/<article class="dish">/g)].length;
+  assert.equal(dishes, 5, 'пять приёмов');
+  assert.match(r.body, /<p class="dish-k"><b>\d[\d\s\u00a0]*<\/b> ккал<\/p>/);
+  assert.match(r.body, /<li class="p">белки <b>\d+ г<\/b><\/li>/);
+  assert.match(uz.body, /Bugungi menyu/);
   assert.match(uz.body, /Kun ritmi/); assert.match(uz.body, /data-rh="meals">\d mahal/);
   // тема: в программе и кабинете theme.js подключён в шапке страницы со своим ключом
   for (const [u, key] of [['/staff', 'rt_theme_staff'], ['/my', 'rt_theme']]) {
