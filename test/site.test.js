@@ -51,7 +51,7 @@ test('главная страница по-русски: рационы, цен�
   assert.match(r.body, /<h1 id="h1">Правильное питание с доставкой в Намангане<\/h1>/);
   for (const n of ['Ritmo Start', 'Ritmo Balance', 'Ritmo Ultra']) assert.ok(r.body.includes(n), n);
   for (const n of ['Ritmo Duo', 'Ritmo Morning', 'Не на весь день']) assert.ok(!r.body.includes(n), `${n} снят с продажи`);
-  assert.ok(r.body.includes('от 69 000 сум в день'), 'самая низкая цена дня');
+  assert.ok(r.body.includes('<b>69 000</b>'), 'самая низкая цена дня — в списке рационов (2.1.2: на первом экране цены нет)');
   assert.ok(r.body.includes('href="https://app.test/?plan=bal&lang=ru"'), 'заказ рациона ведёт в кабинет с выбранным рационом');
   assert.ok(r.body.includes('href="https://app.test/?lang=ru"'), 'вход в кабинет');
   assert.ok(r.body.includes('href="https://app.test/?buy=1&amp;lang=ru"') || r.body.includes('href="https://app.test/?buy=1&lang=ru"'), 'заказ без рациона открывает «Купить»');
@@ -97,9 +97,9 @@ test('узбекская и английская версии переведен
     assert.deepEqual(ru, [], `${l}: остался русский текст`);
     assert.ok(r.body.includes(`href="https://app.test/?plan=bal&lang=${l}"`));
   }
-  assert.ok((await get('/en')).body.includes('from 69,000 UZS a day'));
+  assert.ok((await get('/en')).body.includes('<b>69,000</b>'));
   assert.ok((await get('/en')).body.includes('<b>99,000</b>'), 'цены в списке — по-английски');
-  assert.ok((await get('/uz')).body.includes('kuniga 69 000 so‘mdan'));
+  assert.ok((await get('/uz')).body.includes('<b>69 000</b>'));
 });
 
 test('цены и калории — из настроек программы', async () => {
@@ -108,7 +108,7 @@ test('цены и калории — из настроек программы', 
   const r = await get('/');
   assert.ok(r.body.includes('<b>91 000</b>'), 'новая цена Balance');
   assert.ok(!r.body.includes('Ritmo Start'), 'рацион без цены не продаём');
-  assert.ok(r.body.includes('от 79 000 сум в день'), 'самая низкая цена — теперь у Lite');
+  assert.ok(r.body.includes('<b>79 000</b>'), 'самая низкая цена — теперь у Lite');
   db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", JSON.stringify(c));
 });
 
@@ -117,8 +117,10 @@ test('заказ по звонку: кнопка, телефон в шапке, 
   const put = (x) => db.run("INSERT INTO settings(key, value, updated_at) VALUES ('cfg', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...c, ...x }), time.nowIso());
   put({ sms: { ...(c.sms || {}), phone: '+998 87 250 88 88' } });
   let r = await get('/');
-  // 2.1.0: на первом экране одна кнопка — заказ в кабинете; позвонить — из шапки, блока «Заказ по телефону» и подвала
-  assert.ok(!r.body.includes('<a class="btn ghost-l lg" href="tel:'), 'на первом экране кнопки звонка нет');
+  // 2.1.2: на первом экране вместо цены — «Заказать по звонку» рядом с заказом в кабинете
+  const hero = r.body.slice(r.body.indexOf('<section class="hero"'), r.body.indexOf('id="plans"'));
+  assert.ok(hero.includes('<a class="btn ghost-l lg" href="tel:+998872508888" title="+998 87 250 88 88">'), 'кнопка «Заказать по звонку» на первом экране');
+  assert.ok(!hero.includes('class="price"'), 'цены на первом экране нет');
   assert.ok(r.body.includes('Заказать по звонку'), 'в подвале');
   assert.match(r.body, /<a class="hcall" href="tel:\+998872508888"/, 'телефон в шапке');
   assert.match(r.body, /<section class="band deep call" id="contacts"/, 'блок «Заказ по телефону»');

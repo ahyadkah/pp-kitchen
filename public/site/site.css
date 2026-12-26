@@ -125,8 +125,6 @@ img{max-width:100%;display:block}
 .hero .lead{color:var(--body)}
 h1{font-family:var(--disp);font-size:clamp(2.05rem,3.6vw,3.45rem);line-height:1.06;font-weight:800;letter-spacing:-.035em;color:var(--ink);text-wrap:balance}
 .lead{font-size:clamp(1.05rem,1.25vw,1.2rem);color:var(--body);max-width:34em;margin-top:20px;text-wrap:pretty}
-.price{display:inline-flex;align-items:center;gap:9px;margin-top:24px;padding:9px 18px 9px 14px;border-radius:999px;background:var(--lime);color:var(--on-green);font-size:1.15rem;font-weight:700}
-.price .ic{width:18px;height:18px;color:var(--on-green)}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
 .ph{position:relative;overflow:hidden;border-radius:var(--r);background:var(--card2)}
 .ph img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
@@ -421,7 +419,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   /* первый экран — во весь экран: текст и заказ занимают его целиком, «Ритм дня» — ниже, при прокрутке */
   .hero{display:block;min-height:0}
   .hero-txt{min-height:calc(100svh - var(--nav) - 28px);display:flex;flex-direction:column;justify-content:center}
-  .hero-txt>.price,.hero-txt>.slogan{align-self:flex-start}
+  .hero-txt>.slogan{align-self:flex-start}
   .fcols{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fbrand{grid-column:1/-1}
   .plans-side,.pick-side{position:static}
@@ -445,10 +443,12 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   .lead{font-size:15.5px;margin-top:10px}
   .hero{padding:calc(var(--nav) + 28px) 0 36px}
   .hero-in{gap:28px}
-  .slogan{margin-bottom:12px;font-size:.95rem}
-  .hero h1{font-size:1.75rem;line-height:1.1}
-  .price{margin-top:16px;font-size:1.05rem;padding:7px 14px 7px 11px}
-  .hero .acts{margin-top:18px;gap:10px}
+  /* первый экран на телефоне (2.1.2): шрифты крупнее — экран заполнен текстом, а не пустотой */
+  .slogan{margin-bottom:16px;font-size:1.2rem}
+  .hero h1{font-size:clamp(2.05rem,9.8vw,2.6rem);line-height:1.07}
+  .hero .lead{font-size:1.15rem;line-height:1.5;margin-top:18px}
+  .hero .acts{margin-top:28px;gap:12px}
+  .hero .acts .btn.lg{min-height:58px;font-size:17px}
   .btn.lg{min-height:50px;font-size:16px}
   .acts .btn.lg{flex:1 1 auto}
   .hero .acts .btn.lg{width:100%;white-space:normal;text-align:center;line-height:1.25;padding-block:12px}
@@ -521,7 +521,6 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   .top .btn.sm{padding:0 14px}
   .t-full{display:none}
   .t-short{display:inline}
-  .hero h1{font-size:1.6rem}
 }
 /* узкие телефоны: в шапке без кнопки звонка — «Заказать по звонку» есть на первом экране и внизу страницы */
 @media (max-width:370px){

@@ -156,7 +156,7 @@ function render(lang, o) {
     <a class="btn pri sm cab-btn" href="${login}">${ic('user')}<span class="t-full">${T('Личный кабинет')}</span><span class="t-short">${T('Кабинет')}</span></a>
   </div></header>`;
 
-  // ---------- первый экран (2.0.0 «Ритм», упрощён в 2.1.0): слоган, заголовок, одна фраза, цена и одна кнопка; справа (на телефоне — ниже) «Ритм дня» ----------
+  // ---------- первый экран (2.0.0 «Ритм», упрощён в 2.1.0): слоган, заголовок, одна фраза и кнопки «Заказать в личном кабинете» и «Заказать по звонку» (2.1.2: вместо цены); справа (на телефоне — ниже) «Ритм дня» ----------
   const pi = Math.max(0, D.full.findIndex((p) => p.k === dom.POPULAR)), p0 = D.full[pi] || { k: '', name: '', kcal: 0, day: 0, meals: 5 };
   const hmax = Math.max(1, ...D.full.map((p) => Math.max(...mealSplit(p))));
   const hcls = (v) => `h${Math.round(v / hmax * 20)}`; // высота столбика — класс h0…h20 (CSP: без style в разметке)
@@ -177,8 +177,7 @@ function render(lang, o) {
       <p class="slogan">${T('Еда в твоём ритме')}</p>
       <h1 id="h1">${T('Правильное питание с доставкой в Намангане')}</h1>
       <p class="lead">${T(`Рационы на ${nf(D.kcalMin)}–${nf(D.kcalMax)} ккал в день. Готовим днём, привозим вечером накануне — утром завтрак уже в холодильнике.`)}</p>
-      <p class="price">${ic('star', 's')}${T(`от ${nf(D.minDay)} сум в день`)}</p>
-      <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a></div>
+      <div class="acts"><a class="btn lime lg" href="${order()}">${T('Заказать в личном кабинете')}${ic('arrow')}</a>${D.phone ? `<a class="btn ghost-l lg" href="${tel}" title="${esc(D.phone)}">${ic('phone')}${T('Заказать по звонку')}</a>` : ''}</div>
     </div>${rhythm}</div>
   </section>`;
 
