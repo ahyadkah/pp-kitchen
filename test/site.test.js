@@ -77,11 +77,9 @@ test('главная страница по-русски: рационы, цен�
   assert.ok(!/name="meals" value="[^"]*"[^>]*type="radio"/.test(r.body), 'выбора «Что привозить» больше нет');
   const steps = JSON.parse(r.body.match(/data-steps="([^"]+)"/)[1].replace(/&quot;/g, '"'));
   assert.deepEqual(steps, ['Шаг 1 из 3', 'Шаг 2 из 3', 'Шаг 3 из 3']);
-  const tray = JSON.parse(r.body.match(/data-tray="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-  assert.equal(tray.meals.length, 5); assert.match(tray.meals[2], /^Обед · ≈ \d+ ккал/);
-  for (const f of ['hairline.js', 'tray.js']) assert.match(r.body, new RegExp(`<script src="/site/${f.replace('.', '\\.')}\\?v=\\w+" defer></script>`));
-  assert.match(r.body, /<script type="module" src="\/site\/ratsion\.js\?v=\w+"><\/script>/);
-  for (const f of ['hairline.js', 'tray.js', 'ratsion.js']) assert.equal((await get(`/site/${f}`)).status, 200, f);
+  // 2.0.1: рисунок «Рацион на день» (поднос) убран
+  assert.ok(!r.body.includes('data-tray') && !/hairline\.js|tray\.js|ratsion\.js/.test(r.body), 'рисунка подноса нет');
+  for (const f of ['hairline.js', 'tray.js', 'ratsion.js']) assert.equal((await get(`/site/${f}`)).status, 404, f);
   // онлайн-оплаты нет — честно пишем, что оформляем по телефону
   assert.ok(r.body.includes('Онлайн-оплата скоро появится'));
   assert.match(r.body, /rel="alternate" hreflang="uz" href="http:\/\/ritmo-food\.uz\/uz"/);

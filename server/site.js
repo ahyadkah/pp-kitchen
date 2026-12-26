@@ -197,10 +197,6 @@ function render(lang, o) {
       <div class="p-price"><b>${N(p.day)}</b><span>${T('сум в день')}</span></div>
       <a class="btn ghost sm" href="${order(p.k)}" aria-label="${T('Заказать питание')}: ${esc(p.name)}">${T('Заказать')}</a>
     </li>`;
-  // «Рацион на день» (1.65.0): линейный рисунок — поднос с пятью контейнерами; без скрипта не показывается (site.css)
-  const trayL = { rest: I.tr('Нажмите на контейнер — откроется крышка', lang), meals: ['Завтрак', 'Перекус', 'Обед', 'Полдник', 'Ужин'].map((m) => `${I.tr(m, lang)} · ≈ ${MEALK[m]} ${I.tr('ккал', lang)} (Ritmo Balance)`) };
-  const tray = `<figure class="tray" data-tray="${esc(JSON.stringify(trayL))}"><div class="tray-stage" role="img" aria-label="${T('Рацион на день: поднос с пятью контейнерами — завтрак, перекус, обед, полдник и ужин')}"></div>
-      <figcaption><b class="tray-read">${esc(trayL.rest)}</b><span>${T('Каждый день — 5 контейнеров, всё уже разложено по порциям.')}</span></figcaption></figure>`;
   const plans = `<section class="band white" id="plans" aria-labelledby="h-plans"><div class="wrap plans-in">
     <div class="plans-side">
       <h2 id="h-plans">${T('Рационы и цены')}</h2>
@@ -210,7 +206,6 @@ function render(lang, o) {
       <div class="ph side-pic">${img(asset, 'salad', [600, 900], '(min-width: 960px) 34vw, 100vw', T('Свежие овощи и салат на светлом столе'), { w: 900, h: 1125 })}</div>
     </div>
     <div class="plans-list">
-      ${tray}
       <p class="kicker">${T('На весь день')}</p>
       <ul class="plist car">${D.full.map(row).join('')}</ul>${dots(D.full.length)}
     </div>
@@ -395,9 +390,6 @@ function render(lang, o) {
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
-  <script src="${asset('/site/hairline.js')}" defer></script>
-  <script src="${asset('/site/tray.js')}" defer></script>
-  <script type="module" src="${asset('/site/ratsion.js')}"></script>
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body>

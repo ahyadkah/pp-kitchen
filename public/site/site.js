@@ -43,13 +43,16 @@
   }
   form.classList.add('wiz'); top.hidden = false;
   go(+form.dataset.start || 0, false);
-  // цель и активность — одним нажатием: выбрали (даже уже отмеченное) — дальше. Стрелки на клавиатуре только выбирают,
-  // дальше — по Enter (клик стрелками приходит с detail 0, пальцем и мышью — 1)
+  // цель и активность — одним нажатием: выбрали (даже уже отмеченное) — дальше. Стрелки и пробел на клавиатуре только выбирают,
+  // дальше — по Enter. 2.0.1: на iPhone нажатие приходит от tap.js как el.click() с detail 0 — поэтому клавиатуру узнаём
+  // по нажатой клавише, а не по detail (иначе после первого шага форма стояла на месте)
+  let kbAt = 0;
+  form.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow') || e.key === ' ') kbAt = Date.now(); }, true);
   const pickNext = (r) => {
     if (r.name === 'goal' && cur === 0) setTimeout(() => go(1, true), 160);
     if (r.name === 'activity' && cur === 2) setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }, 160);
   };
-  form.addEventListener('click', (e) => { const r = e.target.closest('input[type="radio"]'); if (r && e.detail > 0) pickNext(r); });
+  form.addEventListener('click', (e) => { const r = e.target.closest('input[type="radio"]'); if (r && Date.now() - kbAt > 400) pickNext(r); });
   form.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('input[type="radio"]'); if (r && e.key === 'Enter') { e.preventDefault(); pickNext(r); } });
   form.querySelector('[data-wiz-next]').addEventListener('click', () => go(2, true));
   back.addEventListener('click', () => go(cur - 1, true));

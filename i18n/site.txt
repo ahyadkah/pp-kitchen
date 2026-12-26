@@ -127,11 +127,8 @@ Ritmo: правильное питание с доставкой в Наманг
 Заказать в личном кабинете ¦ Shaxsiy kabinetda buyurtma berish ¦ Order in your account
 Вход в кабинет — по номеру телефона и коду из SMS ¦ Kabinetga telefon raqami va SMS-kod orqali kirasiz ¦ Sign in with your phone number and an SMS code
 
-# ---------- 1.65.0: «Рацион на день» и подбор по шагам ----------
-Нажмите на контейнер — откроется крышка ¦ Konteynerni bosing — qopqog‘i ochiladi ¦ Tap a container to open its lid
+# ---------- 1.65.0: подбор по шагам ----------
 ккал ¦ kkal ¦ kcal
-Рацион на день: поднос с пятью контейнерами — завтрак, перекус, обед, полдник и ужин ¦ Bir kunlik ratsion: beshta konteynerli patnis — nonushta, tamaddi, tushlik, peshin tamaddisi va kechki ovqat ¦ A day’s meal plan: a tray of five containers — breakfast, snack, lunch, afternoon snack and dinner
-Каждый день — {1} контейнеров, всё уже разложено по порциям. ¦ Har kuni — {1} ta konteyner, hammasi porsiyalarga bo‘lib qo‘yilgan. ¦ Every day — {1} containers, everything already portioned.
 Шаг {1} из {2} ¦ {1}-qadam, jami {2} ¦ Step {1} of {2}
 
 # ---------- 2.0.0 «Ритм»: первый экран ----------

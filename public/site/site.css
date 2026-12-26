@@ -113,7 +113,8 @@ img{max-width:100%;display:block}
 @media (hover:hover){.btn.cab-btn:hover .ic{transform:none}}
 
 /* ---------- первый экран: слева заголовок и заказ, справа «Ритм дня» ---------- */
-.hero{position:relative;isolation:isolate;overflow:hidden;padding:calc(var(--nav) + clamp(40px,7vh,80px)) 0 clamp(56px,8vh,88px);background:var(--bg);color:var(--ink)}
+.hero{position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:calc(var(--nav) + clamp(32px,6vh,72px)) 0 clamp(40px,7vh,80px);background:var(--bg);color:var(--ink)}
+.hero>.wrap{width:100%}
 .hero .orn{position:absolute;inset:0;z-index:-1;background:var(--orn) 0 0/120px 120px;pointer-events:none;
   -webkit-mask-image:radial-gradient(ellipse 60% 70% at 0% 0%,#000 0%,rgba(0,0,0,.6) 35%,transparent 70%);mask-image:radial-gradient(ellipse 60% 70% at 0% 0%,#000 0%,rgba(0,0,0,.6) 35%,transparent 70%)}
 .hero-in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(32px,5vw,72px);align-items:center}
@@ -290,25 +291,6 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 .wiz .step legend{font-family:var(--disp);font-size:1.1rem;font-weight:600;letter-spacing:-.02em;color:var(--ink);margin-bottom:12px}
 .wiz [data-step="1"] .seg{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .wiz [data-step="1"] .seg label{min-height:56px;font-size:16px}
-/* «Рацион на день»: линейный рисунок Hairline; без скрипта не показывается */
-.tray{margin:0 auto 18px;max-width:440px;overflow:hidden}
-.tray:not(.ready){display:none}
-.tray-stage{width:120%;margin:-17% -10% -14%;position:relative;display:block;aspect-ratio:5/4;touch-action:pan-y;user-select:none;-webkit-user-select:none;
-  --hl-plate:var(--card);--hl-hi:var(--lime);--hl-edge:#7fa58c;--hl-mid:#4e7a5e;--hl-lo:#2b4033;--hl-sw:1}
-.tray-stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tray-stage svg :where(path,polygon,ellipse,line){fill:var(--hl-plate);stroke:var(--hl-mid);stroke-width:var(--hl-sw);vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;transition:stroke 260ms cubic-bezier(.5,0,.1,1)}
-.tray-stage svg :where(.nf){fill:none}
-.tray-stage svg :where(.fo){stroke:none}
-.tray-stage svg :where(.sil){stroke:var(--hl-edge)}
-.tray-stage svg :where(.hi){stroke:var(--hl-hi);stroke-width:1.6}
-.tray-stage svg :where(.lo){stroke:var(--hl-lo)}
-.tray-stage svg :where(.dash){stroke-dasharray:1 3}
-.tray-stage svg :where(.ghost path){fill:none;stroke:var(--hl-mid)}
-.tray figcaption{display:grid;gap:2px;justify-items:center;text-align:center;margin-top:4px}
-.tray-read{font-size:16px;font-weight:700;color:var(--ink);min-height:1.5em;transition:color var(--dur-base)}
-.tray.on .tray-read{color:var(--lime)}
-.tray figcaption span{font-size:14px;color:var(--mute)}
-@media (prefers-reduced-motion:reduce){.tray-stage svg *{transition:none}}
 .pick-side{position:sticky;top:calc(var(--nav) + 32px);display:grid;gap:20px}
 .pick-pic{aspect-ratio:5/4}
 .res{border-radius:var(--r);padding:28px;display:grid;gap:10px;justify-items:start}
@@ -416,6 +398,9 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 @media (max-width:960px){
   .hero-in,.plans-in,.how-in,.cab-in,.pick-in,.call-in{grid-template-columns:minmax(0,1fr)}
   .hero-txt{max-width:none}
+  /* первый экран — во весь экран: текст и заказ занимают его целиком, «Ритм дня» — ниже, при прокрутке */
+  .hero{display:block;min-height:0}
+  .hero-txt{min-height:calc(100svh - var(--nav) - 28px);display:flex;flex-direction:column;justify-content:center}
   .fcols{grid-template-columns:repeat(3,minmax(0,1fr))}
   .fbrand{grid-column:1/-1}
   .plans-side,.pick-side{position:static}
