@@ -68,7 +68,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 /* касание = нажатие с первого раза: без ожидания двойного касания (зум) у кнопок и ссылок */
 a,button,label,input,select,textarea,summary,[data-act],[data-tab]{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 var(--text);overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;overflow-wrap:break-word;hyphens:auto}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;overflow-wrap:break-word}
 h1{font-family:var(--disp);font-size:clamp(23px,2.6vw,32px);font-weight:600;letter-spacing:-.02em;line-height:1.12}
 h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
 h3{font-size:16px;font-weight:600}
