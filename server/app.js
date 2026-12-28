@@ -190,6 +190,8 @@ route('POST', '/api/pay/click/complete', (c) => pay.click(c.raw, true), EXT);
 
 route('GET', '/api/system', (c) => system.status(c.me));
 route('POST', '/api/system/backup', (c) => system.manualBackup(c.me));
+route('GET', '/api/system/wipe', (c) => dom.wipePreview(c.me)); // 2.2.0: что удалит очистка после проверок
+route('POST', '/api/system/wipe', (c) => dom.wipeTest(c.me, c.body, (k) => system.backupNow(k)));
 route('GET', '/api/system/backup-latest', (c) => ({ __file: system.latestFile(c.me) }));
 route('GET', '/api/system/backups/:name', (c) => ({ __file: system.backupFile(c.me, c.params.name) }));
 

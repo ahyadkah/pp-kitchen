@@ -135,6 +135,7 @@ function index(d) {
   for (const p of d.pool) { if (!S.pool.has(p.date)) S.pool.set(p.date, {}); S.pool.get(p.date)[p.item] = p; }
   S.pays = (d.payments || []).filter((p) => !p.cancelled_at);
   S.exps = (d.expenses || []).filter((e) => !e.cancelled_at);
+  S.expAll = d.expAll || null; // 2.2.0: расходы за всю историю (итоги считает сервер)
   S.notes = d.notes || [];
   S.rems = d.reminders || [];
   idxCache.clear(); daysCache.clear();
@@ -1569,12 +1570,23 @@ function vMoney() {
   <div class="tools"><button class="btn pri" data-act="exp">${ic('plus', 's')}Расход</button><button class="btn" data-act="payin">${ic('plus', 's')}Поступление</button><a class="btn" href="/api/money.csv?month=${M}" download>${ic('download', 's')}CSV за месяц</a></div>
   <div class="kpis"><div class="kpi main"><b>${kamt(m.profit)}</b><span>прибыль${tg ? ' · план ' + mln(tg.profit) : ''}</span></div><div class="kpi"><b>${kamt(m.rev)}</b><span>выручка${tg ? ' · план ' + mln(tg.rev) : ''}</span></div><div class="kpi"><b>${kamt(m.ex)}</b><span>расходы${m.rev ? ' · продукты ' + Math.round((m.byCat['Продукты'] || 0) / m.rev * 100) + '% выручки' : ''}</span></div><div class="kpi"><b>${kamt(m.tax + m.comm)}</b><span>${m.comm ? `налог ${amt(m.tax)} и бассейну ${amt(m.comm)}` : 'налог с оборота'}</span></div></div>
   <section class="card"><header><h2>Выручка и расходы за полгода</h2></header><div class="chart" data-n="6">${months.map((x) => `<div class="col"><div class="bars"><span class="v">${x.rev ? (x.rev / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) : ''}</span><i data-h="${x.rev / top * 100}" title="Выручка"></i><i class="e" data-h="${x.ex / top * 100}" title="Расходы"></i></div><span class="lbl">${MONS[+x.x.slice(5, 7) - 1]}</span></div>`).join('')}</div><div class="legend"><span>выручка, млн сум</span><span class="e">расходы</span></div></section>
+  ${expAllCard()}
   <div class="cols"><div class="stack"><section class="card"><header><h2>Расходы по статьям</h2></header>${Object.keys(m.byCat).length ? `<div class="meter">${Object.entries(m.byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${esc(k)}</span><div class="bar ${k === 'Продукты' ? '' : 'amber'}"><i data-w="${v / maxCat * 100}"></i></div><span class="num">${amt(v)}</span>`).join('')}</div>` : '<p class="mute">Расходов за месяц не записано.</p>'}</section>
   <section class="card"><header><h2>Пороги налогов за ${M.slice(0, 4)} год</h2></header><div class="meter"><span>1% до 1 млрд</span><div class="bar ${m.ytd > c.taxThr ? 'red' : ''}"><i data-w="${m.ytd / c.taxThr * 100}"></i></div><span class="num">${mln(m.ytd)}</span><span>НДС с 4,94 млрд</span><div class="bar"><i data-w="${m.ytd / c.vatThr * 100}"></i></div><span class="num">${Math.round(m.ytd / c.vatThr * 100)}%</span></div><p class="note">Оборот с начала года по конец месяца. Сверх 1 млрд в расчёте ${c.taxHigh}%; порядок перехода уточните у бухгалтера.</p></section></div>
   <div class="stack"><section class="card"><header><h2>Должны клиенты</h2></header>${ds.length ? `<ul class="list">${ds.map((d) => `<li><span class="sp"><span class="t">${esc(d.who)}</span> <span class="mute">· ${esc(d.what)}</span></span><span class="num">${money(d.amount)}</span></li>`).join('')}</ul><p class="note"><b>Всего ${money(sum(ds, (d) => d.amount))}</b></p>` : '<p class="mute">Долгов нет.</p>'}</section></div></div>
   <section class="card"><header><h2>Поступления</h2><span class="mute">${money(sum(m.pays, (p) => p.amount))}${m.pr ? ' + витрина ' + money(m.pr) : ''}</span></header>${m.pays.length ? `<ul class="list">${[...m.pays].sort((a, b) => b.date.localeCompare(a.date)).map((p) => `<li><span class="mute nw small dt">${esc(fds(p.date))}</span><span class="sp">${esc(p.who || { sub: 'подписка', order: 'заказ' }[p.kind] || 'прочее')} <span class="mute small">· ${esc(p.method)}</span></span><span class="num">${money(p.amount)}</span><button class="btn sm ghost danger" data-act="cancelpay" data-id="${p.id}">Отменить</button></li>`).join('')}</ul>` : '<p class="mute">Поступлений нет.</p>'}</section>
   <section class="card"><header><h2>Расходы</h2><span class="mute">${money(m.ex)}</span></header>${m.exps.length ? `<ul class="list">${[...m.exps].sort((a, b) => b.date.localeCompare(a.date)).map((e) => `<li><span class="mute nw small dt">${esc(fds(e.date))}</span><span class="sp">${esc(e.cat)}${e.note ? ` <span class="mute small">· ${esc(e.note)}</span>` : ''}</span><span class="num">${money(e.amount)}</span><button class="btn sm ghost danger" data-act="cancelexp" data-id="${e.id}">Отменить</button></li>`).join('')}</ul>` : '<p class="mute">Расходов нет.</p>'}</section>`;
   return h;
+}
+/** Расходы за всё время (2.2.0): сумма с первой записи, в среднем за месяц, по статьям и по месяцам — независимо от выбранного месяца. */
+function expAllCard() {
+  const A = S.expAll; if (!A || !A.byMonth.length) return '';
+  const total = sum(A.byCat, (x) => x.n), months = A.byMonth.length, top = Math.max(1, ...A.byCat.map((x) => x.n)), topM = Math.max(1, ...A.byMonth.map((x) => x.n));
+  const mName = (m) => `${MONN[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+  return `<section class="card expall"><header><h2>Расходы за всё время</h2><b class="num">${money(total)}</b></header>
+    <p class="mute small"><span>с ${dd(A.first)} ${MON[mm(A.first)]} ${A.first.slice(0, 4)}</span> · <span>${months} ${plural(months, 'месяц', 'месяца', 'месяцев')}</span> · <span>в среднем</span> ${kamt(Math.round(total / months))} <span>в месяц</span> · <span>${nf(sum(A.byCat, (x) => x.k))} ${plural(sum(A.byCat, (x) => x.k), 'запись', 'записи', 'записей')}</span></p>
+    <div class="cols2"><div><h3 class="small mute">По статьям</h3><div class="meter">${A.byCat.map((x) => `<span>${esc(x.cat)}</span><div class="bar ${x.cat === 'Продукты' ? '' : 'amber'}"><i data-w="${x.n / top * 100}"></i></div><span class="num">${amt(x.n)}</span>`).join('')}</div></div>
+    <div><h3 class="small mute">По месяцам</h3><div class="meter">${[...A.byMonth].reverse().map((x) => `<span>${esc(mName(x.m))}</span><div class="bar"><i data-w="${x.n / topM * 100}"></i></div><span class="num">${amt(x.n)}</span>`).join('')}</div></div></div></section>`;
 }
 function expForm() {
   sheet(`<div class="sh"><h2 id="sh-title">Расход</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
@@ -1834,6 +1846,7 @@ function vSettings() {
     <div class="row mt"><a class="btn" href="/api/export.json" download>${ic('download', 's')}Все данные в JSON</a></div>
     <p class="note">Копия делается каждый день после 03:00, хранятся 7 последних. Копии старше 90 дней удаляются — так обещано в политике конфиденциальности. Эти копии лежат на том же диске, что и база, поэтому раз в неделю скачивайте свежую копию себе.</p></section>
   <section class="card"><header><h2>Пример данных</h2></header><p class="mute">Пять клиентов, заказы, витрина и расходы, чтобы посмотреть программу в работе. Пример помечен и удаляется одной кнопкой, ваши записи не трогает.</p><div class="row"><button class="btn" data-act="demoload">Загрузить пример</button><button class="btn danger" data-act="democlear">Удалить пример</button></div></section>
+  <section class="card"><header><h2>Очистить после проверок</h2></header><p class="mute">Удалит клиентов, подписки, заказы, оплаты, доставки, витрину, отметки кухни, кабинеты и трекер клиентов — всё, что набрали для проверки. Останутся расходы, сотрудники, настройки и меню. Перед очисткой программа сама сохранит копию базы.</p><div class="row"><button class="btn danger" data-act="wipe">Очистить…</button></div></section>
   ${verLine()}`;
 }
 /** Строка версии: номер, ссылка «Что нового», сборка для разработчика. */
@@ -1940,6 +1953,19 @@ const lsSetSafe = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /*
 function closeSheet() { ddClose(); sheetCtx = {}; const w = $('#sheet'), b = $('#sh-body'); const clear = () => { if (b) b.innerHTML = ''; }; if (w && window.RtMotion) RtMotion.hide(w, clear); else { if (w) w.hidden = true; clear(); } }
 // «Поделиться» и копирование телефон разрешает только по «настоящему» нажатию — эти кнопки идут обычным путём (public/tap.js)
 if (window.RtTap) for (const k of ['paynote', 'msg', 'remind', 'askweek', 'copykitchen', 'copyroute', 'copybuy']) RtTap.slow.add(k);
+/** Очистка после проверок (2.2.0): сколько чего удалится, что останется; подтверждение — число клиентов из списка. */
+const WIPE_N = { clients: 'Клиенты', subs: 'Подписки и паузы', orders: 'Разовые заказы', pay: 'Оплаты, поступления и оформления в кабинете', dlv: 'Отметки доставки', marks: 'Отметки кухни', pool: 'Дни витрины Ocean', notes: 'Заметки и напоминания', fit: 'Трекер клиентов: вес, замеры, еда, тренировки', cab: 'Кабинеты клиентов: входы, уведомления, согласия', sms: 'Журнал SMS' };
+async function wipeSheet() {
+  let w; try { w = await api('GET', '/api/system/wipe'); } catch (err) { return handleErr(err); }
+  const rows = Object.entries(WIPE_N).filter(([k]) => w.del[k]).map(([k, n]) => `<li><span class="sp">${esc(n)}</span><b class="num">${nf(w.del[k])}</b></li>`).join('');
+  const n = w.del.clients || 0;
+  sheet(`<div class="sh"><h2 id="sh-title">Очистить после проверок</h2><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+    ${rows ? `<p>Удалится:</p><ul class="list wipe-l">${rows}</ul>` : '<p class="mute">Удалять нечего — проверочных записей нет.</p>'}
+    <p>Останется:</p><ul class="list wipe-l"><li><span class="sp">Расходы</span><b class="num">${nf(w.keep.expenses)}</b></li><li><span class="sp">Сумма расходов</span><b>${money(w.keep.expSum)}</b></li><li><span class="sp">Сотрудники</span><b class="num">${nf(w.keep.staff)}</b></li><li><span class="sp">Настройки и меню</span><b>${ic('check', 's')}</b></li></ul>
+    <p class="note">Перед очисткой сохраним копию базы — её можно скачать в разделе резервных копий. Вернуть данные можно только из этой копии.</p>
+    ${rows ? `<form class="stack" data-form="wipe"><label class="f"><span>Чтобы подтвердить, введите число клиентов, которые удалятся: ${nf(n)}</span><input name="confirm" inputmode="numeric" autocomplete="off" required></label>
+      <div class="row"><span class="sp"></span><button class="btn" type="button" data-act="close">Отмена</button><button class="btn danger" type="submit">Очистить</button></div></form>` : ''}`);
+}
 function ask(title, text, { input, okText = 'Да', danger } = {}) {
   return new Promise((resolve) => {
     sheet(`<div class="sh"><h2 id="sh-title">${esc(title)}</h2></div>${text ? `<p>${esc(text)}</p>` : ''}<form class="stack" data-form="ask">${input ? `<input name="v" required placeholder="${esc(input)}">` : ''}<div class="row"><span class="sp"></span><button class="btn" type="button" data-act="askno">Отмена</button><button class="btn ${danger ? 'danger' : 'pri'}" type="submit">${esc(okText)}</button></div></form>`, { ask: resolve });
@@ -2387,6 +2413,7 @@ document.addEventListener('click', async (e) => {
     case 'staffnew': staffForm(); break;
     case 'staffedit': staffForm(id); break;
     case 'staffpw': { const pw = await ask('Новый временный пароль', 'Сотрудник сменит его при входе. Все его сеансы будут закрыты.', { input: 'Не короче 8 символов', okText: 'Сохранить' }); if (pw) { try { await api('POST', `/api/staff/${id}/reset-password`, { password: pw }); toast('Пароль изменён'); staffCache = null; render(true); } catch (err) { handleErr(err); } } break; }
+    case 'wipe': await wipeSheet(); break;
     case 'backup': try { const r = await api('POST', '/api/system/backup'); toast('Копия создана: ' + r.name); sysCache = null; render(true); } catch (err) { handleErr(err); } break;
     case 'demoload': await act('POST', '/api/demo/load', {}, 'Пример загружен'); break;
     case 'democlear': if (await ask('Удалить пример данных?', 'Удалятся только записи примера.', { okText: 'Удалить', danger: true })) await act('POST', '/api/demo/clear', {}, 'Пример удалён'); else closeSheet(); break;
@@ -2507,6 +2534,11 @@ document.addEventListener('submit', async (e) => {
       if (r) { openClient(id); hintToast(r); }
     }
     if (kind === 'note') { const r = await act('POST', `/api/clients/${id}/notes`, { text: fdat.text }, 'Записано'); if (r) openClient(id); }
+    if (kind === 'wipe') {
+      const b = $('button[type=submit]', f); b.disabled = true;
+      try { const r = await api('POST', '/api/system/wipe', { confirm: num(fdat.confirm) }); closeSheet(); sysCache = null; await reload(true); toast(r.backup ? 'Готово. Копия базы до очистки сохранена.' : 'Готово'); } catch (err) { b.disabled = false; handleErr(err); }
+      return;
+    }
     if (kind === 'exp') { if (await act('POST', '/api/expenses', { request_id: f.dataset.rid, date: fdat.date, cat: fdat.cat, amount: num(fdat.amount), note: fdat.note }, 'Расход записан')) closeSheet(); }
     if (kind === 'pay') { if (await act('POST', '/api/payments', { request_id: f.dataset.rid, date: fdat.date, who: fdat.who, amount: num(fdat.amount), method: fdat.method }, 'Поступление записано')) closeSheet(); }
     if (kind === 'fitoffer') {

@@ -636,3 +636,43 @@ test('подписка на завтра: если доставку завтра
     if (keepCfg) db.run("UPDATE settings SET value = ? WHERE key = 'cfg'", keepCfg); else db.run("DELETE FROM settings WHERE key = 'cfg'");
   }
 });
+
+test('2.2.0: очистка после проверок — остаются расходы, сотрудники и настройки; копия до очистки; расходы за всё время', async () => {
+  // данные для проверки: клиент с подпиской и оплатой, разовая доставка, расходы в разные месяцы
+  const cl = await owner('POST', '/api/clients', { name: 'Тест Очистки', phone: '+998 90 555 44 33', district: 'Центр' });
+  assert.equal(cl.status, 200);
+  const cid = cl.body.id || (cl.body.client && cl.body.client.id);
+  await owner('POST', '/api/subs', { client_id: cid, plan: 'bal', days: 6, start: '2027-03-01', paid: 'yes', pay_method: 'наличные' });
+  const e1 = await owner('POST', '/api/expenses', { request_id: '7d2f2b1e-1c3a-4e5b-9a6f-0b1c2d3e4f51', date: '2026-11-03', cat: 'Продукты', amount: 150000, note: 'старый расход' });
+  assert.equal(e1.status, 200);
+  await owner('POST', '/api/expenses', { request_id: '7d2f2b1e-1c3a-4e5b-9a6f-0b1c2d3e4f52', date: '2027-01-10', cat: 'Упаковка', amount: 40000 });
+  const st = (await owner('GET', '/api/state')).body;
+  assert.ok(st.expAll && st.expAll.byMonth.length >= 2, 'итоги расходов по месяцам');
+  assert.ok(st.expAll.first <= '2026-11-03', 'с первой записи, без ограничения по датам');
+  assert.ok(st.expAll.byCat.some((x) => x.cat === 'Продукты'));
+  const expBefore = db.get('SELECT count(*) AS n, sum(amount) AS s FROM expenses WHERE cancelled_at IS NULL');
+  const staffBefore = db.get('SELECT count(*) AS n FROM staff').n;
+  // только владелец; превью — числа
+  assert.equal((await cook('GET', '/api/system/wipe')).status, 403);
+  const pv = await owner('GET', '/api/system/wipe');
+  assert.equal(pv.status, 200);
+  assert.ok(pv.body.del.clients >= 1 && pv.body.del.subs >= 1);
+  assert.equal(pv.body.keep.expenses, expBefore.n);
+  // неверное подтверждение — ничего не удаляется
+  assert.equal((await owner('POST', '/api/system/wipe', { confirm: pv.body.del.clients + 1 })).status, 400);
+  assert.ok(db.get('SELECT count(*) AS n FROM clients').n >= 1);
+  const r = await owner('POST', '/api/system/wipe', { confirm: pv.body.del.clients });
+  assert.equal(r.status, 200);
+  assert.match(r.body.backup, /^pp-prewipe-/);
+  for (const t of ['clients', 'subs', 'orders', 'payments', 'deliveries', 'kitchen_marks', 'pool_days', 'sub_pauses', 'client_notes', 'reminders', 'weights', 'notices', 'sms_log', 'client_sessions']) {
+    assert.equal(db.get(`SELECT count(*) AS n FROM ${t}`).n, 0, t);
+  }
+  const expAfter = db.get('SELECT count(*) AS n, sum(amount) AS s FROM expenses WHERE cancelled_at IS NULL');
+  assert.deepEqual(expAfter, expBefore, 'расходы на месте');
+  assert.equal(db.get('SELECT count(*) AS n FROM staff').n, staffBefore, 'сотрудники на месте');
+  assert.equal((await owner('GET', '/api/state')).status, 200, 'владелец остаётся в программе');
+  // копия до очистки — с клиентами, её можно скачать
+  const sys = (await owner('GET', '/api/system')).body;
+  assert.ok(sys.backups.some((b) => b.name === r.body.backup));
+  assert.ok(db.get("SELECT 1 AS x FROM audit_log WHERE action = 'wipe_test_data'"));
+});

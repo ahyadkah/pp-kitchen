@@ -1047,3 +1047,39 @@ E-mail для вопросов о данных ¦ Ma’lumotlar bo‘yicha savol
 Исключения и замены на кухне ¦ Oshxonadagi istisnolar va almashtirishlar ¦ Exclusions and swaps in the kitchen
 Скачать копию базы ¦ Baza nusxasini yuklab olish ¦ Download a database copy
 Срочных дел нет — всё спокойно. ¦ Shoshilinch ishlar yo‘q — hammasi joyida. ¦ Nothing urgent — all calm.
+
+# ---------- 2.2.0: очистка после проверок, расходы за всё время ----------
+Расходы за всё время ¦ Butun davr uchun xarajatlar ¦ Expenses, all time
+По статьям ¦ Moddalar bo‘yicha ¦ By category
+По месяцам ¦ Oylar bo‘yicha ¦ By month
+в среднем ¦ o‘rtacha ¦ on average
+в месяц ¦ oyiga ¦ a month
+{1} месяц ¦ {1} oy ¦ {1} month
+{1} месяца ¦ {1} oy ¦ {1} months
+{1} месяцев ¦ {1} oy ¦ {1} months
+{1} запись ¦ {1} ta yozuv ¦ {1} entry
+{1} записи ¦ {1} ta yozuv ¦ {1} entries
+{1} записей ¦ {1} ta yozuv ¦ {1} entries
+Очистить после проверок ¦ Sinovlardan keyin tozalash ¦ Clear after testing
+Удалит клиентов, подписки, заказы, оплаты, доставки, витрину, отметки кухни, кабинеты и трекер клиентов — всё, что набрали для проверки. Останутся расходы, сотрудники, настройки и меню. Перед очисткой программа сама сохранит копию базы. ¦ Mijozlar, obunalar, buyurtmalar, to‘lovlar, yetkazishlar, vitrina, oshxona belgilari, mijozlar kabinetlari va trekeri — sinov uchun kiritilgan hamma narsa o‘chiriladi. Xarajatlar, xodimlar, sozlamalar va menyu qoladi. Tozalashdan oldin dastur bazaning nusxasini o‘zi saqlaydi. ¦ Deletes clients, subscriptions, orders, payments, deliveries, the showcase, kitchen marks, client accounts and tracker — everything entered for testing. Expenses, staff, settings and the menu stay. The app saves a database copy before clearing.
+Очистить… ¦ Tozalash… ¦ Clear…
+Очистить ¦ Tozalash ¦ Clear
+Удалится: ¦ O‘chiriladi: ¦ Will be deleted:
+Останется: ¦ Qoladi: ¦ Will stay:
+Подписки и паузы ¦ Obunalar va pauzalar ¦ Subscriptions and pauses
+Оплаты, поступления и оформления в кабинете ¦ To‘lovlar, tushumlar va kabinetdagi rasmiylashtirishlar ¦ Payments, income and account checkouts
+Отметки доставки ¦ Yetkazish belgilari ¦ Delivery marks
+Дни витрины Ocean ¦ Ocean vitrinasi kunlari ¦ Ocean showcase days
+Заметки и напоминания ¦ Eslatmalar va izohlar ¦ Notes and reminders
+Трекер клиентов: вес, замеры, еда, тренировки ¦ Mijozlar trekeri: vazn, o‘lchamlar, ovqat, mashg‘ulotlar ¦ Client tracker: weight, measurements, food, workouts
+Кабинеты клиентов: входы, уведомления, согласия ¦ Mijozlar kabinetlari: kirishlar, bildirishnomalar, roziliklar ¦ Client accounts: sign-ins, notifications, consents
+Журнал SMS ¦ SMS jurnali ¦ SMS log
+Сумма расходов ¦ Xarajatlar summasi ¦ Total expenses
+Настройки и меню ¦ Sozlamalar va menyu ¦ Settings and menu
+Перед очисткой сохраним копию базы — её можно скачать в разделе резервных копий. Вернуть данные можно только из этой копии. ¦ Tozalashdan oldin baza nusxasini saqlaymiz — uni zaxira nusxalar bo‘limidan yuklab olish mumkin. Ma’lumotlarni faqat shu nusxadan qaytarish mumkin. ¦ Before clearing we save a database copy — you can download it in the backups section. Data can only be restored from this copy.
+Чтобы подтвердить, введите число клиентов, которые удалятся: {1} ¦ Tasdiqlash uchun o‘chiriladigan mijozlar sonini kiriting: {1} ¦ To confirm, enter the number of clients that will be deleted: {1}
+с {1} {2} ¦ {2}-yil {1}dan ¦ since {1} {2}
+Удалять нечего — проверочных записей нет. ¦ O‘chiradigan narsa yo‘q — sinov yozuvlari yo‘q. ¦ Nothing to delete — no test records.
+Готово. Копия базы до очистки сохранена. ¦ Tayyor. Tozalashdan oldingi baza nusxasi saqlandi. ¦ Done. A database copy from before clearing is saved.
+Введите число клиентов, которые удалятся — так мы понимаем, что вы видели список ¦ O‘chiriladigan mijozlar sonini kiriting — shunda ro‘yxatni ko‘rganingizni bilamiz ¦ Enter the number of clients that will be deleted — so we know you saw the list
+Сотрудники ¦ Xodimlar ¦ Staff

@@ -210,6 +210,14 @@ svg.i.s{width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
 @media (max-width:640px){.dlvc-n{font-size:46px}.tile.green:not(.r2) .huge{font-size:76px}}
 
+/* «Расходы за всё время» в «Деньгах» (2.2.0) и список очистки после проверок */
+.expall header b{font-family:var(--disp);font-size:20px;font-weight:600;letter-spacing:-.02em}
+.expall .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;margin-top:12px}
+.expall h3{margin:0 0 8px;font-weight:600}
+@media (max-width:760px){.expall .cols2{grid-template-columns:minmax(0,1fr)}}
+.wipe-l li{display:flex;gap:12px}
+.wipe-l b{font-weight:700}
+
 /* ---------- элементы ---------- */
 .head{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;justify-content:space-between}
 .head .sub{color:var(--mute);font-size:15px;margin-top:6px}

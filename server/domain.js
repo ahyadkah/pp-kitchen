@@ -208,6 +208,12 @@ function state(me) {
     out.reminders = db.all('SELECT client_id, kind, ref_id, date FROM reminders WHERE date >= ? ORDER BY date', time.addDays(T, -120));
     out.payments = db.all('SELECT id, date, amount, method, kind, ref_id, who, cancelled_at, cancel_reason, demo FROM payments WHERE date >= ?', time.addDays(T, -800));
     out.expenses = db.all('SELECT id, date, cat, amount, note, cancelled_at, cancel_reason, demo FROM expenses WHERE date >= ?', time.addDays(T, -800));
+    // 2.2.0: расходы за всю историю — суммы по статьям и месяцам считает база, без ограничения по датам
+    out.expAll = {
+      byCat: db.all('SELECT cat, sum(amount) AS n, count(*) AS k FROM expenses WHERE cancelled_at IS NULL GROUP BY cat ORDER BY n DESC'),
+      byMonth: db.all('SELECT substr(date, 1, 7) AS m, sum(amount) AS n FROM expenses WHERE cancelled_at IS NULL GROUP BY m ORDER BY m'),
+      first: (db.get('SELECT min(date) AS d FROM expenses WHERE cancelled_at IS NULL') || {}).d || null,
+    };
     out.weights = db.all('SELECT client_id, date, kg, waist_cm, by_client FROM weights ORDER BY date');
     out.planHints = require('./planhint').forStaff(); // рацион под новый вес — в карточке клиента
   }
@@ -1126,6 +1132,35 @@ function clearDemo(me) {
   });
 }
 
+// ---------- очистка после проверок (2.2.0) ----------
+// Удаляет всё, что набрали для проверок: клиентов и всё, что к ним привязано, заказы, оплаты, доставки, витрину, отметки кухни,
+// кабинеты и трекер клиентов, SMS-журнал. Остаются расходы, сотрудники (и их входы), настройки, меню, журнал действий.
+// Перед удалением — копия базы (pp-prewipe-…db в «Резервных копиях»). Подтверждение — число клиентов, которое видел владелец.
+const WIPE = [ // порядок: сначала зависимые таблицы
+  ['pay_tx', 'pay'], ['workout_sets', 'fit'], ['workouts', 'fit'], ['food_logs', 'fit'], ['fit_ritmo', 'fit'], ['fit_rem_marks', 'fit'], ['fit_rems', 'fit'],
+  ['fit_pings', 'fit'], ['body_logs', 'fit'], ['weights', 'fit'], ['notices', 'cab'], ['balance_ops', 'pay'], ['client_notes', 'notes'], ['reminders', 'notes'],
+  ['sub_pauses', 'subs'], ['checkouts', 'pay'], ['subs', 'subs'], ['clients', 'clients'], ['orders', 'orders'], ['deliveries', 'dlv'], ['payments', 'pay'],
+  ['kitchen_marks', 'marks'], ['pool_days', 'pool'], ['sms_log', 'sms'], ['push_subs', 'cab'], ['client_codes', 'cab'], ['client_sessions', 'cab'], ['consents', 'cab'],
+];
+const hasTable = (t) => !!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t);
+function wipeCounts() {
+  const g = {};
+  for (const [t, k] of WIPE) if (hasTable(t)) g[k] = (g[k] || 0) + db.get(`SELECT count(*) AS n FROM ${t}`).n;
+  const ex = db.get('SELECT count(*) AS n, coalesce(sum(amount), 0) AS s FROM expenses WHERE cancelled_at IS NULL');
+  return { del: g, keep: { expenses: ex.n, expSum: ex.s, staff: db.get('SELECT count(*) AS n FROM staff').n } };
+}
+function wipePreview(me) { owner(me); return wipeCounts(); }
+function wipeTest(me, body, backupFn) {
+  owner(me);
+  const before = wipeCounts();
+  if (String(body && body.confirm) !== String(before.del.clients || 0)) throw err.validation('Введите число клиентов, которые удалятся — так мы понимаем, что вы видели список');
+  const backup = backupFn ? backupFn('prewipe') : null; // без копии не чистим: ошибка копирования остановит очистку
+  db.tx(() => { for (const [t] of WIPE) if (hasTable(t)) db.run(`DELETE FROM ${t}`); });
+  bump();
+  auth.audit(me.id, 'wipe_test_data', 'system', null, 'ok', { deleted: before.del, backup: backup && backup.name });
+  return { ok: true, deleted: before.del, kept: wipeCounts().keep, backup: backup ? backup.name : null };
+}
+
 // ---------- выгрузки ----------
 function csvCell(v) {
   let s = String(v ?? '');
@@ -1154,7 +1189,7 @@ module.exports = {
   POPULAR,
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark,
-  saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, moneyCsv, exportJson, owner,
+  saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, wipePreview, wipeTest, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, dailyOnce, dailyRules, dlvPastFor, rulesOf, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
   METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };
