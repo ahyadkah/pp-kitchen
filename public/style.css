@@ -217,6 +217,40 @@ svg.i.s{width:18px;height:18px}
 .wipe-l li{display:flex;gap:12px}
 .wipe-l b{font-weight:700}
 
+/* ---------- заставка при входе (2.4.0; splash.js) ---------- */
+.splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0c1410;transition:opacity .34s cubic-bezier(.22,1,.36,1),visibility 0s .34s}
+.splash::before{content:"";position:absolute;inset:0;background:var(--orn);background-size:120px 120px;opacity:.45;-webkit-mask-image:radial-gradient(circle at 50% 46%,transparent 0 120px,#000 70%);mask-image:radial-gradient(circle at 50% 46%,transparent 0 120px,#000 70%)}
+.nosplash .splash{display:none}
+.sp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:26px;padding-bottom:4vh;transition:transform .34s cubic-bezier(.22,1,.36,1)}
+.sp-mark{display:block;width:116px;height:116px;overflow:visible}
+.sp-line{fill:none;stroke:#eef3e8;stroke-width:6;stroke-linejoin:round;stroke-dasharray:1 0}
+.sp-star{fill:#c6f432;transform-box:fill-box;transform-origin:center}
+.sp-wm{display:block;width:178px;height:auto}
+.sp-wm path{fill:#eef3e8}.sp-wm .d{fill:#c6f432}
+.sp-wait{display:flex;gap:7px;height:7px;visibility:hidden}
+.sp-wait i{width:7px;height:7px;border-radius:50%;background:#c6f432;opacity:.35}
+.splash.out{opacity:0;visibility:hidden;pointer-events:none}
+.splash.out .sp-in{transform:scale(1.05)}
+@media (prefers-reduced-motion:no-preference){
+  .sp-line{stroke-dasharray:1;animation:sp-draw .5s cubic-bezier(.65,0,.35,1) both}
+  .sp-star{animation:sp-pop .4s .22s cubic-bezier(.2,.9,.25,1.2) both}
+  .sp-wm{animation:sp-up .38s .38s cubic-bezier(.22,1,.36,1) both}
+  .sp-wm .d{transform-box:fill-box;transform-origin:center;animation:sp-dot .28s .6s cubic-bezier(.2,.9,.25,1.2) both}
+  .sp-wait{animation:sp-show 0s 1.7s both}
+  .sp-wait i{animation:sp-blink 1.05s 1.7s ease-in-out infinite}
+  .sp-wait i:nth-child(2){animation-delay:1.85s}.sp-wait i:nth-child(3){animation-delay:2s}
+}
+@keyframes sp-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes sp-pop{from{opacity:0;transform:scale(.3) rotate(-45deg)}}
+@keyframes sp-up{from{opacity:0;transform:translateY(16px)}}
+@keyframes sp-dot{from{opacity:0;transform:scale(0)}}
+@keyframes sp-show{from{visibility:hidden}to{visibility:visible}}
+@keyframes sp-blink{0%,100%{opacity:.35}50%{opacity:1}}
+/* без скрипта (ошибка при запуске) заставка всё равно уходит */
+.splash{animation:sp-gone .3s 9s forwards}
+@keyframes sp-gone{to{opacity:0;visibility:hidden}}
+@media print{.splash{display:none}}
+
 /* ---------- элементы ---------- */
 .head{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;justify-content:space-between}
 .head .sub{color:var(--mute);font-size:15px;margin-top:6px}
