@@ -1,5 +1,5 @@
 /* Ritmo — сайт ritmo-food.uz, вид «Ритм» (2.0.0): глубокий зелёно-чёрный фон, электрический лайм.
-   Шрифты: Unbounded — заголовки и крупные цифры, Golos Text — текст; Outfit — только логотип. OFL: /fonts/OFL-*.txt */
+   Шрифты: Unbounded — заголовки и крупные цифры, Golos Text — текст; Unbounded — ещё и надпись «ritmo.». OFL: /fonts/OFL-*.txt */
 /* «Ритм» (2.0.0): Unbounded — заголовки и крупные цифры, Golos Text — текст. OFL: fonts/OFL-Unbounded.txt, fonts/OFL-Golos-Text.txt */
 @font-face{font-family:Unbounded;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/unbounded-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Unbounded;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/unbounded-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -14,16 +14,15 @@
 @font-face{font-family:'Golos Text';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/golos-text-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:'Golos Text';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/golos-text-cyrillic-ext-700-normal.woff2) format('woff2');unicode-range:U+0492-049D,U+04A0-04A5,U+04AA-04AB,U+04AE-04AF,U+04B2-04B3,U+04B6-04BB,U+04C0-04CC,U+04CF-04DF,U+04E2-04EB,U+04EE-04F5,U+04F8-04F9}
 @font-face{font-family:'Golos Text';font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/golos-text-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:Outfit;font-style:normal;font-display:swap;font-weight:700;src:url(/fonts/outfit-latin-700-normal.woff2) format('woff2')}
 
 :root{color-scheme:dark;
   --bg:#0c1410;--white:#101b15;--card:#142219;--card2:#1a2a20;--ink:#eef3e8;--body:#c3cfc6;--mute:#a9b8ad;--line:#23362b;--line2:#30473a;
-  --green:#c6f432;--green2:#d6f86a;--on-green:#0c1410;--deep:#070d0a;--lime:#c6f432;--lime-soft:#1d2c15;--lime-line:#3a5121;--dot:#b5e36b;--sage:#4e7a5e;
+  --green:#c6f432;--green2:#d6f86a;--on-green:#0c1410;--deep:#070d0a;--lime:#c6f432;--lime-soft:#1d2c15;--lime-line:#3a5121;--dot:#c6f432;--sage:#4e7a5e;
   --disp:Unbounded,'Golos Text',system-ui,sans-serif;--text:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif;
   --r:24px;--nav:68px;
   /* узор из нашей иконки: восьмиконечные звёзды, связанные линиями (как узбекский гирих) */
   --orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%23b5e36b' fill-opacity='0.22'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
-  --orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232e7d32' stroke-opacity='0.1' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%232e7d32' fill-opacity='0.1'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
+  --orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232a7a3b' stroke-opacity='0.1' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%232a7a3b' fill-opacity='0.1'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
   --star:polygon(50% 0%,64.64% 14.64%,85.36% 14.64%,85.36% 35.36%,100% 50%,85.36% 64.64%,85.36% 85.36%,64.64% 85.36%,50% 100%,35.36% 85.36%,14.64% 85.36%,14.64% 64.64%,0% 50%,14.64% 35.36%,14.64% 14.64%,35.36% 14.64%);
   /* движение: как в программе и кабинете */
   --dur-fast:150ms;--dur-base:220ms;--dur-slow:320ms;--ease-out:cubic-bezier(.22,1,.36,1);--ease-in-out:cubic-bezier(.65,0,.35,1);
@@ -51,7 +50,8 @@ img{max-width:100%;display:block}
 /* ---------- логотип (не меняется: значок и «ritmo.») ---------- */
 .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
 .brand svg{width:38px;height:38px;flex:none}
-.wm{font-family:Outfit,'Golos Text',system-ui,sans-serif;font-weight:700;font-size:29px;letter-spacing:-.04em;color:#e8ede6;line-height:1;padding-bottom:3px}
+.brand svg rect{fill:#1a2a20}
+.wm{font-family:Unbounded,'Golos Text',system-ui,sans-serif;font-weight:600;font-size:24px;letter-spacing:0;color:#eef3e8;line-height:1;padding-bottom:3px;white-space:nowrap}
 .wm b{color:var(--dot)}
 
 /* ---------- кнопки ---------- */
@@ -361,7 +361,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
   -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.6) 18%,transparent 45%);mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.6) 18%,transparent 45%)}
 .fcols{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:40px clamp(24px,4vw,56px)}
 .fbrand p{margin-top:16px;max-width:17em;line-height:1.45;color:var(--body)}
-.foot .wm{color:#e8ede6}
+.foot .wm{color:#eef3e8}
 .foot .wm b{color:var(--dot)}
 .soc{display:flex;gap:10px;margin-top:22px}
 .soc a{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line2);color:var(--ink);transition:background-color .16s,border-color .16s,color .16s,transform .16s}
@@ -515,7 +515,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 @media (max-width:440px){
   /* на телефоне в шапке — текстовый логотип «ritmo.» вместо значка */
   .top .brand svg{display:none}
-  .top .wm{font-size:26px}
+  .top .wm{font-size:21px}
   .top-in{gap:8px}
   .lsel{padding:0 8px 0 9px}
   .top .btn.sm{padding:0 14px}

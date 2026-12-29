@@ -4,7 +4,7 @@
   'use strict';
   const doc = root.document;
   const calm = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const COLORS = ['#b5e36b', '#8fd16a', '#ffd166', '#ff8fa3', '#7cc6fe', '#ffffff', '#f6a54a'];
+  const COLORS = ['#c6f432', '#8fd16a', '#ffd166', '#ff8fa3', '#7cc6fe', '#ffffff', '#f6a54a'];
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   /** Салют из точки (x, y): n частиц разлетаются вверх и в стороны и падают. */

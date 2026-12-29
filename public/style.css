@@ -12,8 +12,6 @@
 @font-face{font-family:Onest;font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/onest-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Onest;font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/onest-cyrillic-800-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Onest;font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/onest-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-/* Outfit — только для надписи ritmo. (логотип), латиница, OFL: fonts/OFL-Outfit.txt */
-@font-face{font-family:Outfit;font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/outfit-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* «Ритм» (2.0.0): Unbounded — заголовки и крупные цифры, Golos Text — текст. OFL: fonts/OFL-Unbounded.txt, fonts/OFL-Golos-Text.txt */
 @font-face{font-family:Unbounded;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/unbounded-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Unbounded;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/unbounded-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -33,7 +31,7 @@
   --bg:#eef2ea;--surface:#ffffff;--ink:#0f1a13;--mute:#4a574e;--line:#e0e7da;--soft:#f0f3ec;
   --brand:#2a7a3b;--brand-deep:#0c1410;--brand-soft:#e6f2de;--brand-ink:#ffffff;--lime:#c6f432;--lime-ink:#0c1410;
   --red:#b3342a;--red-soft:#fbe6e2;--amber:#95580a;--amber-soft:#fbefd6;--blue:#2457a6;--blue-soft:#e5edfa;
-  --hero:#142219;--hero-ink:#eef3e8;--deep:#1d3025;--deep-ink:#eef3e8;--wm:#163a1a;--wm-dot:#3e8e2a;--nav-on:#0c1410;--nav-on-ink:#c6f432;
+  --hero:#142219;--hero-ink:#eef3e8;--deep:#1d3025;--deep-ink:#eef3e8;--wm:#0f1a13;--wm-dot:#2a7a3b;--mark-bg:#0c1410;--nav-on:#0c1410;--nav-on-ink:#c6f432;
   --panel:#0c1410;--panel-ink:#a9b8ad;--panel-line:transparent;--track:#e3e9de;
   --shadow:0 1px 2px rgba(12,20,16,.06),0 6px 20px rgba(12,20,16,.05);--pop:0 14px 36px rgba(12,20,16,.16),0 2px 6px rgba(12,20,16,.06);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a645c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -45,7 +43,7 @@
   --bg:#0c1410;--surface:#142219;--ink:#eef3e8;--mute:#a9b8ad;--line:#23362b;--soft:#1a2a20;
   --brand:#c6f432;--brand-deep:#070d0a;--brand-soft:#24361a;--brand-ink:#0c1410;
   --red:#ff8a7d;--red-soft:#3a1e1b;--amber:#f2b860;--amber-soft:#372a13;--blue:#8db4ff;--blue-soft:#1b2538;
-  --hero:#1d3025;--deep:#172a20;--wm:#e8ede6;--wm-dot:#b5e36b;--nav-on:#c6f432;--nav-on-ink:#0c1410;
+  --hero:#1d3025;--deep:#172a20;--wm:#eef3e8;--wm-dot:#c6f432;--mark-bg:#1a2a20;--nav-on:#c6f432;--nav-on-ink:#0c1410;
   --panel:#142219;--panel-ink:#a9b8ad;--panel-line:#23362b;--track:#23362b;
   --shadow:0 1px 2px rgba(0,0,0,.3);--pop:0 16px 40px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9b8ad' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
@@ -54,14 +52,14 @@
   --bg:#0c1410;--surface:#142219;--ink:#eef3e8;--mute:#a9b8ad;--line:#23362b;--soft:#1a2a20;
   --brand:#c6f432;--brand-deep:#070d0a;--brand-soft:#24361a;--brand-ink:#0c1410;
   --red:#ff8a7d;--red-soft:#3a1e1b;--amber:#f2b860;--amber-soft:#372a13;--blue:#8db4ff;--blue-soft:#1b2538;
-  --hero:#1d3025;--deep:#172a20;--wm:#e8ede6;--wm-dot:#b5e36b;--nav-on:#c6f432;--nav-on-ink:#0c1410;
+  --hero:#1d3025;--deep:#172a20;--wm:#eef3e8;--wm-dot:#c6f432;--mark-bg:#1a2a20;--nav-on:#c6f432;--nav-on-ink:#0c1410;
   --panel:#142219;--panel-ink:#a9b8ad;--panel-line:#23362b;--track:#23362b;
   --shadow:0 1px 2px rgba(0,0,0,.3);--pop:0 16px 40px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);
   --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9b8ad' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230c1410' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}}
 /* узор и звезда из нашей иконки — как на сайте (public/site/site.css): восьмиконечные звёзды, связанные линиями */
 :root{--orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.09' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%23b5e36b' fill-opacity='0.22'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
-  --orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232e7d32' stroke-opacity='0.1' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%232e7d32' fill-opacity='0.1'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
+  --orn-l:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%232a7a3b' stroke-opacity='0.1' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpolygon points='60.00,33.00 67.91,40.91 79.09,40.91 79.09,52.09 87.00,60.00 79.09,67.91 79.09,79.09 67.91,79.09 60.00,87.00 52.09,79.09 40.91,79.09 40.91,67.91 33.00,60.00 40.91,52.09 40.91,40.91 52.09,40.91'/%3E%3Cpath d='M60.0 0V33.0M60.0 87.0V120M0 60.0H33.0M87.0 60.0H120M79.09 40.91L111.27 8.73M79.09 79.09L111.27 111.27M40.91 79.09L8.73 111.27M40.91 40.91L8.73 8.73'/%3E%3C/g%3E%3Cg fill='%232a7a3b' fill-opacity='0.1'%3E%3Cpolygon points='5.39,-13.00 7.61,-7.61 13.00,-5.39 10.77,0.00 13.00,5.39 7.61,7.61 5.39,13.00 0.00,10.77 -5.39,13.00 -7.61,7.61 -13.00,5.39 -10.77,0.00 -13.00,-5.39 -7.61,-7.61 -5.39,-13.00 0.00,-10.77'/%3E%3Cpolygon points='125.39,-13.00 127.61,-7.61 133.00,-5.39 130.77,0.00 133.00,5.39 127.61,7.61 125.39,13.00 120.00,10.77 114.61,13.00 112.39,7.61 107.00,5.39 109.23,0.00 107.00,-5.39 112.39,-7.61 114.61,-13.00 120.00,-10.77'/%3E%3Cpolygon points='5.39,107.00 7.61,112.39 13.00,114.61 10.77,120.00 13.00,125.39 7.61,127.61 5.39,133.00 0.00,130.77 -5.39,133.00 -7.61,127.61 -13.00,125.39 -10.77,120.00 -13.00,114.61 -7.61,112.39 -5.39,107.00 0.00,109.23'/%3E%3Cpolygon points='125.39,107.00 127.61,112.39 133.00,114.61 130.77,120.00 133.00,125.39 127.61,127.61 125.39,133.00 120.00,130.77 114.61,133.00 112.39,127.61 107.00,125.39 109.23,120.00 107.00,114.61 112.39,112.39 114.61,107.00 120.00,109.23'/%3E%3Cpolygon points='62.76,53.33 63.90,56.10 66.67,57.24 65.52,60.00 66.67,62.76 63.90,63.90 62.76,66.67 60.00,65.52 57.24,66.67 56.10,63.90 53.33,62.76 54.48,60.00 53.33,57.24 56.10,56.10 57.24,53.33 60.00,54.48'/%3E%3C/g%3E%3C/svg%3E");
   --star:polygon(50% 0%,64.64% 14.64%,85.36% 14.64%,85.36% 35.36%,100% 50%,85.36% 64.64%,85.36% 85.36%,64.64% 85.36%,50% 100%,35.36% 85.36%,14.64% 85.36%,14.64% 64.64%,0% 50%,14.64% 35.36%,14.64% 14.64%,35.36% 14.64%);}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
@@ -91,7 +89,8 @@ svg.i.s{width:18px;height:18px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex:none}
 .mark{width:40px;height:40px;flex:none;display:block}
 .mark svg{display:block;width:100%;height:100%}
-.wm{font-family:Outfit,Onest,system-ui,sans-serif;font-weight:700;font-size:32px;letter-spacing:-.04em;color:var(--wm);line-height:1;padding:0 4px 3px}
+.mark rect{fill:var(--mark-bg)}
+.wm{font-family:Unbounded,"Golos Text",system-ui,sans-serif;font-weight:600;font-size:26px;letter-spacing:0;color:var(--wm);line-height:1;padding:0 4px 3px;white-space:nowrap}
 .wm b{color:var(--wm-dot)}
 .nav{flex:1;display:flex;flex-wrap:wrap;gap:2px;padding:4px;border-radius:30px;background:var(--surface);min-width:0}
 .nav a{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 15px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14.5px;white-space:nowrap}
@@ -127,7 +126,7 @@ svg.i.s{width:18px;height:18px}
   .top{padding:12px 14px 6px;gap:10px}
   .nav,.top .add,.me{display:none}
   .mark{width:34px;height:34px}
-  .wm{font-size:27px}
+  .wm{font-size:22px}
   .subbar{padding:4px 14px 0}
   .datebar{flex:1}
   .datebar .d{flex:1;justify-content:center;padding:0 10px;font-size:15px}
@@ -475,7 +474,7 @@ select.dd-native{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .map-el{position:absolute;inset:0;z-index:0;background:#e8eee4}
 .map-pin{position:absolute;left:50%;top:50%;z-index:1;width:34px;height:46px;transform:translate(-50%,-100%);pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
 .map-pin svg{display:block;width:100%;height:100%}
-.map-pin path{fill:#2e7d32;stroke:#ffffff;stroke-width:2}
+.map-pin path{fill:#2a7a3b;stroke:#ffffff;stroke-width:2}
 .map-pin circle{fill:#ffffff}
 .map-gps{position:absolute;right:12px;bottom:30px;z-index:1;width:50px;height:50px;border-radius:16px;border:0;background:var(--surface);color:var(--ink);display:grid;place-items:center;box-shadow:var(--pop);cursor:pointer}
 .map-gps:disabled{opacity:.6}
@@ -696,7 +695,7 @@ h1,h2,h3,.sh h2,.lbl{text-wrap:balance}
 #labels .lbl{box-sizing:border-box;padding:1.3mm 1.8mm 1.4mm;overflow:hidden;break-after:page;page-break-after:always;display:flex;flex-direction:column;gap:.45mm;color:#000;background:#fff;font-family:Onest,system-ui,sans-serif;line-height:1.15;font-weight:500;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #labels .lbl:last-child{break-after:auto;page-break-after:auto}
 /* общее для всех видов: только чёрное и белое — термопринтер другого не печатает */
-#labels .l-wm{font-family:Outfit,Onest,sans-serif;font-weight:700;font-size:1.6em;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+#labels .l-wm{font-family:Unbounded,Onest,sans-serif;font-weight:600;font-size:1.35em;letter-spacing:0;line-height:1;white-space:nowrap}
 #labels .l-wm b{font-weight:700}
 #labels .l-name{font-size:1.5em;font-weight:800;line-height:1.06;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
 #labels .l-dish{font-size:1.28em;font-weight:800;line-height:1.08;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;flex:none}

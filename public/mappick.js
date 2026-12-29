@@ -68,7 +68,7 @@
             const c = map.getCenter(); done({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) });
           } else if (m === 'gps') {
             b.disabled = true;
-            try { const p = await gps(); map.setView([p.lat, p.lng], 18); if (acc) acc.remove(); acc = L.circle([p.lat, p.lng], { radius: Math.max(p.acc, 5), weight: 1, color: '#2e7d32', fillOpacity: 0.12, interactive: false }).addTo(map); } catch (er) { toast(er.message); }
+            try { const p = await gps(); map.setView([p.lat, p.lng], 18); if (acc) acc.remove(); acc = L.circle([p.lat, p.lng], { radius: Math.max(p.acc, 5), weight: 1, color: '#2a7a3b', fillOpacity: 0.12, interactive: false }).addTo(map); } catch (er) { toast(er.message); }
             b.disabled = false;
           }
         });
