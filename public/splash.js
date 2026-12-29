@@ -5,7 +5,8 @@
  *
  * Показывается один раз за сеанс (sessionStorage): при первом открытии программы с экрана телефона или во вкладке.
  * Уходит, как только программа нарисовала первый экран в #app (вход, «Сегодня», кабинет), но не раньше,
- * чем прорисуются звезда и надпись (~0,95 с). Если программа уже готова — касание убирает заставку сразу.
+ * чем через 0,7 с после того, как заставка появилась на экране (звезда успевает встать на место).
+ * Если программа уже готова — касание убирает заставку сразу.
  * Если что-то сломалось при запуске, заставка всё равно уходит через 8 с (и ещё раз — стилями, без скрипта).
  */
 (function (root) {
@@ -15,8 +16,15 @@
   if (seen) { html.classList.add('nosplash'); return; }
 
   const calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const MIN = calm ? 0 : 950;
+  const MIN = calm ? 0 : 700;
   const now = () => (root.performance && root.performance.now ? root.performance.now() : 0);
+  // когда заставка впервые показалась: первый кадр с содержимым, иначе — первый кадр вообще
+  let frame = 0;
+  if (root.requestAnimationFrame) root.requestAnimationFrame(() => { frame = now(); });
+  const shownAt = () => {
+    try { const p = root.performance.getEntriesByName('first-contentful-paint')[0]; if (p) return p.startTime; } catch (_) { /* нет данных */ }
+    return frame || now();
+  };
   // полоса браузера и статус-бар — тёмные, пока на экране заставка; потом — снова под тему
   const tc = doc.querySelector('meta[name="theme-color"]'), tcWas = tc && tc.getAttribute('content');
   if (tc) tc.setAttribute('content', '#0c1410');
@@ -35,7 +43,7 @@
   function whenReady() {
     if (ready) return;
     ready = true;
-    setTimeout(hide, Math.max(0, MIN - now()));
+    setTimeout(hide, Math.max(0, shownAt() + MIN - now()));
   }
   doc.addEventListener('DOMContentLoaded', () => {
     const el = doc.getElementById('splash'), app = doc.getElementById('app');
