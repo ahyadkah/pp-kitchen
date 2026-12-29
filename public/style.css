@@ -220,9 +220,9 @@ svg.i.s{width:18px;height:18px}
 /* ---------- заставка при входе (2.4.0; splash.js) ----------
    Логотип целый с первого кадра: движутся только поворот и масштаб отдельных слоёв — это телефон считает
    отдельно от загрузки программы, поэтому анимация не замирает, даже когда процессор занят. */
-.splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0c1410;transition:opacity .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
+.splash{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#0c1410;transition:opacity .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
 .splash::before{content:"";position:absolute;inset:0;background:var(--orn);background-size:120px 120px;opacity:.5}
-.nosplash .splash{display:none}
+.sp-on .splash{display:grid}
 .sp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:26px;padding-bottom:4vh;transition:transform .3s cubic-bezier(.22,1,.36,1)}
 .sp-mark{position:relative;width:116px;height:116px}
 .sp-mark svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}

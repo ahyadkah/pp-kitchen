@@ -132,7 +132,7 @@ function img(asset, name, widths, sizes, alt, { cls = '', eager = false, w, h } 
 }
 
 function render(lang, o) {
-  const { asset, app, site, q } = o;
+  const { asset, app, site, q, splash = '' } = o;
   const D = data();
   const T = (s) => esc(I.tr(s, lang)).replace(/\+\d+…\+\d+ °C/g, (m) => `<span class="nw">${m}</span>`).replace(/(\d) (дня|дней|день|kun|kunlik|days?)\b/g, '$1\u00a0$2');
   const order = (k) => `${app}/?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;
@@ -386,11 +386,13 @@ function render(lang, o) {
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">${verify ? '\n  ' + verify : ''}
   <link rel="preload" href="${asset('/fonts/unbounded-cyrillic-800-normal.woff2')}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${asset('/site/site.css')}">
+  <script src="${asset('/splash.js')}"></script>
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
+${splash}
 <a class="skip" href="#main">${T('К содержанию')}</a>
 ${head}
 <main id="main">
@@ -410,7 +412,7 @@ ${end}
 
 /** Политика конфиденциальности: та же шапка-логотип и стили сайта, текст — server/privacy.js.
  *  На сайте — /privacy, /uz/privacy, /en/privacy; в кабинете — ritmo-app.uz/privacy?lang=… (home — куда ведёт логотип). */
-function renderPrivacy(lang, { asset, site, home, langHref }) {
+function renderPrivacy(lang, { asset, site, home, langHref, splash = '' }) {
   const D = data();
   const PV = require('./privacy');
   const L = PV.TEXT[lang];
@@ -428,10 +430,12 @@ function renderPrivacy(lang, { asset, site, home, langHref }) {
   <link rel="icon" href="${asset('/favicon.svg')}" type="image/svg+xml"><link rel="icon" href="${asset('/favicon.png')}" type="image/png" sizes="64x64">
   <link rel="apple-touch-icon" href="${asset('/apple-touch-icon.png')}">
   <link rel="stylesheet" href="${asset('/site/site.css')}">
+  <script src="${asset('/splash.js')}"></script>
   <script src="${asset('/tap.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
 </head>
 <body class="docpage">
+${splash}
 <header class="top"><div class="wrap top-in">
   <a class="brand" href="${home}" aria-label="Ritmo">${MARK}<span class="wm">ritmo<b>.</b></span></a>
   <span class="sp"></span>
@@ -495,9 +499,9 @@ function hostOf(req) {
   if (h === 'www.' + site) return 'www';
   return null;
 }
-const STATIC = /^\/(site\/.+|fonts\/.+|tap\.js|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
+const STATIC = /^\/(site\/.+|fonts\/.+|tap\.js|splash\.js|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
 /** Обработать запрос к сайту. Возвращает false, если запрос нужно отдать программе (проверка здоровья). */
-function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson }) {
+function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson, splash = '' }) {
   const site = String(process.env.PP_SITE_HOST).toLowerCase();
   const proto = secure || process.env.NODE_ENV === 'production' ? 'https' : 'http';
   const kind = hostOf(req);
@@ -521,14 +525,14 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson 
   if (page) {
     if (pathname.endsWith('/') && pathname !== '/') { res.writeHead(301, { Location: PATH[page] + url.search }); res.end(); return true; }
     if (pathname === '/ru' || pathname === '/index.html') { res.writeHead(301, { Location: '/' + url.search }); res.end(); return true; }
-    const html = render(page, { asset, app, site: origin, q });
+    const html = render(page, { asset, app, site: origin, q, splash });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': page, Vary: 'Accept-Encoding' });
     res.end(req.method === 'HEAD' ? undefined : html);
     return true;
   }
   const priv = { '/privacy': 'ru', '/uz/privacy': 'uz', '/en/privacy': 'en' }[pathname];
   if (priv) {
-    const html = renderPrivacy(priv, { asset, site: origin, home: PATH[priv], langHref: (l) => PRIV[l] });
+    const html = renderPrivacy(priv, { asset, site: origin, home: PATH[priv], langHref: (l) => PRIV[l], splash });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': priv, Vary: 'Accept-Encoding' });
     res.end(req.method === 'HEAD' ? undefined : html);
     return true;

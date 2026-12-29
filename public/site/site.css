@@ -526,6 +526,41 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 @media (max-width:370px){
   .top .hcall{display:none}
 }
+/* ---------- заставка при входе (2.5.0; splash.js; то же, что в style.css — меняйте вместе) ----------
+   Логотип целый с первого кадра: движутся только поворот и масштаб отдельных слоёв — это телефон считает
+   отдельно от загрузки программы, поэтому анимация не замирает, даже когда процессор занят. */
+.splash{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#0c1410;transition:opacity .3s cubic-bezier(.22,1,.36,1),visibility 0s .3s}
+.splash::before{content:"";position:absolute;inset:0;background:var(--orn);background-size:120px 120px;opacity:.5}
+.sp-on .splash{display:grid}
+.sp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:26px;padding-bottom:4vh;transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.sp-mark{position:relative;width:116px;height:116px}
+.sp-mark svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.sp-ring polygon{fill:none;stroke:#eef3e8;stroke-width:6;stroke-linejoin:round}
+.sp-core polygon{fill:#c6f432}
+.sp-wm{display:block;width:178px;height:auto}
+.sp-wm path{fill:#eef3e8}.sp-wm .d{fill:#c6f432}
+.sp-wait{display:flex;gap:7px;height:7px;visibility:hidden}
+.sp-wait i{width:7px;height:7px;border-radius:50%;background:#c6f432;opacity:.35}
+.splash.out{opacity:0;visibility:hidden;pointer-events:none}
+.splash.out .sp-in{transform:scale(1.04)}
+@media (prefers-reduced-motion:no-preference){
+  .sp-ring{will-change:transform;animation:sp-spin .7s cubic-bezier(.22,1,.36,1) both}
+  .sp-core{will-change:transform;animation:sp-pop .55s .08s cubic-bezier(.2,.9,.25,1.2) both}
+  .sp-wm{will-change:transform,opacity;animation:sp-up .45s .15s cubic-bezier(.22,1,.36,1) both}
+  .sp-wait{animation:sp-show 0s 1.6s both}
+  .sp-wait i{will-change:opacity;animation:sp-blink 1.05s 1.6s ease-in-out infinite}
+  .sp-wait i:nth-child(2){animation-delay:1.75s}.sp-wait i:nth-child(3){animation-delay:1.9s}
+}
+@keyframes sp-spin{from{transform:rotate(-90deg) scale(.84)}}
+@keyframes sp-pop{from{transform:scale(.5) rotate(45deg)}}
+@keyframes sp-up{from{opacity:0;transform:translateY(12px)}}
+@keyframes sp-show{from{visibility:hidden}to{visibility:visible}}
+@keyframes sp-blink{0%,100%{opacity:.35}50%{opacity:1}}
+/* без скрипта (ошибка при запуске) заставка всё равно уходит */
+.splash{animation:sp-gone .3s 9s forwards}
+@keyframes sp-gone{to{opacity:0;visibility:hidden}}
+@media print{.splash{display:none}}
+
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .res.rise,.res.rise>*,.lmenu,.qa[open] .qa-a{animation:none}

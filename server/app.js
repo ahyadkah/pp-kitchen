@@ -28,6 +28,7 @@ function mime(f) {
   return ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
     '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' })[path.extname(f)] || 'application/octet-stream';
 }
+let SPLASH = '';
 function loadAssets() {
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
   const h = crypto.createHash('sha256');
@@ -39,9 +40,12 @@ function loadAssets() {
   }
   const commit = (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7);
   BUILD = (commit ? commit + '-' : '') + h.digest('hex').slice(0, 8);
+  // заставка при входе — одна разметка (public/splash.html) для программы, кабинета и сайта
+  const spl = assets.get('/splash.html');
+  SPLASH = spl ? spl.body.toString('utf8').replace(/<!--[\s\S]*?-->/g, '').trim() : '';
   for (const page of ['/index.html', '/my.html']) {
     const idx = assets.get(page); if (!idx) continue;
-    let html = idx.body.toString('utf8').replace(/\{\{VERSION\}\}/g, PKG.version).replace(/\{\{BUILD\}\}/g, BUILD);
+    let html = idx.body.toString('utf8').replace(/\{\{VERSION\}\}/g, PKG.version).replace(/\{\{BUILD\}\}/g, BUILD).replace(/\{\{SPLASH\}\}/g, () => SPLASH);
     html = html.replace(/\{\{ASSET:([^}]+)\}\}/g, (_, p) => `${p}?v=${assets.get(p) ? assets.get(p).hash : '0'}`);
     idx.body = Buffer.from(html, 'utf8');
   }
@@ -243,7 +247,7 @@ async function handle(req, res) {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Неверный адрес');
   }
   // сайт ritmo-food.uz (PP_SITE_HOST) — та же программа, своя страница; кабинет и API остаются на основном адресе
-  if (site.hostOf(req) && site.handle(req, res, { pathname, url, secure, asset: assetUrl, serveStatic, sendJson }) !== false) return;
+  if (site.hostOf(req) && site.handle(req, res, { pathname, url, secure, asset: assetUrl, serveStatic, sendJson, splash: SPLASH }) !== false) return;
   const canonical = process.env.PP_CANONICAL_HOST;
   if (canonical && req.headers.host && req.headers.host !== canonical && pathname !== '/api/health') {
     if (pathname.startsWith('/api/')) {
@@ -259,7 +263,7 @@ async function handle(req, res) {
   if (pathname === '/privacy' && (req.method === 'GET' || req.method === 'HEAD')) {
     const lang = site.LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'ru';
     const sh = process.env.PP_SITE_HOST;
-    const html = site.renderPrivacy(lang, { asset: assetUrl, site: sh ? `https://${sh}` : `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`, home: '/', langHref: (l) => `/privacy?lang=${l}` });
+    const html = site.renderPrivacy(lang, { asset: assetUrl, splash: SPLASH, site: sh ? `https://${sh}` : `${isSecure(req) ? 'https' : 'http'}://${req.headers.host}`, home: '/', langHref: (l) => `/privacy?lang=${l}` });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Language': lang });
     return res.end(req.method === 'HEAD' ? undefined : html);
   }
