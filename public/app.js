@@ -464,6 +464,8 @@ function paint(root) {
   for (const el of root.querySelectorAll('[data-h]')) el.style.height = Math.max(0, Math.min(100, +el.dataset.h)) + '%';
   for (const el of root.querySelectorAll('[data-n]')) el.style.setProperty('--n', el.dataset.n);
   ddEnhance(root);
+  // блок «Активность» в «Данных для расчёта калорий»: строки видов спорта и сколько ккал (public/activity.js)
+  if (window.RtAct) for (const ax of root.querySelectorAll('form [data-ax]')) RtAct.bind(ax, () => { const w = ax.closest('form').elements.weight_kg; return w ? w.value : ''; });
   for (const b of root.querySelectorAll('[data-geo]')) geoPaint(b);
   for (const c of root.querySelectorAll('.tbl.st td:not([data-l])')) { let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan; const t = c.closest('table'); c.dataset.l = (t.tHead && t.tHead.rows[0] && t.tHead.rows[0].cells[i] && t.tHead.rows[0].cells[i].textContent) || ''; }
 }
@@ -881,9 +883,11 @@ const bmiCat = (b) => (b < 18.5 ? ['недостаток веса', 'warn'] : b 
 /** Норма калорий по Миффлину — Сан Жеору с учётом активности и цели; рацион — ближайший по калорийности. */
 function calc(c) {
   const age = c && c.birth_year ? +S.data.today.slice(0, 4) - c.birth_year : 0, w = +(c && c.weight_kg), h = +(c && c.height_cm);
-  if (!c || !['m', 'f'].includes(c.sex) || !(age > 0) || !(w > 0) || !(h > 0) || !ACT[c.activity] || !GOAL[c.goal]) return null;
-  const bmr = 10 * w + 6.25 * h - 5 * age + (c.sex === 'm' ? 5 : -161);
-  const tdee = bmr * ACT[c.activity][0], bmi = w / (h / 100) ** 2, warn = [];
+  // 2.6.0: «работа и быт» + виды спорта (public/activity.js, как server/domain.js bodyNorm); старые анкеты — по уровню активности
+  const fresh = !!(c && RtAct.LIFE_K[c.life]);
+  if (!c || !['m', 'f'].includes(c.sex) || !(age > 0) || !(w > 0) || !(h > 0) || !(fresh || ACT[c.activity]) || !GOAL[c.goal]) return null;
+  const bmr = RtAct.bmrOf(c.sex, age, h, w), act = fresh ? RtAct.tdee(bmr, c.life, c.sports, w) : null;
+  const tdee = act ? act.tdee : bmr * ACT[c.activity][0], bmi = w / (h / 100) ** 2, warn = [];
   let goal = c.goal;
   if (goal === 'lose' && bmi < 18.5) { goal = 'keep'; warn.push('ИМТ ниже 18,5 — худеть не советуем, норма посчитана на поддержание веса.'); }
   if (age < 18) warn.push('Клиенту меньше 18 лет — формула рассчитана на взрослых, норму лучше согласовать с врачом.');
@@ -894,8 +898,10 @@ function calc(c) {
   const K = C().kcal || {};
   const plans = PK.filter((k) => PL[k].full && +K[k] > 0).map((k) => ({ k, kcal: +K[k], diff: +K[k] - target })).sort((a, b) => a.kcal - b.kcal);
   const best = pickPlan(plans, goal);
-  return { age, tdee: Math.round(tdee / 10) * 10, bmi, target, protein, plans, best, pace: (target - tdee) * 7 / 7700, warn, goal };
+  return { age, tdee: Math.round(tdee / 10) * 10, bmi, target, protein, plans, best, pace: (target - tdee) * 7 / 7700, warn, goal, how: act ? RtAct.explain(bmr, act) : [] };
 }
+/** Активность клиента словами: «сидячая работа · Плавание 2 × 45 мин» — каждый кусок своим текстом (переводится отдельно). */
+const actWords = (c) => (RtAct.LIFE_K[c.life] ? RtAct.parts(c.life, c.sports).map(([a, b]) => `<span>${esc(a)}</span>${b ? ` <span>${esc(b)}</span>` : ''}`).join(' · ') : ACT[c.activity] ? `<span>${esc(ACT[c.activity][1].toLowerCase())}</span>` : '');
 /** Похудение — самый сытный рацион, который не выше нормы; набор — самый лёгкий, который не ниже; поддержание — ближайший. */
 function pickPlan(plans, goal) {
   const near = plans.reduce((a, b) => (Math.abs(b.diff) < Math.abs(a.diff) ? b : a));
@@ -935,9 +941,9 @@ function kcSection(c) {
     <div class="kc-grid"><div class="kc-main"><b>${nf(r.target)}</b><span>ккал в день — норма для цели «${GOAL[r.goal]}»</span></div><div><b>${nf(r.tdee)}</b><span>ккал тратит за день</span></div><div><b>${r.bmi.toFixed(1).replace('.', ',')}</b><span>ИМТ · <span class="pill ${bk}">${bc}</span></span></div><div><b>${r.protein}${NB}г</b><span>белка в день</span></div></div>
     <div class="kc-plans" role="radiogroup" aria-label="Рацион">${r.plans.map((p) => `<button type="button" role="radio" aria-checked="${p.k === r.best.k}" class="kc-plan${p.k === r.best.k ? ' on' : ''}" data-act="kcpick" data-k="${p.k}"><b>${PL[p.k].n}${ic('check', 's')}</b><span class="kc-k">~${nf(p.kcal)} ккал</span><span class="small nw">${nf(C().prices[p.k])}/день</span><span class="small">${p.diff === 0 ? 'ровно норма' : (p.diff > 0 ? '+' : '−') + nf(Math.abs(p.diff)) + ' к норме'}</span>${p.k === r.best.k ? '<span class="kc-rec">рекомендуем</span>' : ''}</button>`).join('')}</div>
     <p class="hint">Рацион подобран по норме калорий. Нажмите на другой, чтобы оформить его.</p>
-    <p>${esc(kcRec(r))}</p>${r.warn.map((w) => `<p class="hint warn-t">${esc(w)}</p>`).join('')}
+    <p>${esc(kcRec(r))}</p>${r.how.map((l) => `<p class="hint">${esc(l)}</p>`).join('')}${r.warn.map((w) => `<p class="hint warn-t">${esc(w)}</p>`).join('')}
     <div class="row"><button class="btn sm pri" data-act="sub" data-cid="${c.id}" data-plan="${r.best.k}" data-kcgo>${ic('plus', 's')}<span>Оформить «${PL[r.best.k].n}»</span></button></div>
-    <p class="hint">${c.sex === 'm' ? 'Мужчина' : 'Женщина'}, ${r.age} ${plural(r.age, 'год', 'года', 'лет')}, ${c.height_cm} см, ${kgf(c.weight_kg)} кг · активность: ${ACT[c.activity][1].toLowerCase()}. Ориентир по формуле Миффлина — Сан Жеора, не замена консультации врача.</p>${hintBox(c)}</section>`;
+    <p class="hint">${c.sex === 'm' ? 'Мужчина' : 'Женщина'}, ${r.age} ${plural(r.age, 'год', 'года', 'лет')}, ${c.height_cm} см, ${kgf(c.weight_kg)} кг · активность: ${actWords(c)}. Ориентир по формуле Миффлина — Сан Жеора, не замена консультации врача.</p>${hintBox(c)}</section>`;
 }
 /** После записи веса: рацион больше не по норме — клиенту предложен другой (в кабинете, «Новостях» и push). */
 function hintToast(r) { if (r && r.hint && !r.hint.skipped) toast(`Клиенту предложили «${r.hint.rec_name}» — по новому весу`); }
@@ -958,7 +964,7 @@ function bodyForm(id) {
     <label class="f">Возраст, лет<input name="age" inputmode="numeric" value="${esc(age)}" autocomplete="off"></label>
     <label class="f">Рост, см<input name="height_cm" inputmode="numeric" value="${esc(c.height_cm || '')}" autocomplete="off"></label>
     <label class="f">Вес, кг<input name="weight_kg" inputmode="decimal" value="${c.weight_kg ? esc(kgf(c.weight_kg)) : ''}" autocomplete="off"><span class="hint">Новый вес запишется в заметки — будет видна динамика</span></label>
-    <div class="f wide">Активность${seg('activity', Object.entries(ACT).map(([k, a]) => [k, a[1], a[2]]), c.activity || 'low')}</div>
+    <div class="wide">${RtAct.html({ life: c.life || '', sports: c.sports || [] })}</div>
     <div class="f wide">Цель${seg('goal', Object.entries(GOAL), c.goal || 'lose')}</div>
     <div class="wide" id="kc-live"></div>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить</button></div></form>`);
@@ -966,7 +972,7 @@ function bodyForm(id) {
 }
 function bodyFromForm(f) {
   const g = (n) => (f.querySelector(`[name=${n}]:checked`) || {}).value || '', age = num(f.age.value);
-  return { sex: g('sex'), birth_year: age ? +S.data.today.slice(0, 4) - age : null, height_cm: num(f.height_cm.value), weight_kg: +String(f.weight_kg.value).trim().replace(',', '.') || 0, activity: g('activity'), goal: g('goal') };
+  return { sex: g('sex'), birth_year: age ? +S.data.today.slice(0, 4) - age : null, height_cm: num(f.height_cm.value), weight_kg: +String(f.weight_kg.value).trim().replace(',', '.') || 0, ...RtAct.read(f), goal: g('goal') };
 }
 function bodyLive() {
   const f = $('[data-form=body]'), el = f && $('#kc-live', f); if (!el) return;
@@ -2530,7 +2536,8 @@ document.addEventListener('submit', async (e) => {
     }
     if (kind === 'body') {
       const b = bodyFromForm(f);
-      const r = await act('PUT', `/api/clients/${id}/body`, { sex: b.sex, age: num(fdat.age), height_cm: num(fdat.height_cm), weight_kg: String(fdat.weight_kg || '').trim(), activity: b.activity, goal: b.goal }, 'Данные сохранены');
+      if (!b.life) { toast('Работа и быт — выберите, как проходит обычный день клиента'); return; }
+      const r = await act('PUT', `/api/clients/${id}/body`, { sex: b.sex, age: num(fdat.age), height_cm: num(fdat.height_cm), weight_kg: String(fdat.weight_kg || '').trim(), life: b.life, sports: b.sports, goal: b.goal }, 'Данные сохранены');
       if (r) { openClient(id); hintToast(r); }
     }
     if (kind === 'note') { const r = await act('POST', `/api/clients/${id}/notes`, { text: fdat.text }, 'Записано'); if (r) openClient(id); }

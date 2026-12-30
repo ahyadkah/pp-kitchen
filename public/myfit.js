@@ -108,8 +108,8 @@
         <div class="f wide">Цель${seg('goal', GOAL_O, p.goal)}</div>
         ${inp('target_kg', 'Желаемый вес, кг', p.target_kg ? kg1(p.target_kg) : '', ' placeholder="необязательно"')}
         <p class="hint wide">Сколько хотите весить. От этого веса считаем белок: 1,8–2 г на килограмм.</p>
-        <div class="f wide">Сколько шагов в день${seg('steps', R.STEPS, p.steps, 'wraps')}</div>
-        <div class="f wide">Тренировки в неделю${seg('train_week', R.TRAIN, p.train_week, 'wraps')}</div>
+        <div class="wide">${RtAct.html({ life: p.life || '', sports: p.sports || [] })}</div>
+        <div class="f wide">Тренировки по программе трекера${seg('train_week', R.TRAIN, p.train_week, 'wraps')}<span class="hint">Сколько раз в неделю хотите заниматься по нашей программе. В норму калорий идут занятия, отмеченные выше.</span></div>
         <div class="f wide tdays">В какие дни удобно тренироваться${daysPick(p.train_days || [])}<span class="hint">${DAYS_HINT[p.train_week] || 'Между тренировками лучше оставлять день отдыха.'}</span></div>
         ${done ? '' : `<div class="f wide"><b class="fsub">Обхваты, см</b><span class="hint">Необязательно, но так виден прогресс, даже когда вес стоит.</span></div>
         ${inp('waist', 'Талия (по пупку)', b.waist ? kg1(b.waist) : '')}${inp('chest', 'Грудь', b.chest ? kg1(b.chest) : '')}${inp('hip', 'Бедро', b.hip ? kg1(b.hip) : '')}${inp('biceps', 'Бицепс', b.biceps ? kg1(b.biceps) : '')}`}
@@ -759,7 +759,9 @@
         if (kind === 'f-profile') {
           if (!data.sex) throw new Error('Выберите пол');
           if (!data.goal) throw new Error('Выберите цель');
-          if (!data.steps) throw new Error('Сколько шагов в день — выберите примерно');
+          const ax = RtAct.read(f);
+          if (!ax.life) throw new Error('Работа и быт — выберите, как проходит обычный день');
+          Object.assign(data, ax);
           if (!data.train_week) throw new Error('Сколько тренировок в неделю — выберите');
           data.train_days = new FormData(f).getAll('train_days').join(',');
           const r = await api('POST', '/api/my/fit/profile', withCid(data));

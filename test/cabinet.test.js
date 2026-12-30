@@ -440,6 +440,41 @@ test('push: подписка браузера, шифрование и подп�
   ps.close();
 });
 
+test('2.6.0: подбор рациона по работе и спорту — расход каждого вида по MET, карточка клиента у владельца', async () => {
+  // женщина 32 года, 165 см, 78,4 кг: обмен 10×78,4 + 6,25×165 − 5×32 − 161 = 1494,25; сидячая × 1,2 = 1793,1
+  // плавание 2 × 45 мин спокойно: (6 − 1) × 78,4 × 0,75 = 294 за раз; ходьба 5 × 30 мин быстро: (4,8 − 1) × 78,4 × 0,5 = 148,96
+  // за неделю 588 + 744,8 = 1332,8 → 190,4 в день; расход 1983,5 → 1980; похудение −20% → 1590
+  const base = { cid, goal: 'lose', meals: 'full', sex: 'f', age: 32, height_cm: 165, weight_kg: '78,4' };
+  let r = await nig('POST', '/api/my/prefs', { ...base, life: 'sit', sports: [{ k: 'swim', n: 2, min: 45, hi: 0 }, { k: 'walk', n: 5, min: 30, hi: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.rec.tdee, r.body.rec.target], [1980, 1590]);
+  assert.match(r.body.rec.how.join(' '), /Обмен веществ 1\s494 ккал × 1,2 — сидячая работа: 1\s793 ккал/);
+  assert.match(r.body.rec.how.join(' '), /\+190 ккал в день \(1\s333 ккал за неделю\)/);
+  const me = (await nig('GET', '/api/my')).body;
+  assert.equal(me.client.life, 'sit');
+  assert.deepEqual(me.client.sports, [{ k: 'swim', n: 2, min: 45, hi: 0 }, { k: 'walk', n: 5, min: 30, hi: 1 }]);
+  // уровень «как раньше» — по итоговому коэффициенту 1983,5 / 1494,25 = 1,33 → «лёгкая»
+  assert.equal(db.get('SELECT activity FROM clients WHERE id = ?', cid).activity, 'low');
+  assert.equal((await nig('POST', '/api/my/prefs', { ...base, life: 'sit', sports: [{ k: 'ski', n: 2, min: 45 }] })).status, 400, 'неизвестный вид спорта');
+  assert.equal((await nig('POST', '/api/my/prefs', { ...base, life: 'sit', sports: [{ k: 'run', n: 30, min: 45 }] })).status, 400, '30 раз в неделю');
+  assert.equal((await nig('POST', '/api/my/prefs', { ...base, life: 'office' })).status, 400);
+  // владелец: в карточке те же ответы; сохраняет свои — физический труд и бег
+  let st = (await owner('GET', '/api/state')).body;
+  let c = st.clients.find((x) => x.id === cid);
+  assert.equal(c.life, 'sit');
+  assert.equal(c.sports.length, 2);
+  r = await owner('PUT', `/api/clients/${cid}/body`, { sex: 'f', age: 32, height_cm: 165, weight_kg: '78,4', goal: 'keep', life: 'labor', sports: [{ k: 'run', n: 3, min: 30, hi: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  c = db.get('SELECT activity, life, sports FROM clients WHERE id = ?', cid);
+  assert.deepEqual([c.life, JSON.parse(c.sports)], ['labor', [{ k: 'run', n: 3, min: 30, hi: 1 }]]);
+  // 1494,25 × 1,55 = 2316,1; бег (9,8 − 1) × 78,4 × 0,5 = 344,96 × 3 = 1034,9 → 147,8 в день; 2463,9 / 1494,25 = 1,65 → «высокая»
+  assert.equal(c.activity, 'high');
+  // старая анкета (уровень активности) по-прежнему принимается
+  r = await owner('PUT', `/api/clients/${cid}/body`, { sex: 'f', age: 32, height_cm: 165, weight_kg: '78,4', goal: 'keep', activity: 'mid' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.values(db.get('SELECT activity, life, sports FROM clients WHERE id = ?', cid)), ['mid', '', '']);
+});
+
 test('выход из кабинета', async () => {
   assert.equal((await nig('POST', '/api/my/logout')).status, 200);
   assert.equal((await nig('GET', '/api/my')).status, 401);

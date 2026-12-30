@@ -8,6 +8,7 @@ const cabinet = require('./cabinet');
 const pay = require('./pay');
 const time = require('./time');
 const I = require('./i18n');
+const A = require('../public/activity.js'); // 2.6.0: работа и быт + виды спорта для нормы калорий
 const MEALK = require('./menu.json').mealKcal; // ккал приёмов пищи в Ritmo Balance — для подписи к рисунку «Рацион на день»
 
 const LANGS = ['ru', 'uz', 'en'];
@@ -30,8 +31,7 @@ const mealsOf = (k) => MEALS_T[k] || 'завтрак, перекус, обед, 
 /** Подбор рациона: те же вопросы и слова, что в кабинете. */
 const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
 // «Что привозить» убрано из формы (1.65.0): рацион подбираем только на весь день — поле meals=full скрытое
-const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
-  ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
+// 2.6.0: вместо пяти уровней активности — «работа и быт» и виды спорта (public/activity.js); старые ссылки с activity=… считаются как раньше
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 /** Число по-русски: «89 000» (неразрывный пробел); переводчик сам сделает «89,000» для английского. */
@@ -88,13 +88,16 @@ function pick(q, c = dom.cfg()) {
     goal: dom.GOALS.includes(q.goal) ? q.goal : '', meals: 'full', // старые ссылки с meals=ou / brk тоже ведут к рациону на весь день
     sex: ['m', 'f'].includes(q.sex) ? q.sex : '', age: String(q.age || '').slice(0, 3), height_cm: String(q.height_cm || '').slice(0, 3), weight_kg: String(q.weight_kg || '').slice(0, 5),
     activity: dom.ACTS.includes(q.activity) ? q.activity : 'low',
+    ...A.fromQuery(q),
   };
   if (!q.goal) return { f, rec: null, err: null, asked: false };
   if (!f.goal) return { f, rec: null, err: 'Выберите цель', asked: true };
   const age = int(f.age, 14, 100), h = int(f.height_cm, 120, 230), w = int(f.weight_kg, 30, 300);
   const any = f.sex || f.age || f.height_cm || f.weight_kg;
   if (any && !(f.sex && age && h && w)) return { f, rec: null, err: 'Чтобы посчитать норму, укажите пол, возраст (14–100), рост (120–230 см) и вес (30–300 кг) — или оставьте эти поля пустыми.', asked: true };
-  const cl = { goal: f.goal, pref_meals: f.meals, sex: f.sex || null, birth_year: age ? Number(time.today().slice(0, 4)) - Math.round(age) : null, height_cm: h, weight_kg: w, activity: f.activity };
+  // новая анкета: «работа и быт» не выбрана — считаем сидячей (так и пишем в объяснении); старая ссылка с activity=… — по уровню
+  const life = f.life || (q.activity && !q.life ? '' : 'sit');
+  const cl = { goal: f.goal, pref_meals: f.meals, sex: f.sex || null, birth_year: age ? Number(time.today().slice(0, 4)) - Math.round(age) : null, height_cm: h, weight_kg: w, activity: f.activity, life, sports: f.sports };
   const rec = cabinet.recommend(cl, c);
   return { f, rec, err: rec ? null : 'Не нашли подходящий рацион — позвоните нам, подберём вместе.', asked: true };
 }
@@ -264,7 +267,7 @@ function render(lang, o) {
           <label class="f">${T('Вес, кг')}<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(f.weight_kg)}" autocomplete="off"></label>
           <div class="wide wiz-only"><button type="button" class="btn pri lg" data-wiz-next>${T('Дальше')}</button></div>
         </div>
-        <fieldset class="wide step" data-step="3"><legend>${T('Активность')}</legend>${seg('activity', ACT_O, f.activity, 'acts')}</fieldset>
+        <fieldset class="wide step" data-step="3"><legend>${T('Активность')}</legend>${A.html({ life: f.life, sports: f.sports, flavor: 'site', T: (x) => I.tr(x, lang) })}</fieldset>
         <p class="hint wide">${T('Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.')}</p>
         <div class="wide"><button class="btn pri lg" type="submit">${T('Подобрать рацион')}</button></div>
       </form>
@@ -388,6 +391,7 @@ function render(lang, o) {
   <link rel="stylesheet" href="${asset('/site/site.css')}">
   <script src="${asset('/splash.js')}"></script>
   <script src="${asset('/tap.js')}" defer></script>
+  <script src="${asset('/activity.js')}" defer></script>
   <script src="${asset('/site/site.js')}" defer></script>
   <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
@@ -456,12 +460,12 @@ function pickResult(P, lang, order) {
   const T = (s) => esc(I.tr(s, lang));
   if (P.err) return `<div class="res err" tabindex="-1"><p>${T(P.err)}</p></div>`;
   const r = P.rec;
-  if (!r) return `<div class="res idle"><p class="res-lbl">${T('Здесь появится рацион, который вам подходит')}</p><p class="mute">${T('Ответьте на три вопроса — рацион подберётся сам.')}</p></div>`;
+  if (!r) return `<div class="res idle"><p class="res-lbl">${T('Здесь появится рацион, который вам подходит')}</p><p class="mute">${T('Ответьте на три вопроса — покажем рацион и норму калорий.')}</p></div>`;
   return `<div class="res ok" tabindex="-1">
     <p class="res-lbl">${ic('check')}${T('Вам подходит')}</p>
     <p class="res-name">${esc(r.name)}</p>
     <p class="res-kcal"><b>${T(`~${nf(r.kcal)} ккал`)}</b>${r.precise ? ` · ${T(`ваша норма ~${nf(r.target)} ккал`)}` : ''}</p>
-    <p>${T(r.why)}</p>${(r.warn || []).map((w) => `<p class="warn">${T(w)}</p>`).join('')}
+    <p>${T(r.why)}</p>${(r.how || []).length ? `<ul class="res-how">${r.how.map((l) => `<li>${T(l)}</li>`).join('')}</ul>` : ''}${(r.warn || []).map((w) => `<p class="warn">${T(w)}</p>`).join('')}
     <a class="btn pri lg" href="${order(r.k)}">${T('Заказать питание')}${ic('arrow')}</a>
   </div>`;
 }
@@ -499,7 +503,7 @@ function hostOf(req) {
   if (h === 'www.' + site) return 'www';
   return null;
 }
-const STATIC = /^\/(site\/.+|fonts\/.+|tap\.js|splash\.js|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
+const STATIC = /^\/(site\/.+|fonts\/.+|tap\.js|splash\.js|activity\.js|favicon\.(svg|png|ico)|apple-touch-icon\.png|icon-(192|512)\.png)$/;
 /** Обработать запрос к сайту. Возвращает false, если запрос нужно отдать программе (проверка здоровья). */
 function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson, splash = '' }) {
   const site = String(process.env.PP_SITE_HOST).toLowerCase();
@@ -514,6 +518,7 @@ function handle(req, res, { pathname, url, secure, asset, serveStatic, sendJson,
   const origin = `${proto}://${site}`;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); res.end(); return true; }
   const q = Object.fromEntries(url.searchParams);
+  if (url.searchParams.getAll('sp').length > 1) q.sp = url.searchParams.getAll('sp'); // несколько видов спорта
   if (pathname === '/api/site/pick') {
     const lang = LANGS.includes(q.lang) ? q.lang : 'ru';
     const order = (k) => `${app}/?${k ? `plan=${encodeURIComponent(k)}` : 'buy=1'}&lang=${lang}`;

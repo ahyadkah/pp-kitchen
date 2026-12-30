@@ -295,7 +295,7 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 .step[hidden]{display:none}
 .wiz-only{display:none}
 .wiz .wiz-only{display:block}
-.wiz button[type="submit"]{display:none} /* 2.1.0: после выбора активности рацион подбирается сам */
+.wiz:not([data-cur="2"]) button[type="submit"]{display:none} /* 2.6.0: кнопка — только на шаге «Активность» (там отмечают спорт) */
 .wiz:not([data-at="1"]) .hint{display:none}
 .wiz .step legend{font-family:var(--disp);font-size:1.1rem;font-weight:600;letter-spacing:-.02em;color:var(--ink);margin-bottom:12px}
 .wiz [data-step="1"] .seg{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
@@ -526,6 +526,36 @@ label.f input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px r
 @media (max-width:370px){
   .top .hcall{display:none}
 }
+/* ---------- активность: работа и быт + виды спорта (2.6.0; public/activity.js; то же в style.css — меняйте вместе) ---------- */
+.ax{display:grid;gap:22px}
+.ax-g{display:grid;gap:10px}
+.ax-l{font-size:15px;font-weight:600;color:var(--ink)}
+.ax-h{font-size:13.5px;color:var(--mute);line-height:1.45;margin-top:-4px}
+.seg.ax-life{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr))}
+.ax-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ax-chip{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:9px 15px;border:1.5px solid var(--line2);border-radius:999px;background:var(--card);font-size:15px;font-weight:600;color:var(--body);cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
+@media (hover:hover){.ax-chip:hover{border-color:var(--lime)}}
+.ax-chip:active{transform:scale(.97)}
+.ax-chip input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ax-chip:has(input:checked){border-color:var(--lime);background:var(--lime-soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--lime)}
+.ax-chip:has(input:checked)::before{content:'';width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--lime)}
+.ax-chip:has(input:focus-visible){outline:3px solid rgba(198,244,50,.45);outline-offset:2px}
+.ax-rows{display:grid;gap:10px}
+.ax-rows:not(:has(.ax-row:not([hidden]))){display:none}
+.ax-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px;border:1px solid var(--line2);border-radius:18px;background:var(--card)}
+.ax-row[hidden]{display:none}
+.ax-rh{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ax-rh b{font-size:15.5px;color:var(--ink)}
+.ax-kc{font-size:13.5px;font-weight:600;color:var(--lime);font-variant-numeric:tabular-nums}
+.ax-f{display:grid;gap:6px;font-size:12.5px;font-weight:600;color:var(--mute);min-width:0}
+.ax-f select{width:100%;min-width:0;height:44px;border:1.5px solid var(--line2);border-radius:12px;padding:0 30px 0 12px;font:500 15.5px var(--text);color:var(--ink);background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9b8ad' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center/16px;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.ax-f select:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,244,50,.18)}
+.ax-sum{margin:2px 0 0;font-size:15px;font-weight:600;color:var(--lime)}
+.res-how{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--body)}
+.res-how li{padding-left:16px;position:relative}
+.res-how li::before{content:'';position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--lime)}
+@media (max-width:420px){.ax-row{grid-template-columns:1fr 1fr}.ax-f:last-child{grid-column:1/-1}}
+
 /* ---------- заставка при входе (2.5.0; splash.js; то же, что в style.css — меняйте вместе) ----------
    Логотип целый с первого кадра: движутся только поворот и масштаб отдельных слоёв — это телефон считает
    отдельно от загрузки программы, поэтому анимация не замирает, даже когда процессор занят. */

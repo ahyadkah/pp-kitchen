@@ -449,3 +449,18 @@ test('владелец: кто пользуется трекером; предл
   assert.ok(got.includes(db.get("SELECT id FROM clients WHERE first_name = 'Дилноза'").id));
   assert.equal(r.body.n, got.length);
 });
+
+test('2.6.0: трекер — норма по работе и спорту вместо шагов', async () => {
+  // 30 лет, 180 см, 90 кг: обмен 1880 × 1,375 (на ногах) = 2585; бег 3 × 30 мин быстро: (9,8 − 1) × 90 × 0,5 = 396 → 1188 за неделю, 169,7 в день
+  const r = await fitter('POST', '/api/my/fit/profile', { sex: 'm', age: 30, height_cm: 180, weight_kg: '90', goal: 'keep', train_week: '0',
+    life: 'feet', sports: [{ k: 'run', n: 3, min: 30, hi: 1 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.norm.tdee, 2750);
+  assert.equal(r.body.norm.kcal, 2750);
+  assert.match(r.body.norm.why.join(' '), /Обмен веществ 1\s880 ккал × 1,375 — работа на ногах: 2\s585 ккал/);
+  assert.match(r.body.norm.why.join(' '), /Итого расход — 2\s750 ккал в день/);
+  const c = db.get('SELECT activity, life, sports FROM clients WHERE id = ?', fitId);
+  assert.deepEqual([c.activity, c.life], ['mid', 'feet']);
+  const st = (await fitter('GET', '/api/my/fit')).body;
+  assert.deepEqual([st.profile.life, st.profile.sports], ['feet', [{ k: 'run', n: 3, min: 30, hi: 1 }]]);
+});

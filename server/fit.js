@@ -11,6 +11,7 @@ const dom = require('./domain');
 const notices = require('./notices');
 const i18n = require('./i18n');
 const FIT = require('../public/fitdata.js');
+const A = require('../public/activity.js');
 const rems = require('./rems');
 
 const cab = () => require('./cabinet'); // кабинет подключает трекер в своём расписании — берём его лениво
@@ -74,7 +75,7 @@ function normOf(cl) {
   if (!n) return null;
   const tw = +cl.target_kg > 0 ? +cl.target_kg : +cl.weight_kg, prot = FIT.protein(tw);
   const k = String(n.k).replace('.', ',');
-  const why = [`Обмен веществ ${nf(n.bmr)} ккал × активность ${k} = ${nf(n.tdee)} ккал в день.`];
+  const why = n.how.length ? [...n.how, `Итого расход — ${nf(n.tdee)} ккал в день.`] : [`Обмен веществ ${nf(n.bmr)} ккал × активность ${k} = ${nf(n.tdee)} ккал в день.`];
   if (n.goal === 'lose') why.push(n.target > Math.round(n.tdee * 0.8 / 10) * 10 ? `Для похудения — минус 20%, но не ниже ${nf(n.floor)} ккал: ${nf(n.target)} ккал.` : `Для похудения — минус 20%: ${nf(n.target)} ккал.`);
   else if (n.goal === 'gain') why.push(`Для набора — плюс 12%: ${nf(n.target)} ккал.`);
   else why.push('Чтобы держать вес — столько же.');
@@ -156,7 +157,7 @@ function readDays(b) {
 function progOf(s) { try { const o = s ? JSON.parse(s) : null; return o && o.level ? o : null; } catch (_) { return null; } }
 function profileOf(cl) {
   const age = cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null;
-  return { done: !!cl.fit_at, sex: cl.sex, age, height_cm: cl.height_cm, weight_kg: cl.weight_kg, target_kg: cl.target_kg, goal: cl.goal, activity: cl.activity,
+  return { done: !!cl.fit_at, sex: cl.sex, age, height_cm: cl.height_cm, weight_kg: cl.weight_kg, target_kg: cl.target_kg, goal: cl.goal, activity: cl.activity, life: cl.life || '', sports: A.clean(cl.sports),
     steps: cl.steps, train_week: cl.train_week, train_days: daysOf(cl.train_days), usual_food: cl.usual_food, allergy: cl.allergy, remind: !!cl.fit_remind, name: cl.first_name || cl.name, program: progOf(cl.fit_prog) };
 }
 /** Всё для вкладки «Трекер». */
@@ -208,7 +209,8 @@ function putWeight(cid, date, kg) {
     ON CONFLICT(client_id, date) DO UPDATE SET kg = excluded.kg, by_client = 1`, uuid(), cid, date, kg, nowIso());
   dom.syncWeight(cid);
 }
-/** Знакомство: пол, возраст, рост, вес натощак, обхваты, цель и желаемый вес, шаги, тренировки, что обычно ест, запреты. */
+/** Знакомство: пол, возраст, рост, вес натощак, обхваты, цель и желаемый вес, работа и быт, спорт (2.6.0; раньше — шаги),
+    тренировки по программе, что обычно ест, запреты. */
 function saveProfile(ctx) {
   const cl = clientOf(ctx, ctx.body.cid), b = ctx.body, T = time.today();
   const sex = V.oneOf(b, 'sex', ['m', 'f'], { label: 'Пол' });
@@ -218,19 +220,23 @@ function saveProfile(ctx) {
   if (kg === null) throw err.validation('Вес: обязательное поле', { weight_kg: 'required' });
   const goal = V.oneOf(b, 'goal', dom.GOALS, { label: 'Цель' });
   const target = num(b, 'target_kg', 'Желаемый вес, кг', 30, 300);
-  const steps = V.oneOf(b, 'steps', FIT.STEPS.map(([k]) => k), { label: 'Шаги в день' });
+  // 2.6.0: вместо шагов — «работа и быт» и виды спорта (public/activity.js); старый ответ про шаги храним, если он пришёл
+  const steps = b.steps ? V.oneOf(b, 'steps', FIT.STEPS.map(([k]) => k), { label: 'Шаги в день' }) : cl.steps || '';
   const train = V.oneOf(b, 'train_week', FIT.TRAIN.map(([k]) => k), { label: 'Тренировки' });
   const usual = V.str(b, 'usual_food', { max: 400, label: 'Что обычно едите', required: false });
   const allergy = V.str(b, 'allergy', { max: 200, label: 'Аллергии и запреты', required: false });
   const meas = Object.fromEntries(MEAS.map(([k, l, a, z]) => [k, num(b, k, `${l}, см`, a, z)]));
   const days = train === '0' ? '' : b.train_days === undefined ? cl.train_days || '' : readDays(b);
+  const ax = b.life ? dom.actFrom(b, { sex, age, height, kg }) : { life: cl.life || '', sports: cl.sports || '', activity: null };
+  if (!ax.life && !steps) throw err.validation('Работа и быт: выберите, как проходит обычный день', { life: 'required' });
+  const activity = ax.activity || (ax.life ? cl.activity : FIT.actOf(steps, train));
   return db.tx(() => {
-    db.run(`UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, goal = ?, activity = ?, target_kg = ?, steps = ?, train_week = ?, train_days = ?, usual_food = ?, allergy = ?,
-      fit_at = coalesce(fit_at, ?), updated_at = ? WHERE id = ?`, sex, Number(T.slice(0, 4)) - age, height, goal, FIT.actOf(steps, train), target, steps, train, days, usual, allergy, nowIso(), nowIso(), cl.id);
+    db.run(`UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, goal = ?, activity = ?, life = ?, sports = ?, target_kg = ?, steps = ?, train_week = ?, train_days = ?, usual_food = ?, allergy = ?,
+      fit_at = coalesce(fit_at, ?), updated_at = ? WHERE id = ?`, sex, Number(T.slice(0, 4)) - age, height, goal, activity, ax.life, ax.sports, target, steps, train, days, usual, allergy, nowIso(), nowIso(), cl.id);
     const last = db.get('SELECT kg FROM weights WHERE client_id = ? ORDER BY date DESC LIMIT 1', cl.id);
     if (!last || Math.abs(last.kg - kg) >= 0.05) putWeight(cl.id, T, kg);
     putBody(cl.id, T, meas);
-    dom.bump(); auth.audit(null, 'fit_profile', 'client', cl.id, 'ok', { goal, steps, train });
+    dom.bump(); auth.audit(null, 'fit_profile', 'client', cl.id, 'ok', { goal, life: ax.life, sports: A.clean(ax.sports).length, train });
     return { ok: true, norm: normOf(db.get('SELECT * FROM clients WHERE id = ?', cl.id)), hint: require('./planhint').check(cl.id) };
   });
 }
@@ -251,7 +257,7 @@ function saveProgram(ctx) {
   if (!days) throw err.validation('Отметьте дни тренировок', { train_days: 'required' });
   const n = days.split(',').length, train = n <= 2 ? '1-2' : n <= 4 ? '3-4' : '5+';
   o.at = nowIso();
-  db.run('UPDATE clients SET fit_prog = ?, train_days = ?, train_week = ?, activity = CASE WHEN steps IS NULL OR steps = \'\' THEN activity ELSE ? END, updated_at = ? WHERE id = ?',
+  db.run('UPDATE clients SET fit_prog = ?, train_days = ?, train_week = ?, activity = CASE WHEN life <> \'\' OR steps IS NULL OR steps = \'\' THEN activity ELSE ? END, updated_at = ? WHERE id = ?',
     JSON.stringify(o), days, train, FIT.actOf(cl.steps, train), nowIso(), cl.id);
   auth.audit(null, 'fit_program', 'client', cl.id, 'ok', { level: o.level, place: o.place, days: n });
   return { ok: true, program: o, train_days: daysOf(days), plan: FIT.program(o, n) };

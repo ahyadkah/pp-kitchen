@@ -217,6 +217,30 @@ svg.i.s{width:18px;height:18px}
 .wipe-l li{display:flex;gap:12px}
 .wipe-l b{font-weight:700}
 
+/* ---------- активность: работа и быт + виды спорта (2.6.0; public/activity.js; то же в site/site.css — меняйте вместе) ---------- */
+.ax{display:grid;gap:20px}
+.ax-g{display:grid;gap:9px}
+.ax-l{font-size:14px;font-weight:600;color:var(--ink)}
+.ax-h{font-size:13px;color:var(--mute);line-height:1.45;margin-top:-3px}
+.ax-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ax-chip{position:relative;display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;user-select:none;-webkit-user-select:none;transition:border-color .15s,background-color .15s,color .15s,transform var(--dur-fast,.12s)}
+.ax-chip:active{transform:scale(.97)}
+.ax-chip input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ax-chip:has(input:checked){background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.ax-chip:has(input:checked)::before{content:'';width:8px;height:8px;margin-right:8px;border-radius:50%;background:currentColor}
+.ax-chip:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.ax-rows{display:grid;gap:10px}
+.ax-rows:not(:has(.ax-row:not([hidden]))){display:none}
+.ax-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:18px;background:var(--soft)}
+.ax-row[hidden]{display:none}
+.ax-rh{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ax-rh b{font-size:15px;color:var(--ink)}
+.ax-kc{font-size:13px;font-weight:600;color:var(--brand);font-variant-numeric:tabular-nums}
+.ax-f{display:grid;gap:6px;align-content:start;min-width:0;font-size:12.5px;font-weight:500;color:var(--mute)}
+.ax-f select,.ax-f .dd-btn{height:42px;font-size:15px}
+.ax-sum{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--brand)}
+@media (max-width:420px){.ax-row{grid-template-columns:1fr 1fr}.ax-f:last-child{grid-column:1/-1}}
+
 /* ---------- заставка при входе (2.4.0; splash.js) ----------
    Логотип целый с первого кадра: движутся только поворот и масштаб отдельных слоёв — это телефон считает
    отдельно от загрузки программы, поэтому анимация не замирает, даже когда процессор занят. */

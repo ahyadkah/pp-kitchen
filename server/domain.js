@@ -180,7 +180,7 @@ function state(me) {
   }
   const clients = db.all('SELECT * FROM clients WHERE deleted_at IS NULL').filter((c) => isO || needed.has(c.id)).map((c) => {
     const pn = isO ? sms.normPhone(c.phone) : null;
-    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, credit: c.credit || 0, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '', erase_req_at: c.erase_req_at || null };
+    if (isO) return { cab: pn && seen.has(pn) ? { seen: seen.get(pn), push: pushOn.has(pn) } : null, credit: c.credit || 0, id: c.id, name: c.name, first_name: c.first_name, last_name: c.last_name, phone: c.phone, district: c.district, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng, sex: c.sex, birth_year: c.birth_year, height_cm: c.height_cm, weight_kg: c.weight_kg, activity: c.activity, life: c.life || '', sports: A.clean(c.sports), goal: c.goal, swaps: swapsOf(c), src: c.src, promo: c.promo, excl: c.excl, note: c.note, created_at: c.created_at, demo: !!c.demo, sms_off: !!c.sms_off, pref_meals: c.pref_meals || '', lang: c.lang || 'ru', fit_at: c.fit_at || null, allergy: c.allergy || '', usual_food: c.usual_food || '', erase_req_at: c.erase_req_at || null };
     const o = { id: c.id, name: c.name, excl: c.excl, swaps: swapsOf(c), district: c.district };
     if (me.role === 'courier') Object.assign(o, { phone: c.phone, addr: c.addr, mark: c.mark, lat: c.lat, lng: c.lng });
     // повар клеит на коробку наклейку с телефоном и адресом клиента
@@ -330,22 +330,39 @@ function unremind(me, body) {
 }
 
 const ACTS = ['min', 'low', 'mid', 'high', 'max'];
+const A = require('../public/activity.js'); // 2.6.0: работа и быт + виды спорта — общий расчёт с сайтом, кабинетом и программой
 const GOALS = ['lose', 'keep', 'gain'];
 const ACT_K = { min: 1.2, low: 1.375, mid: 1.55, high: 1.725, max: 1.9 };
 /** Норма калорий по Миффлину — Сан Жеору — так же, как в карточке клиента (public/app.js, calc):
-    обмен × коэффициент активности; похудение — −20% к расходу, но не ниже 1200 (жен.) / 1600 (муж.); набор — +12%.
+    с 2.6.0 — обмен × коэффициент «работы и быта» + спорт в среднем за день (public/activity.js); у старых анкет без
+    «работы и быта» — обмен × уровень активности. Похудение — −20% к расходу, но не ниже 1200 (жен.) / 1600 (муж.); набор — +12%.
     Без выбора рациона — для фитнес-трекера (server/fit.js). null — не хватает пола, возраста, роста, веса, активности или цели. */
 function bodyNorm(cl) {
   const age = cl && cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : 0, w = +(cl && cl.weight_kg), h = +(cl && cl.height_cm);
-  if (!cl || !['m', 'f'].includes(cl.sex) || !(age > 0) || !(w > 0) || !(h > 0) || !ACT_K[cl.activity] || !GOALS.includes(cl.goal)) return null;
-  const bmr = 10 * w + 6.25 * h - 5 * age + (cl.sex === 'm' ? 5 : -161);
-  const k = ACT_K[cl.activity], tdee = bmr * k, bmi = w / (h / 100) ** 2, warn = [];
+  const fresh = !!(cl && A.LIFE_K[cl.life]);
+  if (!cl || !['m', 'f'].includes(cl.sex) || !(age > 0) || !(w > 0) || !(h > 0) || !(fresh || ACT_K[cl.activity]) || !GOALS.includes(cl.goal)) return null;
+  const bmr = A.bmrOf(cl.sex, age, h, w);
+  const act = fresh ? A.tdee(bmr, cl.life, cl.sports, w) : null;
+  const tdee = act ? act.tdee : bmr * ACT_K[cl.activity], k = act ? Math.round(act.pal * 100) / 100 : ACT_K[cl.activity];
+  const bmi = w / (h / 100) ** 2, warn = [];
   let goal = cl.goal;
   if (goal === 'lose' && bmi < 18.5) { goal = 'keep'; warn.push('ИМТ ниже 18,5 — худеть не советуем, норма посчитана на поддержание веса.'); }
   if (age < 18) warn.push('Расчёт — для взрослых; до 18 лет норму лучше согласовать с врачом.');
   const floor = cl.sex === 'm' ? 1600 : 1200;
   const target = Math.round((goal === 'lose' ? Math.max(tdee * 0.8, floor) : goal === 'gain' ? tdee * 1.12 : tdee) / 10) * 10;
-  return { age, bmr: Math.round(bmr), k, tdee: Math.round(tdee / 10) * 10, bmi, target, goal, floor, warn };
+  return { age, bmr: Math.round(bmr), k, tdee: Math.round(tdee / 10) * 10, bmi, target, goal, floor, warn, act, how: act ? A.explain(bmr, act) : [] };
+}
+/** Активность из анкеты: новая (life + sports) или старый уровень (activity) — для сохранения клиента.
+    В activity у новой анкеты пишем уровень по итоговому коэффициенту: он нужен направлению «Спорт» и старым местам. */
+function actFrom(b, { sex, age, height, kg }) {
+  if (b.life === undefined || b.life === null || b.life === '') {
+    return { life: '', sports: '', activity: V.oneOf(b, 'activity', ACTS, { label: 'Активность' }) };
+  }
+  const life = V.oneOf(b, 'life', A.LIFE.map((x) => x[0]), { label: 'Работа и быт' });
+  const list = A.clean(b.sports);
+  if (Array.isArray(b.sports) && b.sports.length > list.length) throw err.validation('Спорт: проверьте, сколько раз в неделю и минут', { sports: 'range' });
+  const t = A.tdee(A.bmrOf(sex, age, height, kg), life, list, kg);
+  return { life, sports: list.length ? JSON.stringify(list) : '', activity: A.level(t.pal) };
 }
 /** Норма калорий и рацион на весь день под неё: для похудения — самый сытный не выше нормы, для набора — самый лёгкий не ниже,
     для поддержания — ближайший (так же, как pickPlan в public/app.js). */
@@ -404,11 +421,11 @@ function saveBody(me, id, body) {
   const w = typeof raw === 'number' ? raw : typeof raw === 'string' && /^\s*\d{2,3}([.,]\d+)?\s*$/.test(raw) ? Number(raw.replace(',', '.')) : NaN;
   if (!Number.isFinite(w) || w < 30 || w > 300) throw err.validation('Вес: от 30 до 300 кг', { weight_kg: 'range' });
   const weight = Math.round(w * 10) / 10;
-  const activity = V.oneOf(body, 'activity', ACTS, { label: 'Активность' });
+  const ax = actFrom(body, { sex, age, height, kg: weight });
   const goal = V.oneOf(body, 'goal', GOALS, { label: 'Цель' });
   const birthYear = Number(time.today().slice(0, 4)) - age;
   return db.tx(() => {
-    db.run('UPDATE clients SET sex=?, birth_year=?, height_cm=?, weight_kg=?, activity=?, goal=?, updated_at=? WHERE id=?', sex, birthYear, height, weight, activity, goal, now(), id);
+    db.run('UPDATE clients SET sex=?, birth_year=?, height_cm=?, weight_kg=?, activity=?, life=?, sports=?, goal=?, updated_at=? WHERE id=?', sex, birthYear, height, weight, ax.activity, ax.life, ax.sports, goal, now(), id);
     let text = '';
     if (c.weight_kg == null) text = `Вес на старте: ${kg(weight)} кг`;
     else if (Math.abs(c.weight_kg - weight) >= 0.05) { const d = weight - c.weight_kg; text = `Вес: ${kg(c.weight_kg)} → ${kg(weight)} кг (${d > 0 ? '+' : '−'}${kg(Math.abs(d))})`; }
@@ -1191,5 +1208,5 @@ module.exports = {
   createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, wipePreview, wipeTest, moneyCsv, exportJson, owner,
   fillBags, bagOf, MEALS_N, dailyOnce, dailyRules, dlvPastFor, rulesOf, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
-  METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
+  METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, actFrom, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

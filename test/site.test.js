@@ -291,3 +291,28 @@ test('2.0.0 «Ритм»: первый экран — «Ритм дня» по �
     assert.match(a.body, /<script src="\/theme\.js\?v=[0-9a-f]{12}"><\/script>/, u);
   }
 });
+
+test('2.6.0: подбор на сайте — работа и быт и виды спорта из формы', async () => {
+  // мужчина 35 лет, 180 см, 85 кг: обмен 1805; физический труд × 1,55 = 2797,75
+  // футбол 2 × 90 мин на результат: (10 − 1) × 85 × 1,5 = 1147,5; силовые 3 × 60 мин: (3,5 − 1) × 85 = 212,5 → за неделю 2932,5, в день 418,9
+  const q = 'goal=keep&meals=full&sex=m&age=35&height_cm=180&weight_kg=85&life=labor&sp=football&sp=gym&sp_n_football=2&sp_m_football=90&sp_t_football=1&sp_n_gym=3&sp_m_gym=60&sp_t_gym=0';
+  const j = JSON.parse((await get('/api/site/pick?lang=ru&' + q)).body);
+  assert.equal(j.ok, true, JSON.stringify(j));
+  assert.match(j.html, /Обмен веществ 1\s805 ккал × 1,55 — физический труд: 2\s798 ккал/);
+  assert.match(j.html, /\+419 ккал в день \(2\s933 ккал за неделю\)/);
+  const en = JSON.parse((await get('/api/site/pick?lang=en&' + q)).body);
+  assert.match(en.html, /Metabolism 1,805 kcal × 1\.55 — physical labour: 2,798 kcal/);
+  // страница с ответами: блок «Активность» с отмеченными видами, кнопка подбора на последнем шаге
+  const page = (await get('/?' + q)).body;
+  assert.match(page, /name="life" value="labor" checked/);
+  assert.match(page, /name="sp" value="football" checked/);
+  assert.match(page, /name="sp" value="swim">/);
+  assert.match(page, /<script src="\/activity\.js\?v=[0-9a-f]{12}" defer><\/script>/);
+  assert.equal((await get('/activity.js')).status, 200);
+  // без «работы и быта» — считаем сидячей; старая ссылка с activity=… — по уровню, как раньше
+  const sit = JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=full&sex=m&age=35&height_cm=180&weight_kg=85')).body);
+  assert.match(sit.html, /× 1,2 — сидячая работа/);
+  const old = JSON.parse((await get('/api/site/pick?lang=ru&goal=keep&meals=full&sex=m&age=35&height_cm=180&weight_kg=85&activity=high')).body);
+  assert.equal(old.ok, true);
+  assert.doesNotMatch(old.html, /Обмен веществ/);
+});

@@ -32,6 +32,7 @@
     i = Math.max(0, Math.min(2, i));
     const d = i > cur ? 1 : -1;
     steps.forEach((s, k) => { s.hidden = k !== i; });
+    form.dataset.cur = i; // на последнем шаге видна кнопка «Подобрать рацион» (site.css)
     // вперёд — справа, назад — слева
     if (cur >= 0 && i !== cur && !calm() && steps[i].animate) steps[i].animate([{ translate: `${d * 32}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
     cur = i;
@@ -43,18 +44,20 @@
   }
   form.classList.add('wiz'); top.hidden = false;
   go(+form.dataset.start || 0, false);
-  // цель и активность — одним нажатием: выбрали (даже уже отмеченное) — дальше. Стрелки и пробел на клавиатуре только выбирают,
+  // цель — одним нажатием: выбрали (даже уже отмеченное) — дальше. Стрелки и пробел на клавиатуре только выбирают,
   // дальше — по Enter. 2.0.1: на iPhone нажатие приходит от tap.js как el.click() с detail 0 — поэтому клавиатуру узнаём
-  // по нажатой клавише, а не по detail (иначе после первого шага форма стояла на месте)
+  // по нажатой клавише, а не по detail (иначе после первого шага форма стояла на месте).
+  // 2.6.0: на шаге «Активность» отмечают работу и спорт — там рацион подбирается по кнопке, а не сам
   let kbAt = 0;
   form.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow') || e.key === ' ') kbAt = Date.now(); }, true);
   const pickNext = (r) => {
     if (r.name === 'goal' && cur === 0) setTimeout(() => go(1, true), 160);
-    if (r.name === 'activity' && cur === 2) setTimeout(() => { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }, 160);
   };
   form.addEventListener('click', (e) => { const r = e.target.closest('input[type="radio"]'); if (r && Date.now() - kbAt > 400) pickNext(r); });
   form.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('input[type="radio"]'); if (r && e.key === 'Enter') { e.preventDefault(); pickNext(r); } });
   form.querySelector('[data-wiz-next]').addEventListener('click', () => go(2, true));
+  // виды спорта: отмеченный — показать сколько раз и минут; при вводе веса и занятий — сколько ккал (public/activity.js)
+  if (window.RtAct) window.RtAct.bind(form, () => (form.elements.weight_kg ? form.elements.weight_kg.value : ''));
   back.addEventListener('click', () => go(cur - 1, true));
 })();
 (function () {

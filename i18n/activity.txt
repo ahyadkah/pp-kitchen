@@ -1,0 +1,75 @@
+# 2.6.0 — активность для нормы калорий: работа и быт + виды спорта (public/activity.js).
+# Общие для сайта, кабинета, трекера и программы сотрудников.
+
+# ---------- работа и быт ----------
+Работа и быт ¦ Ish va kundalik hayot ¦ Work and daily life
+Сидячая ¦ O‘tirib ishlash ¦ Mostly sitting
+офис, учёба, за рулём ¦ ofis, o‘qish, rulda ¦ office, study, driving
+На ногах ¦ Oyoqda ¦ On my feet
+продавец, повар, учитель, дом и дети ¦ sotuvchi, oshpaz, o‘qituvchi, uy va bolalar ¦ shop, kitchen, teaching, home and kids
+Физический труд ¦ Jismoniy mehnat ¦ Physical labour
+стройка, склад, поле ¦ qurilish, ombor, dala ¦ construction, warehouse, field work
+сидячая работа ¦ o‘tirib ishlash ¦ sitting job
+работа на ногах ¦ oyoqda ishlash ¦ job on my feet
+физический труд ¦ jismoniy mehnat ¦ physical labour
+
+# ---------- спорт и прогулки ----------
+Спорт и прогулки ¦ Sport va sayr ¦ Sport and walking
+Отметьте всё, чем занимаетесь регулярно, — посчитаем расход каждого занятия. Ходьбу по работе не отмечайте: она уже учтена выше. ¦ Muntazam shug‘ullanadigan hamma narsani belgilang — har bir mashg‘ulot sarfini hisoblaymiz. Ishdagi yurishni belgilamang: u yuqorida hisobga olingan. ¦ Tick everything you do regularly — we will count what each activity burns. Do not tick walking at work: it is already counted above.
+Ходьба ¦ Piyoda yurish ¦ Walking
+Плавание ¦ Suzish ¦ Swimming
+Бег ¦ Yugurish ¦ Running
+Велосипед ¦ Velosiped ¦ Cycling
+Силовые в зале ¦ Zalda kuch mashqlari ¦ Gym strength training
+Фитнес и HIIT ¦ Fitnes va HIIT ¦ Fitness and HIIT
+Йога, пилатес ¦ Yoga, pilates ¦ Yoga, pilates
+Футбол ¦ Futbol ¦ Football
+Волейбол ¦ Voleybol ¦ Volleyball
+Баскетбол ¦ Basketbol ¦ Basketball
+Теннис ¦ Tennis ¦ Tennis
+Борьба, кураш ¦ Kurash, erkin kurash ¦ Wrestling, kurash
+Бокс, единоборства ¦ Boks, yakkakurash ¦ Boxing, martial arts
+Танцы ¦ Raqs ¦ Dancing
+Раз в неделю ¦ Haftasiga necha marta ¦ Times a week
+Минут за раз ¦ Bir martada daqiqa ¦ Minutes each time
+Темп ¦ Sur’at ¦ Pace
+прогулочный шаг ¦ sayr qadami ¦ easy walk
+быстрый шаг ¦ tez qadam ¦ brisk walk
+спокойно ¦ sokin ¦ easy
+в хорошем темпе ¦ yaxshi sur’atda ¦ at a good pace
+трусцой ¦ yengil yugurish ¦ jogging
+быстро ¦ tez ¦ fast
+с отдыхом ¦ dam olib ¦ with rests
+интенсивно ¦ jadal ¦ intense
+групповые занятия ¦ guruh mashg‘ulotlari ¦ group classes
+HIIT, кроссфит ¦ HIIT, krossfit ¦ HIIT, CrossFit
+силовая йога ¦ kuch yogasi ¦ power yoga
+с друзьями ¦ do‘stlar bilan ¦ with friends
+на результат ¦ natija uchun ¦ competitive
+броски, разминка ¦ to‘p tashlash, badan qizdirish ¦ shooting, warm-up
+игра ¦ o‘yin ¦ game
+парный ¦ juftlik ¦ doubles
+одиночный ¦ yakka ¦ singles
+техника ¦ texnika ¦ technique
+спарринги ¦ sparring ¦ sparring
+мешок, техника ¦ qop, texnika ¦ bag work, technique
+зумба, интенсивно ¦ zumba, jadal ¦ zumba, intense
+≈ {1} ккал за раз ¦ bir martada ≈ {1} kkal ¦ ≈ {1} kcal each time
+Спорт и прогулки добавляют ≈ {1} ккал в день ¦ Sport va sayr kuniga ≈ {1} kkal qo‘shadi ¦ Sport and walking add ≈ {1} kcal a day
+{1} × {2} мин ¦ {1} × {2} daq ¦ {1} × {2} min
+
+# ---------- как посчитана норма ----------
+Обмен веществ {1} ккал × {2} — сидячая работа: {3} ккал. ¦ Moddalar almashinuvi {1} kkal × {2} — o‘tirib ishlash: {3} kkal. ¦ Metabolism {1} kcal × {2} — sitting job: {3} kcal.
+Обмен веществ {1} ккал × {2} — работа на ногах: {3} ккал. ¦ Moddalar almashinuvi {1} kkal × {2} — oyoqda ishlash: {3} kkal. ¦ Metabolism {1} kcal × {2} — job on my feet: {3} kcal.
+Обмен веществ {1} ккал × {2} — физический труд: {3} ккал. ¦ Moddalar almashinuvi {1} kkal × {2} — jismoniy mehnat: {3} kkal. ¦ Metabolism {1} kcal × {2} — physical labour: {3} kcal.
+Спорт и прогулки — в среднем +{1} ккал в день ({2} ккал за неделю). ¦ Sport va sayr — kuniga o‘rtacha +{1} kkal (haftasiga {2} kkal). ¦ Sport and walking — on average +{1} kcal a day ({2} kcal a week).
+Итого расход — {1} ккал в день. ¦ Jami sarf — kuniga {1} kkal. ¦ Total burn — {1} kcal a day.
+
+# ---------- ошибки и подсказки ----------
+Работа и быт — выберите, как проходит обычный день ¦ Ish va kundalik hayot — oddiy kuningiz qanday o‘tishini tanlang ¦ Work and daily life — choose what a usual day looks like
+Работа и быт — выберите, как проходит обычный день клиента ¦ Ish va kundalik hayot — mijozning oddiy kuni qanday o‘tishini tanlang ¦ Work and daily life — choose what the client’s usual day looks like
+Работа и быт: выберите, как проходит обычный день ¦ Ish va kundalik hayot: oddiy kuningiz qanday o‘tishini tanlang ¦ Work and daily life: choose what a usual day looks like
+Спорт: проверьте, сколько раз в неделю и минут ¦ Sport: haftasiga necha marta va necha daqiqa ekanini tekshiring ¦ Sport: check the times a week and minutes
+Тренировки по программе трекера ¦ Treker dasturi bo‘yicha mashg‘ulotlar ¦ Workouts on the tracker programme
+Сколько раз в неделю хотите заниматься по нашей программе. В норму калорий идут занятия, отмеченные выше. ¦ Dasturimiz bo‘yicha haftasiga necha marta shug‘ullanmoqchisiz. Kaloriya me’yoriga yuqorida belgilangan mashg‘ulotlar kiradi. ¦ How many times a week you want to train on our programme. The calorie norm counts the activities ticked above.
+Ответьте на три вопроса — покажем рацион и норму калорий. ¦ Uchta savolga javob bering — ratsion va kaloriya me’yorini ko‘rsatamiz. ¦ Answer three questions — we will show the plan and your calorie norm.

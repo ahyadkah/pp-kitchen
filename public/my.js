@@ -362,6 +362,8 @@ function redraw() { const v = $('#view'); if (!v) return render(); v.innerHTML =
 let lastTab = null;
 const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function after() {
+  // блок «Активность» (подбор рациона, трекер): строки видов спорта и сколько ккал — public/activity.js
+  if (window.RtAct) for (const ax of $$('form [data-ax]')) RtAct.bind(ax, () => { const w = ax.closest('form').elements.weight_kg; return w ? w.value : ''; });
   // полоски: при входе в раздел растут от нуля, при обновлении того же раздела — сразу на месте
   const fresh = lastTab !== S.tab && !calm(); lastTab = S.tab;
   const bars = $$('[data-w]'), w = (el) => Math.max(0, Math.min(100, +el.dataset.w || 0)) + '%';
@@ -534,8 +536,7 @@ function vBuy() {
 /* ---------- подбор рациона: анкета и рекомендация ---------- */
 const GOAL_O = [['lose', 'Похудеть'], ['keep', 'Держать вес'], ['gain', 'Набрать массу']];
 const MEALS_O = [['full', 'Весь день', '4–5 приёмов']]; // «Обед и ужин» и «Завтрак и перекус» убраны (1.37.0): подбираем рацион только на весь день
-const ACT_O = [['min', 'Почти без движения', 'офис, без тренировок'], ['low', 'Лёгкая', '1–3 тренировки в неделю или много хожу'], ['mid', 'Средняя', '3–5 тренировок в неделю'],
-  ['high', 'Высокая', '6–7 тренировок в неделю'], ['max', 'Очень высокая', 'спорт дважды в день или тяжёлый труд']];
+// 2.6.0: активность — «работа и быт» и виды спорта, общий блок public/activity.js (RtAct)
 const seg = (name, opts, cur, cls = '') => `<div class="seg ${cls}" role="radiogroup">${opts.map(([v, n, h]) => `<label class="btn${v === cur ? ' on' : ''}"><input type="radio" class="vh" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${n}</span>${h ? `<span class="hint">${h}</span>` : ''}</label>`).join('')}</div>`;
 /** Вверху «Купить»: анкета (если ещё не заполнена или клиент меняет ответы) или рекомендация с кнопкой «Выбрать». */
 function advice() {
@@ -546,7 +547,7 @@ function advice() {
       <div class="lbl">${ic('check')} Вам подходит</div>
       <div class="big m">${esc(r.name)}</div>
       <div><b>~${nf(r.kcal)} ккал</b>${r.precise ? ` · ваша норма ~${nf(r.target)} ккал` : ''}</div>
-      <p class="small">${esc(r.why)}</p>${(r.warn || []).map((w) => `<p class="small"><b>${esc(w)}</b></p>`).join('')}
+      <p class="small">${esc(r.why)}</p>${(r.how || []).map((l) => `<p class="small mute">${esc(l)}</p>`).join('')}${(r.warn || []).map((w) => `<p class="small"><b>${esc(w)}</b></p>`).join('')}
       <div class="row">${picked ? `<span class="pill ok">${ic('check', 's')} выбран ниже</span>` : `<button class="btn pri" type="button" data-act="rec-pick" data-k="${esc(r.k)}">Выбрать «${esc(r.name)}»</button>`}<button class="btn ghost sm" type="button" data-act="adv-edit">Изменить ответы</button></div>
     </section>`;
   }
@@ -561,7 +562,7 @@ function advice() {
       <label class="f">Возраст, лет<input name="age" inputmode="numeric" maxlength="3" value="${esc(c.age || '')}"></label>
       <label class="f">Рост, см<input name="height_cm" inputmode="numeric" maxlength="3" value="${esc(c.height_cm || '')}"></label>
       <label class="f">Вес, кг<input name="weight_kg" inputmode="decimal" maxlength="5" value="${esc(w)}"></label>
-      <div class="f wide">Активность${seg('activity', ACT_O, c.activity || 'low', 'wraps acts')}</div>
+      <div class="wide">${RtAct.html({ life: c.life || '', sports: c.sports || [] })}</div>
       <p class="hint wide">Пол, возраст, рост и вес можно не указывать — тогда подскажем по цели. Расчёт ориентировочный (формула Миффлина — Сан Жеора) и не заменяет совет врача.</p>
       <p class="err wide" id="err" hidden></p>
       <div class="wide row"><button class="btn pri" type="submit">Подобрать рацион</button>${r ? '<button class="btn ghost" type="button" data-act="adv-cancel">Отмена</button>' : ''}<span class="sp"></span>${r ? '' : '<button class="btn ghost sm" type="button" data-act="adv-skip">Выберу сам</button>'}</div>
@@ -1045,8 +1046,10 @@ document.addEventListener('submit', async (e) => {
     if (kind === 'prefs') {
       if (!data.goal) throw new Error('Выберите цель');
       const body = ['sex', 'age', 'height_cm', 'weight_kg'].some((k) => String(data[k] || '').trim());
+      const ax = RtAct.read(f);
+      if (body && !ax.life) throw new Error('Работа и быт — выберите, как проходит обычный день');
       const r = await api('POST', '/api/my/prefs', { cid: S.d.cid, goal: data.goal, meals: data.meals || 'full',
-        ...(body ? { sex: data.sex || '', age: data.age, height_cm: data.height_cm, weight_kg: data.weight_kg, activity: data.activity || 'low' } : {}) });
+        ...(body ? { sex: data.sex || '', age: data.age, height_cm: data.height_cm, weight_kg: data.weight_kg, life: ax.life, sports: ax.sports } : {}) });
       S.adv = ''; S.buy = null; await load(); window.scrollTo(0, 0);
       toast(r.rec ? `Подобрали: «${r.rec.name}»` : 'Ответы сохранены');
       return;

@@ -214,7 +214,7 @@ function recommend(cl, c) {
   const sell = (k) => +c.prices[k] > 0 && +c.kcal[k] > 0;
   const n = dom.kcalNorm(cl, c);
   const out = (k, why, x = {}) => ({ k, name: dom.PLAN_N[k], kcal: +c.kcal[k], goal, meals, precise: !!n, target: n ? n.target : null, tdee: n ? n.tdee : null,
-    bmi: n ? Math.round(n.bmi * 10) / 10 : null, warn: n ? n.warn : [], why, ...x });
+    bmi: n ? Math.round(n.bmi * 10) / 10 : null, warn: n ? n.warn : [], how: n ? n.how : [], why, ...x });
   const norm = n ? `Ваша норма — около ${kc(n.target)} ккал в день${n.goal === 'lose' ? ` (на 20% меньше, чем вы тратите, — ~${kc(n.tdee)})` : n.goal === 'gain' ? ` (на 12% больше, чем вы тратите, — ~${kc(n.tdee)})` : ''}.` : '';
   if (!n) {
     const k = [{ lose: 'lite', keep: 'bal', gain: 'max' }[goal], 'bal', ...dom.SALE].find((x) => sell(x) && dom.MEALS_N[x] >= 4);
@@ -244,13 +244,13 @@ function savePrefs(ctx) {
     const height = V.int(b, 'height_cm', { min: 120, max: 230, label: 'Рост' });
     const kg = readKg(b.weight_kg, 'weight_kg', 'Вес, кг', 30, 300);
     if (kg === null) throw err.validation('Вес: обязательное поле', { weight_kg: 'required' });
-    const activity = V.oneOf(b, 'activity', dom.ACTS, { label: 'Активность' });
-    body = { sex, birth_year: Number(time.today().slice(0, 4)) - age, height, kg, activity };
+    const ax = dom.actFrom(b, { sex, age, height, kg });
+    body = { sex, birth_year: Number(time.today().slice(0, 4)) - age, height, kg, ...ax };
   }
   return db.tx(() => {
     db.run('UPDATE clients SET goal = ?, pref_meals = ?, updated_at = ? WHERE id = ?', goal, meals, nowIso(), cl.id);
     if (body) {
-      db.run('UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, activity = ? WHERE id = ?', body.sex, body.birth_year, body.height, body.activity, cl.id);
+      db.run('UPDATE clients SET sex = ?, birth_year = ?, height_cm = ?, activity = ?, life = ?, sports = ? WHERE id = ?', body.sex, body.birth_year, body.height, body.activity, body.life, body.sports, cl.id);
       const last = db.get('SELECT kg FROM weights WHERE client_id = ? ORDER BY date DESC LIMIT 1', cl.id);
       if (!last || Math.abs(last.kg - body.kg) >= 0.05) {
         db.run(`INSERT INTO weights(id, client_id, date, kg, by_client, created_at) VALUES (?,?,?,?,1,?)
@@ -523,7 +523,7 @@ function me(ctx) {
   return {
     ...base, cid,
     client: { id: cl.id, name: cl.name, first_name: cl.first_name || cl.name, last_name: cl.last_name || '', phone: cl.phone, district: cl.district, addr: cl.addr, mark: cl.mark, excl: cl.excl,
-      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, goal: cl.goal, pref_meals: cl.pref_meals || '', fit_at: cl.fit_at || null, fit_remind: !!cl.fit_remind, credit: cl.credit || 0 },
+      sex: cl.sex, age: cl.birth_year ? Number(time.today().slice(0, 4)) - cl.birth_year : null, height_cm: cl.height_cm, weight_kg: cl.weight_kg, activity: cl.activity, life: cl.life || '', sports: require('../public/activity.js').clean(cl.sports), goal: cl.goal, pref_meals: cl.pref_meals || '', fit_at: cl.fit_at || null, fit_remind: !!cl.fit_remind, credit: cl.credit || 0 },
     subs,
     weights: db.all('SELECT id, date, kg, waist_cm, by_client FROM weights WHERE client_id = ? ORDER BY date', cl.id).map((w) => ({ ...w, by_client: !!w.by_client })),
     notices: ns.map((n) => ({ ...n, read: !!n.read_at })), unread: db.get('SELECT count(*) AS n FROM notices WHERE client_id = ? AND read_at IS NULL', cl.id).n,
