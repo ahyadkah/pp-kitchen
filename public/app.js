@@ -210,11 +210,6 @@ const METHODS = ['наличные', 'Click', 'Payme', 'Uzum', 'QR', 'перев
 const ECAT = ['Продукты', 'Упаковка', 'Аренда', 'Зарплата', 'Курьер (сдельно)', 'Коммуналка', 'Реклама', 'Тренерам (10%)', 'Оборудование', 'Прочее'];
 // витрина в Ocean и разовые заказы убраны в 1.57.0; их прошлые продажи остаются в «Деньгах» за те месяцы
 const POOLITEMS = [['snack', 'Перекус'], ['lunch', 'Ланч-бокс'], ['kids', 'Детский перекус']];
-const TARGET = {
-  // план 2027 после разбора Grow Food: Ritmo Max, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
-  A: { rev: [13.1, 41.6, 77.0, 121.2, 162.3, 193.7, 209.9, 216.6, 230.5, 238.4, 244.8, 250.3], profit: [-6.0, -10.2, -1.1, 8.9, 20.4, 31.9, 31.7, 32.8, 31.2, 33.4, 35.2, 36.7] },
-  B: { rev: [10.7, 30.5, 53.6, 75.7, 95.7, 111.4, 123.0, 126.3, 130.7, 133.4, 135.1, 136.7], profit: [-4.1, -3.7, -1.5, 5.5, 11.8, 17.2, 20.9, 21.9, 22.8, 23.5, 23.0, 20.1] },
-};
 const HIRE = { A: [[10, 'повара-заготовщика'], [25, 'фасовщика-мойщика'], [35, 'курьера на оклад'], [55, 'второго повара']], B: [[12, 'помощника-фасовщика']] };
 const isWork = (d) => C().workdays.includes(wd(d));
 const idxCache = new Map();
@@ -356,7 +351,8 @@ function monthMoney(M) {
   const byCat = {}; for (const e of exps) byCat[e.cat] = (byCat[e.cat] || 0) + e.amount;
   return { pays, exps, pr, rev, comm, tax, ex, byCat, profit: rev - ex - comm - tax, ytd: before + rev };
 }
-function target(M) { const y = +M.slice(0, 4), m = +M.slice(5, 7); if (y !== 2027) return null; const t = TARGET[C().variant] || TARGET.A; return { rev: t.rev[m - 1] * 1e6, profit: t.profit[m - 1] * 1e6 }; }
+/** План на месяц — с сервера (TARGET в server/domain.js, тот же считает вечерняя сводка в Telegram). */
+function target(M) { const y = +M.slice(0, 4), m = +M.slice(5, 7), T = S.data.target; if (y !== 2027 || !T) return null; const t = T[C().variant] || T.A; return { rev: t.rev[m - 1] * 1e6, profit: t.profit[m - 1] * 1e6 }; }
 function debts() {
   const T = S.date, out = [];
   for (const s of live()) if (!s.paid && s.price > 0) { const st = subState(s, T); if (st.k !== 'end' || (st.last || '') >= addD(T, -30)) out.push({ kind: 'sub', id: s.id, who: (S.clients.get(s.client_id) || {}).name || '—', what: `${PL[s.plan].n}, ${s.days} дн.${s.collect ? ', курьеру наличными' : ''}`, amount: s.price, cid: s.client_id }); }
@@ -1611,7 +1607,7 @@ function payForm() {
 }
 
 /* ================= Настройки ================= */
-let staffCache = null, sysCache = null, smsCache = null, cabCache = null, fitCache = null;
+let staffCache = null, sysCache = null, smsCache = null, cabCache = null, fitCache = null, tgCache = null;
 /* ---------- SMS клиентам: подсказки в настройках ---------- */
 const SMS_KIND = { delivery: 'доставка сегодня', renew: 'подписка заканчивается', welcome: 'подписка оформлена', test: 'проверка', code: 'код входа в кабинет' };
 const SMS_MAX = 134; // не больше 2 SMS кириллицей (по 67 знаков в каждой части)
@@ -1731,6 +1727,55 @@ function smsCard() {
   const log = x && x.log.length ? `${x.log.length > 5 ? `<p class="small mute">Последние ${x.log.length} SMS, новые сверху — список прокручивается.</p>` : ''}<ul class="list scrollbox">${x.log.map((l) => { const [cls, t] = st[l.status] || ['', l.status]; return `<li><span class="sp"><span class="small mute">${esc(when(l.created_at))} · ${esc(SMS_KIND[l.kind] || l.kind)} · ${esc(l.name || l.phone)}</span><br><span class="small">${esc(l.text)}</span>${l.error ? `<br><span class="small err">${esc(l.error)}</span>` : ''}</span><span class="pill ${cls}">${esc(t)}</span></li>`; }).join('')}</ul>` : x ? '<p class="mute">SMS ещё не отправлялись.</p>' : '';
   return `<section class="card"><header><h2>SMS: подключение и журнал</h2><button class="btn sm" data-act="smstest">${ic('send', 's')}Проверить на мой номер</button></header>${head}${log}</section>`;
 }
+/* ---- 2.7.0: итоги дня в Telegram — бот владельца (server/tg.js) ---- */
+const TG_LANG = { ru: 'русский', uz: 'узбекский', uzc: 'узбекский, кириллица', en: 'английский' };
+let tgWait = null;
+function tgCard() {
+  const x = tgCache;
+  const head = `<header><h2>Сводка в Telegram</h2>${x && x.on && x.bot ? `<button class="btn sm pri" data-act="tglink">${ic('send', 's')}Подключить Telegram</button>` : ''}</header>`;
+  const intro = '<p>Каждый вечер бот присылает итоги дня: деньги, доставку, клиентов и план на завтра. Имён клиентов в сообщении нет — только числа и суммы.</p>';
+  if (!x) return `<section class="card">${head}<p class="mute">Загружаю…</p></section>`;
+  if (!x.on) {
+    return `<section class="card">${head}${intro}<div class="warnbox"><b>Бот ещё не подключён.</b><ol class="tgsteps">
+      <li>В Telegram откройте @BotFather, отправьте /newbot и придумайте имя и ник бота, например ritmo_svodka_bot.</li>
+      <li>BotFather пришлёт ключ вида 123456789:AA… — скопируйте его.</li>
+      <li>В Railway → сервис → Variables добавьте PP_TG_TOKEN со значением ключа.</li>
+      <li>После перезапуска сервера обновите эту страницу — появится кнопка «Подключить Telegram».</li></ol></div></section>`;
+  }
+  const bad = x.error || x.pollError;
+  const list = x.chats.length
+    ? `<ul class="list">${x.chats.map((c) => `<li><span class="sp"><span class="t" data-raw>${esc(c.title)}</span> <span class="small mute">· ${c.kind === 'group' ? 'группа' : 'личный чат'} · ${esc(TG_LANG[c.lang] || c.lang)} · подключён ${esc(fds(bizDay(c.created_at)))}</span>${c.last_error ? `<br><span class="small err" data-raw>${esc(c.last_error)}</span>` : ''}</span><button class="btn sm" data-act="tgdel" data-id="${esc(c.id)}">Отключить</button></li>`).join('')}</ul>`
+    : '<p class="mute">Пока никто не подключён. Нажмите «Подключить Telegram» и в открывшемся чате нажмите «Старт».</p>';
+  return `<section class="card">${head}${intro}
+    ${x.bot ? `<p>Бот <b data-raw>@${esc(x.bot)}</b></p>` : ''}${bad ? `<p class="err">Telegram: <span data-raw>${esc(bad)}</span></p>` : ''}
+    ${list}
+    <div class="row mt tgrow"><label class="f">Время сводки<select data-chg="tgat">${x.times.map((t) => `<option value="${t}"${t === x.at ? ' selected' : ''}>${t}</option>`).join('')}</select><span class="hint">по Ташкенту, после доставки</span></label>
+    ${x.chats.length ? `<button class="btn" data-act="tgsend">${ic('send', 's')}Прислать сейчас</button>` : ''}</div>
+    <p class="small mute">${x.last ? `Последняя вечерняя сводка: ${esc(fds(x.last))}` : 'Вечерняя сводка ещё не отправлялась'}</p>
+    <p class="note">В чате с ботом можно написать /today — пришлёт итоги на эту минуту, /stop — отключит сводку.</p></section>`;
+}
+/** Окно подключения: ссылка на бота и ожидание «Старт» — страница каждые 3 секунды спрашивает сервер. */
+function tgLinkSheet(r) {
+  sheet(`<div class="sh"><div><h2 id="sh-title">Подключить Telegram</h2><div class="sub">Ссылка действует ${r.mins} минут</div></div><button class="iconbtn" data-act="close" aria-label="Закрыть">${ic('x')}</button></div>
+  <p>Откройте бота и нажмите «Старт» — эта страница сама увидит подключение.</p>
+  <div class="row mt"><a class="btn pri" href="${esc(r.url)}" target="_blank" rel="noopener">${ic('send', 's')}Открыть в Telegram</a></div>
+  <p class="small mute mt">Чтобы сводку видел и партнёр, создайте с ним группу в Telegram и добавьте туда бота этой кнопкой:</p>
+  <div class="row"><a class="btn" href="${esc(r.group)}" target="_blank" rel="noopener">Добавить в группу</a></div>
+  <p class="small mute mt">Жду подключения…</p>`, { tg: true });
+  tgPoll(Date.now() + r.mins * 60000);
+}
+function tgPoll(until) {
+  clearTimeout(tgWait);
+  tgWait = setTimeout(async () => {
+    if (!sheetCtx.tg || Date.now() > until) return;
+    try {
+      const r = await api('POST', '/api/tg/check', {});
+      tgCache = r;
+      if (!r.pending) { closeSheet(); toast('Telegram подключён'); render(true); return; }
+    } catch (_) { /* нет связи — спросим ещё раз */ }
+    tgPoll(until);
+  }, 3000);
+}
 /* ---- график доставки: для каждого дня питания — вечер, когда его привозят ---- */
 const back = (w, n) => (w - n + 7) % 7;
 function dlvMapFromCfg(c) { const m = {}; for (const r of c.delivery || []) for (const w of r.days) m[w] = r.eve; return m; }
@@ -1788,6 +1833,7 @@ function vSettings() {
   if (!smsCache) { api('GET', '/api/sms').then((r) => { smsCache = r; render(true); }).catch(() => {}); }
   if (!cabCache) { api('GET', '/api/cabinet').then((r) => { cabCache = r; render(true); }).catch(() => {}); }
   if (!fitCache) { api('GET', '/api/fit/users').then((r) => { fitCache = r; render(true); }).catch(() => {}); }
+  if (!tgCache) { api('GET', '/api/tg').then((r) => { tgCache = r; render(true); }).catch(() => {}); }
   const pr = S.data.menu.prices;
   return `<div class="head"><div><h1>Настройки</h1><div class="sub">Цены, график, команда и резервные копии</div></div></div>
   <form class="card form" data-form="cfg">
@@ -1841,6 +1887,7 @@ function vSettings() {
     </div></details>
     <div class="wide row"><span class="sp"></span><button class="btn pri" type="submit">Сохранить настройки</button></div></form>
   ${smsCard()}
+  ${tgCard()}
   ${cabCard()}
   ${fitCard()}
   <section class="card"><header><h2>Команда</h2><button class="btn sm pri" data-act="staffnew">${ic('plus', 's')}Сотрудник</button></header>
@@ -2371,6 +2418,22 @@ document.addEventListener('click', async (e) => {
       smsCache = null; render(true); break;
     }
     case 'lbldish': printLabels('dish'); break;
+    case 'tglink': {
+      el.disabled = true;
+      try { tgLinkSheet(await api('POST', '/api/tg/link', { lang: I18.lang })); } catch (err) { handleErr(err); }
+      el.disabled = false; break;
+    }
+    case 'tgsend': {
+      el.disabled = true;
+      try { const r = await api('POST', '/api/tg/send', {}); toast(r.failed.length ? `Не ушло: ${r.failed.map((f) => f.title).join(', ')}` : 'Сводка отправлена'); } catch (err) { handleErr(err); }
+      tgCache = null; render(true); break;
+    }
+    case 'tgdel': {
+      const c = tgCache && tgCache.chats.find((x) => x.id === id);
+      if (!c || !await ask('Отключить сводку?', `Чат «${c.title}» больше не будет получать итоги дня.`, { okText: 'Отключить', danger: true })) break;
+      try { await api('POST', '/api/tg/remove', { id }); toast('Отключено'); } catch (err) { handleErr(err); }
+      tgCache = null; render(true); break;
+    }
     case 'copykitchen': share(kitchenText(S.date)); break;
     case 'copyroute': share(routeText(S.date)); break;
     case 'copybuy': share(`Закупка с ${fd(S.date)} на ${S.ui.kdays} раб. дн.:\n` + ingFor(S.date, S.ui.kdays).map((x) => `• ${x.name} — ${x.name === 'яйцо' ? Math.ceil(x.kg / 0.055) + ' шт' : x.kg.toFixed(1).replace('.', ',') + ' кг'}`).join('\n')); break;
@@ -2477,6 +2540,7 @@ document.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.id === 'wdate' && t.value) { setDate(t.value); return; }
   if (t.matches('[data-geo-paste]')) { geoParse(t.closest('[data-geo]'), t); return; }
+  if (t.dataset.chg === 'tgat') { try { await api('POST', '/api/tg/at', { at: t.value }); toast('Время сохранено'); } catch (err) { handleErr(err); } tgCache = null; render(true); return; }
   if (t.name === 'start' && t.closest('[data-form=sub]')) subHint();
   if (t.dataset.act === 'evnote') { S.tif = false; await act('POST', '/api/deliveries', { date: S.date, kind: 'ev', ref_id: t.dataset.id, note: t.value }, 'Комментарий сохранён'); }
 });

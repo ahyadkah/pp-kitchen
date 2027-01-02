@@ -1,0 +1,88 @@
+# 2.7.0 — итоги дня в Telegram: сообщение бота (server/digest.js, server/tg.js) и блок «Сводка в Telegram» в «Настройках».
+
+# ---------- сообщение с итогами дня ----------
+Ritmo · итоги дня ¦ Ritmo · kun yakuni ¦ Ritmo · daily summary
+Оплаты за день: {1} сум ¦ Kunlik to‘lovlar: {1} so‘m ¦ Payments today: {1} UZS
+Оплат сегодня не было ¦ Bugun to‘lovlar bo‘lmadi ¦ No payments today
+Расходы за день: {1} сум ¦ Kunlik xarajatlar: {1} so‘m ¦ Expenses today: {1} UZS
+Расходов сегодня не было ¦ Bugun xarajatlar bo‘lmadi ¦ No expenses today
+Наличные у курьера — принять в кассу: {1} сум ¦ Kuryerdagi naqd pul — kassaga qabul qiling: {1} so‘m ¦ Cash with the courier — take it into the till: {1} UZS
+Выручка за месяц: {1} сум ¦ Oylik tushum: {1} so‘m ¦ Revenue this month: {1} UZS
+Выручка за месяц: {1} сум · {2}% плана ¦ Oylik tushum: {1} so‘m · rejaning {2}% ¦ Revenue this month: {1} UZS · {2}% of plan
+Сегодня вечером доставки не было ¦ Bugun kechqurun yetkazib berish bo‘lmadi ¦ No delivery this evening
+Доставлено: {1} из {2} ¦ Yetkazildi: {2} tadan {1} ta ¦ Delivered: {1} of {2}
+Не дома: {1} ¦ Uyda yo‘q: {1} ¦ Not at home: {1}
+Не отмечено: {1} ¦ Belgilanmagan: {1} ¦ Not marked: {1}
+Новые клиенты: {1} ¦ Yangi mijozlar: {1} ¦ New clients: {1}
+Оформлено подписок: {1} ¦ Rasmiylashtirilgan obunalar: {1} ¦ Subscriptions made: {1}
+новые: {1} ¦ yangi: {1} ¦ new: {1}
+после пробных: {1} ¦ sinovdan keyin: {1} ¦ after a trial: {1}
+продления: {1} ¦ uzaytirish: {1} ¦ renewals: {1}
+пробные: {1} ¦ sinov: {1} ¦ trials: {1}
+смена рациона: {1} ¦ ratsion almashuvi: {1} ¦ plan changes: {1}
+Продлить подписку: {1} ¦ Obunani uzaytirish kerak: {1} ¦ Due for renewal: {1}
+Ждут оплату: {1} на {2} сум ¦ To‘lov kutilmoqda: {1} ta, {2} so‘m ¦ Awaiting payment: {1}, {2} UZS
+Долгов нет ¦ Qarzlar yo‘q ¦ No debts
+Курьер привезёт наличными ещё: {1} сум ¦ Kuryer yana naqd olib keladi: {1} so‘m ¦ The courier will also bring in cash: {1} UZS
+Рационы на {1}: {2} ¦ {1} uchun ratsionlar: {2} ¦ Meal plans for {1}: {2}
+Рационов на {1} нет ¦ {1} uchun ratsion yo‘q ¦ No meal plans for {1}
+Адресов завтра вечером: {1} ¦ Ertaga kechqurun manzillar: {1} ¦ Addresses tomorrow evening: {1}
+питание на {1}, {2} и {3} ¦ {1}, {2} va {3} uchun ovqat ¦ food for {1}, {2} and {3}
+Исключения и замены: {1} ¦ Istisnolar va almashtirishlar: {1} ¦ Exclusions and swaps: {1}
+Завтра вечером доставки нет ¦ Ertaga kechqurun yetkazib berish yo‘q ¦ No delivery tomorrow evening
+Открыть программу ¦ Dasturni ochish ¦ Open the app
+
+# ---------- ответы бота ----------
+Готово! Каждый вечер в {1}:{2} сюда будут приходить итоги дня Ritmo. ¦ Tayyor! Har kuni kechqurun soat {1}:{2} da bu yerga Ritmo kun yakuni keladi. ¦ Done! Every evening at {1}:{2} the Ritmo daily summary will arrive here.
+Команды: /today — итоги дня сейчас, /stop — отключить сводку. ¦ Buyruqlar: /today — hozirgi kun yakuni, /stop — kun yakunini o‘chirish. ¦ Commands: /today — the summary right now, /stop — turn the summary off.
+Этот бот присылает итоги дня владельцу Ritmo. Подключить его можно в программе: Настройки → Сводка в Telegram. ¦ Bu bot Ritmo egasiga kun yakunini yuboradi. Uni dasturda ulash mumkin: Sozlamalar → Telegramda kun yakuni. ¦ This bot sends the Ritmo owner a daily summary. Connect it in the app: Settings → Daily summary in Telegram.
+Сводка отключена. Подключить снова можно в программе: Настройки → Сводка в Telegram. ¦ Kun yakuni o‘chirildi. Qayta ulash uchun dasturda: Sozlamalar → Telegramda kun yakuni. ¦ The summary is off. To turn it back on, go to the app: Settings → Daily summary in Telegram.
+Ссылка устарела. Откройте новую в программе: Настройки → Сводка в Telegram. ¦ Havola eskirgan. Dasturda yangisini oching: Sozlamalar → Telegramda kun yakuni. ¦ This link has expired. Open a new one in the app: Settings → Daily summary in Telegram.
+
+# ---------- «Настройки» → «Сводка в Telegram» ----------
+Сводка в Telegram ¦ Telegramda kun yakuni ¦ Daily summary in Telegram
+Каждый вечер бот присылает итоги дня: деньги, доставку, клиентов и план на завтра. Имён клиентов в сообщении нет — только числа и суммы. ¦ Har kuni kechqurun bot kun yakunini yuboradi: pul, yetkazib berish, mijozlar va ertangi reja. Xabarda mijozlarning ismlari yo‘q — faqat sonlar va summalar. ¦ Every evening the bot sends the daily summary: money, delivery, clients and the plan for tomorrow. The message has no client names — only numbers and amounts.
+Бот ещё не подключён. ¦ Bot hali ulanmagan. ¦ The bot is not connected yet.
+В Telegram откройте @BotFather, отправьте /newbot и придумайте имя и ник бота, например ritmo_svodka_bot. ¦ Telegramda @BotFather ni oching, /newbot yuboring va bot uchun nom hamda nik o‘ylab toping, masalan ritmo_svodka_bot. ¦ In Telegram, open @BotFather, send /newbot and choose a name and username for the bot, for example ritmo_svodka_bot.
+BotFather пришлёт ключ вида {1}:AA… — скопируйте его. ¦ BotFather {1}:AA… ko‘rinishidagi kalit yuboradi — uni nusxalang. ¦ BotFather will send a key like {1}:AA… — copy it.
+В Railway → сервис → Variables добавьте PP_TG_TOKEN со значением ключа. ¦ Railway → servis → Variables bo‘limiga PP_TG_TOKEN ni kalit qiymati bilan qo‘shing. ¦ In Railway → service → Variables, add PP_TG_TOKEN with the key as its value.
+После перезапуска сервера обновите эту страницу — появится кнопка {1}. ¦ Server qayta ishga tushgach, bu sahifani yangilang — {1} tugmasi paydo bo‘ladi. ¦ After the server restarts, refresh this page — the {1} button will appear.
+Подключить Telegram ¦ Telegramni ulash ¦ Connect Telegram
+Бот ¦ Bot ¦ Bot
+группа ¦ guruh ¦ group
+личный чат ¦ shaxsiy chat ¦ private chat
+русский ¦ rus tili ¦ Russian
+узбекский ¦ o‘zbek tili ¦ Uzbek
+узбекский, кириллица ¦ o‘zbek tili, kirill ¦ Uzbek, Cyrillic
+английский ¦ ingliz tili ¦ English
+подключён {1} ¦ ulangan: {1} ¦ connected {1}
+Отключить ¦ O‘chirish ¦ Turn off
+Пока никто не подключён. Нажмите {1} и в открывшемся чате нажмите {2}. ¦ Hozircha hech kim ulanmagan. {1} tugmasini bosing, so‘ng ochilgan chatda {2} ni bosing. ¦ Nobody is connected yet. Tap {1}, then tap {2} in the chat that opens.
+Старт ¦ Boshlash ¦ Start
+Время сводки ¦ Kun yakuni vaqti ¦ Summary time
+по Ташкенту, после доставки ¦ Toshkent vaqti bilan, yetkazib berishdan keyin ¦ Tashkent time, after delivery
+Прислать сейчас ¦ Hozir yuborish ¦ Send now
+Последняя вечерняя сводка: {1} ¦ Oxirgi yuborilgan kun yakuni: {1} ¦ Last evening summary: {1}
+Вечерняя сводка ещё не отправлялась ¦ Kun yakuni hali yuborilmagan ¦ No evening summary sent yet
+В чате с ботом можно написать /today — пришлёт итоги на эту минуту, /stop — отключит сводку. ¦ Bot bilan chatda /today deb yozsangiz, shu daqiqadagi yakunni yuboradi, /stop esa kun yakunini o‘chiradi. ¦ In the chat with the bot, send /today for the summary right now, or /stop to turn the summary off.
+Ссылка действует {1} минут ¦ Havola {1} daqiqa amal qiladi ¦ The link works for {1} minutes
+Откройте бота и нажмите {1} — эта страница сама увидит подключение. ¦ Botni oching va {1} ni bosing — bu sahifa ulanishni o‘zi ko‘radi. ¦ Open the bot and tap {1} — this page will notice the connection by itself.
+Открыть в Telegram ¦ Telegramda ochish ¦ Open in Telegram
+Чтобы сводку видел и партнёр, создайте с ним группу в Telegram и добавьте туда бота этой кнопкой: ¦ Kun yakunini sherigingiz ham ko‘rishi uchun u bilan Telegramda guruh oching va botni shu tugma orqali qo‘shing: ¦ So your partner sees the summary too, create a Telegram group with them and add the bot with this button:
+Добавить в группу ¦ Guruhga qo‘shish ¦ Add to a group
+Жду подключения… ¦ Ulanish kutilmoqda… ¦ Waiting for the connection…
+Telegram подключён ¦ Telegram ulandi ¦ Telegram connected
+Сводка отправлена ¦ Kun yakuni yuborildi ¦ Summary sent
+Не ушло ¦ Yuborilmadi ¦ Not sent
+Время сохранено ¦ Vaqt saqlandi ¦ Time saved
+Отключить сводку? ¦ Kun yakunini o‘chirasizmi? ¦ Turn off the summary?
+Чат {1} больше не будет получать итоги дня. ¦ {1} chati endi kun yakunini olmaydi. ¦ The chat {1} will no longer get the daily summary.
+Отключено ¦ O‘chirildi ¦ Turned off
+
+# ---------- ошибки ----------
+Бот не подключён: добавьте PP_TG_TOKEN в Railway → Variables ¦ Bot ulanmagan: Railway → Variables bo‘limiga PP_TG_TOKEN qo‘shing ¦ The bot is not connected: add PP_TG_TOKEN in Railway → Variables
+Бот не подключён ¦ Bot ulanmagan ¦ The bot is not connected
+Сначала подключите Telegram ¦ Avval Telegramni ulang ¦ Connect Telegram first
+Этот чат уже отключён ¦ Bu chat allaqachon o‘chirilgan ¦ This chat is already turned off
+Нет связи с Telegram ¦ Telegram bilan aloqa yo‘q ¦ No connection to Telegram
+Telegram не ответил за {1} секунд ¦ Telegram {1} soniya ichida javob bermadi ¦ Telegram did not answer within {1} seconds

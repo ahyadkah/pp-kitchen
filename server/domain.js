@@ -74,6 +74,15 @@ const SMS_TX = {
 /** Названия рационов для SMS — те же, что в интерфейсе (public/app.js, PL). */
 /** Рацион с меткой «Чаще выбирают» на сайте и в кабинете (одна заметная карточка ускоряет выбор). */
 const POPULAR = 'bal';
+/** План выручки и прибыли на 2027 год по месяцам, млн сум (варианты A и B из «Настроек»).
+    Отсюда его берут экран «Деньги» (state.target) и вечерняя сводка в Telegram (server/digest.js). */
+const TARGET = {
+  // план 2027 после разбора Grow Food: Ritmo Max, лёгкие рационы с марта (+20% к полным), скидки за срок 3/7/12%
+  A: { rev: [13.1, 41.6, 77.0, 121.2, 162.3, 193.7, 209.9, 216.6, 230.5, 238.4, 244.8, 250.3], profit: [-6.0, -10.2, -1.1, 8.9, 20.4, 31.9, 31.7, 32.8, 31.2, 33.4, 35.2, 36.7] },
+  B: { rev: [10.7, 30.5, 53.6, 75.7, 95.7, 111.4, 123.0, 126.3, 130.7, 133.4, 135.1, 136.7], profit: [-4.1, -3.7, -1.5, 5.5, 11.8, 17.2, 20.9, 21.9, 22.8, 23.5, 23.0, 20.1] },
+};
+/** План на месяц M (YYYY-MM) в сумах или null, если на этот год плана нет. */
+function targetOf(M, variant) { if (+M.slice(0, 4) !== 2027) return null; const t = TARGET[variant] || TARGET.A, m = +M.slice(5, 7); return { rev: t.rev[m - 1] * 1e6, profit: t.profit[m - 1] * 1e6 }; }
 const PLAN_N = { mini: 'Ritmo Start', lite: 'Ritmo Lite', bal: 'Ritmo Balance', bal2: 'Ritmo Standard', sport: 'Ritmo Pro', max: 'Ritmo Max', mass: 'Ritmo Ultra', ou: 'Ritmo Duo', brk: 'Ritmo Morning' };
 
 // ---------- общие помощники ----------
@@ -216,6 +225,7 @@ function state(me) {
     };
     out.weights = db.all('SELECT client_id, date, kg, waist_cm, by_client FROM weights ORDER BY date');
     out.planHints = require('./planhint').forStaff(); // рацион под новый вес — в карточке клиента
+    out.target = TARGET; // план выручки 2027 — «Деньги» и «Сегодня»
   }
   return out;
 }
@@ -1207,6 +1217,6 @@ module.exports = {
   state, rev, cfg, createClient, updateClient, deleteClient, addNote, saveBody, createSub, updateSub, pauseSub, stopSub, paySub, deleteSub,
   createPayment, cancelPayment, createExpense, cancelExpense, setDelivery, setPoint, acceptCash, setMark,
   saveSwaps, checkin, remind, unremind, saveSettings, listStaff, createStaff, updateStaff, resetPassword, pubStaff, setStaffLang, loadDemo, clearDemo, wipePreview, wipeTest, moneyCsv, exportJson, owner,
-  fillBags, bagOf, MEALS_N, dailyOnce, dailyRules, dlvPastFor, rulesOf, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
+  TARGET, targetOf, fillBags, bagOf, MEALS_N, dailyOnce, dailyRules, dlvPastFor, rulesOf, smsTick, smsDue, smsState, smsTest, smsFill, smsFit, smsWorst, PLAN_N, SMS_MAX,
   METHODS, ECAT, PLANS, SALE, RETIRED, GOAL_PLAN, ACTS, GOALS, kcalNorm, bodyNorm, actFrom, pickAt, menu, swapsOf, SMS_TX, smsTpl, smsText, smsCheckLang, toLat, bump, eatDaysOf, eveOfSub, schedEveOf, firstEveOf, dmy, daysTxt, smsSend, smsPhone, syncWeight, logWeight, fillWeights,
 };

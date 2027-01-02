@@ -9,6 +9,7 @@ const time = require('./time');
 const { AppError, err } = require('./util');
 const auth = require('./auth');
 const dom = require('./domain');
+const tg = require('./tg');
 const system = require('./system');
 const geo = require('./geo');
 const cabinet = require('./cabinet');
@@ -127,6 +128,13 @@ route('POST', '/api/deliveries/accept-cash', (c) => dom.acceptCash(c.me, c.body)
 route('POST', '/api/kitchen/mark', (c) => dom.setMark(c.me, c.body));
 route('GET', '/api/sms', (c) => dom.smsState(c.me));
 route('POST', '/api/sms/test', (c) => dom.smsTest(c.me, c.body));
+// 2.7.0: итоги дня в Telegram — бот владельца (server/tg.js)
+route('GET', '/api/tg', (c) => tg.state(c.me));
+route('POST', '/api/tg/link', (c) => tg.link(c.me, c.body));
+route('POST', '/api/tg/check', (c) => tg.check(c.me));
+route('POST', '/api/tg/at', (c) => tg.setAt(c.me, c.body));
+route('POST', '/api/tg/send', (c) => tg.sendNow(c.me));
+route('POST', '/api/tg/remove', (c) => tg.remove(c.me, c.body));
 route('PUT', '/api/settings', (c) => dom.saveSettings(c.me, c.body));
 route('GET', '/api/staff', (c) => dom.listStaff(c.me));
 route('POST', '/api/staff', (c) => dom.createStaff(c.me, c.body));
@@ -401,13 +409,14 @@ function init({ dbFile, log } = {}) {
 }
 let timer = null;
 function startScheduler() {
-  // раз в минуту: резервная копия по расписанию и SMS клиентам, которые пора отправить
+  // раз в минуту: резервная копия по расписанию, SMS клиентам, которые пора отправить, и итоги дня в Telegram
   const tick = () => {
     system.dailyBackupIfDue(logFn);
     require('./erase').retentionIfDue(logFn); // сроки хранения из политики конфиденциальности
     dom.smsTick().catch((e) => logFn('SMS: ' + (e && e.message)));
     cabinet.tick().catch((e) => logFn('Уведомления: ' + (e && e.message)));
     require('./rems').tick().catch((e) => logFn('Напоминания: ' + (e && e.message)));
+    tg.tick(logFn).catch((e) => logFn('Telegram: ' + (e && e.message))); // итоги дня владельцу
   };
   tick();
   timer = setInterval(tick, 60000);

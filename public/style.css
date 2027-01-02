@@ -994,3 +994,8 @@ button.prow,a.prow{cursor:pointer}
 .grp[data-g=sms]>.grpb>header:first-child,.grp[data-g=cab]>.grpb>header:first-child{display:none}
 .card.form>.grp+.row{margin-top:8px}
 @media (prefers-reduced-motion:reduce){.grp>summary .gch{transition:none}}
+/* 2.7.0: «Сводка в Telegram» в настройках */
+.tgsteps{margin:.5em 0 0;padding-left:1.25em}
+.tgsteps li{margin:.3em 0}
+.tgrow{align-items:flex-end;gap:12px;flex-wrap:wrap}
+.tgrow .f{min-width:180px}
